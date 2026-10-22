@@ -1,0 +1,69 @@
+version: '3.8'
+
+services:
+  # -------------------------------------------------------------
+  # 1. PostgreSQL Relational Database (Source of Truth)
+  # -------------------------------------------------------------
+  postgres:
+    image: postgres:17-alpine
+    container_name: aavora-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-aavora_db}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d aavora_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # -------------------------------------------------------------
+  # 2. ASP.NET Core Web API (Business Logic & Booking Engine)
+  # -------------------------------------------------------------
+  api:
+    build:
+      context: .
+      dockerfile: services/api/Dockerfile
+    container_name: aavora-api
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
+      ASPNETCORE_URLS: http://+:5183
+      ConnectionStrings__DefaultConnection: Host=postgres;Port=5432;Database=${POSTGRES_DB:-aavora_db};Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:-postgres}
+      Jwt__SecretKey: ${JWT_SECRET:-AavoraSuperSecureProductionJwtSecretKey2026!Min256BitsLongKeyRequired}
+      Jwt__Issuer: ${JWT_ISSUER:-https://api.aavora.in}
+      Jwt__Audience: ${JWT_AUDIENCE:-https://aavora.in}
+      Jwt__ExpirationDays: 7
+      Cors__AllowedOrigins: http://localhost:3000,https://aavora.in
+    ports:
+      - "5183:5183"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # -------------------------------------------------------------
+  # 3. Next.js 16 Web Client (Customer, Host, and Admin Portal)
+  # -------------------------------------------------------------
+  web:
+    build:
+      context: apps/web
+      dockerfile: Dockerfile
+    container_name: aavora-web
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:5183/api/v1}
+    ports:
+      - "3000:3000"
+    depends_on:
+      - api
+
+volumes:
+  postgres_data:
+    driver: local

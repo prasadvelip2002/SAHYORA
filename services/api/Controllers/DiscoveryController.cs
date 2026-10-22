@@ -1,0 +1,250 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Aavora.Api.Data;
+using Aavora.Api.DTOs;
+
+namespace Aavora.Api.Controllers;
+
+[ApiController]
+[Route("api/v1")]
+public class DiscoveryController : ControllerBase
+{
+    private readonly AavoraDbContext _db;
+
+    public DiscoveryController(AavoraDbContext db)
+    {
+        _db = db;
+    }
+
+    [HttpGet("destinations")]
+    public async Task<ActionResult<List<DestinationDto>>> GetDestinations()
+    {
+        var destinations = await _db.Destinations
+            .OrderBy(d => d.DisplayOrder)
+            .Select(d => new DestinationDto(
+                d.Id,
+                d.Name,
+                d.Slug,
+                d.District,
+                d.State,
+                d.Description,
+                d.ImageUrl,
+                d.Properties.Count(p => p.IsPublished && p.Status == "Approved")
+            ))
+            .ToListAsync();
+
+        return Ok(destinations);
+    }
+
+    [HttpGet("categories")]
+    public async Task<ActionResult<List<CategoryDto>>> GetCategories()
+    {
+        var categories = await _db.Categories
+            .OrderBy(c => c.DisplayOrder)
+            .Select(c => new CategoryDto(
+                c.Id,
+                c.Name,
+                c.Slug,
+                c.Description,
+                c.IconName,
+                c.Properties.Count(p => p.IsPublished && p.Status == "Approved")
+            ))
+            .ToListAsync();
+
+        return Ok(categories);
+    }
+
+    [HttpGet("properties")]
+    public async Task<ActionResult<object>> SearchProperties([FromQuery] SearchPropertiesQuery query)
+    {
+        var baseQuery = _db.Properties
+            .Include(p => p.Destination)
+            .Include(p => p.Category)
+            .Include(p => p.Images)
+            .Include(p => p.Units)
+            .Include(p => p.Reviews)
+            .Where(p => p.IsPublished && p.Status == "Approved");
+
+        // Destination filter
+        if (!string.IsNullOrWhiteSpace(query.Destination))
+        {
+            string dest = query.Destination.Trim().ToLower();
+            baseQuery = baseQuery.Where(p =>
+                p.Destination.Slug.ToLower() == dest ||
+                p.Destination.Name.ToLower().Contains(dest) ||
+                p.Destination.District.ToLower().Contains(dest));
+        }
+
+        // Category filter
+        if (!string.IsNullOrWhiteSpace(query.Category))
+        {
+            string cat = query.Category.Trim().ToLower();
+            baseQuery = baseQuery.Where(p => p.Category.Slug.ToLower() == cat);
+        }
+
+        // Guest count filter
+        if (query.Guests.HasValue && query.Guests.Value > 0)
+        {
+            baseQuery = baseQuery.Where(p => p.Units.Any(u => u.IsActive && u.MaxGuests >= query.Guests.Value));
+        }
+
+        // Instant only
+        if (query.InstantOnly == true)
+        {
+            baseQuery = baseQuery.Where(p => p.IsInstantBookable);
+        }
+
+        // Price range
+        if (query.MinPrice.HasValue)
+        {
+            baseQuery = baseQuery.Where(p => p.Units.Any(u => u.IsActive && u.BaseNightlyRate >= query.MinPrice.Value));
+        }
+
+        if (query.MaxPrice.HasValue)
+        {
+            baseQuery = baseQuery.Where(p => p.Units.Any(u => u.IsActive && u.BaseNightlyRate <= query.MaxPrice.Value));
+        }
+
+        // Amenities filter
+        if (!string.IsNullOrWhiteSpace(query.Amenities))
+        {
+            var requestedAmenities = query.Amenities.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+            foreach (var amenity in requestedAmenities)
+            {
+                baseQuery = baseQuery.Where(p => p.AmenitiesJson.Contains(amenity));
+            }
+        }
+
+        int totalCount = await baseQuery.CountAsync();
+
+        // Sorting
+        baseQuery = query.SortBy switch
+        {
+            "price_asc" => baseQuery.OrderBy(p => p.Units.Where(u => u.IsActive).Min(u => (decimal?)u.BaseNightlyRate) ?? 0m),
+            "price_desc" => baseQuery.OrderByDescending(p => p.Units.Where(u => u.IsActive).Min(u => (decimal?)u.BaseNightlyRate) ?? 0m),
+            "newest" => baseQuery.OrderByDescending(p => p.CreatedAtUtc),
+            _ => baseQuery.OrderByDescending(p => p.IsFeatured).ThenByDescending(p => p.CreatedAtUtc)
+        };
+
+        int page = Math.Max(1, query.Page);
+        int pageSize = Math.Clamp(query.PageSize, 1, 50);
+
+        var properties = await baseQuery
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync();
+
+        var dtos = properties.Select(p =>
+        {
+            var primaryImg = p.Images.FirstOrDefault(i => i.IsPrimary)?.ImageUrl ?? p.Images.FirstOrDefault()?.ImageUrl;
+            var startingRate = p.Units.Where(u => u.IsActive).Select(u => u.BaseNightlyRate).DefaultIfEmpty(0m).Min();
+            var approvedReviews = p.Reviews.Where(r => r.Status == "Approved").ToList();
+            double avgRating = approvedReviews.Any() ? Math.Round(approvedReviews.Average(r => r.Rating), 1) : 0;
+            var amenities = JsonSerializer.Deserialize<List<string>>(p.AmenitiesJson) ?? new List<string>();
+
+            return new PropertySummaryDto(
+                p.Id,
+                p.Name,
+                p.Slug,
+                p.Tagline,
+                p.Category.Name,
+                p.Category.Slug,
+                p.Destination.Name,
+                p.Destination.Slug,
+                p.AddressLine,
+                primaryImg,
+                startingRate,
+                avgRating,
+                approvedReviews.Count,
+                p.IsInstantBookable,
+                amenities
+            );
+        }).ToList();
+
+        return Ok(new
+        {
+            total = totalCount,
+            page = page,
+            pageSize = pageSize,
+            totalPages = (int)Math.Ceiling((double)totalCount / pageSize),
+            items = dtos
+        });
+    }
+
+    [HttpGet("properties/{slug}")]
+    public async Task<ActionResult<PropertyDetailDto>> GetPropertyDetail(string slug)
+    {
+        var property = await _db.Properties
+            .Include(p => p.Organization)
+            .Include(p => p.Destination)
+            .Include(p => p.Category)
+            .Include(p => p.Images.OrderBy(i => i.DisplayOrder))
+            .Include(p => p.Units.Where(u => u.IsActive))
+            .Include(p => p.Reviews.Where(r => r.Status == "Approved"))
+                .ThenInclude(r => r.Customer)
+            .FirstOrDefaultAsync(p => p.Slug.ToLower() == slug.ToLower() && p.IsPublished && p.Status == "Approved");
+
+        if (property == null)
+        {
+            return NotFound(new { message = "Property not found." });
+        }
+
+        var amenities = JsonSerializer.Deserialize<List<string>>(property.AmenitiesJson) ?? new List<string>();
+        var approvedReviews = property.Reviews.ToList();
+        double avgRating = approvedReviews.Any() ? Math.Round(approvedReviews.Average(r => r.Rating), 1) : 0;
+
+        var imageDtos = property.Images.Select(i => new PropertyImageDto(i.Id, i.ImageUrl, i.Caption, i.IsPrimary)).ToList();
+
+        var unitDtos = property.Units.Select(u => new AccommodationUnitDto(
+            u.Id,
+            u.Name,
+            u.UnitType,
+            u.MaxGuests,
+            u.BedConfiguration,
+            u.BaseNightlyRate,
+            u.TotalUnits,
+            JsonSerializer.Deserialize<List<string>>(u.AmenitiesJson) ?? new List<string>(),
+            u.IsActive
+        )).ToList();
+
+        var reviewDtos = approvedReviews.OrderByDescending(r => r.CreatedAtUtc).Select(r => new ReviewDto(
+            r.Id,
+            r.Customer.FullName,
+            r.Rating,
+            r.Comment,
+            r.OwnerResponse,
+            r.CreatedAtUtc
+        )).ToList();
+
+        return Ok(new PropertyDetailDto(
+            property.Id,
+            property.OrganizationId,
+            property.Organization.Name,
+            property.Name,
+            property.Slug,
+            property.Tagline,
+            property.Description,
+            property.AddressLine,
+            property.Latitude,
+            property.Longitude,
+            property.CheckInTime,
+            property.CheckOutTime,
+            property.HouseRules,
+            property.CancellationPolicy,
+            property.IsInstantBookable,
+            property.Category.Name,
+            property.Destination.Name,
+            amenities,
+            imageDtos,
+            unitDtos,
+            reviewDtos,
+            avgRating,
+            approvedReviews.Count
+        ));
+    }
+}

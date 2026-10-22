@@ -1,0 +1,432 @@
+import {
+  User,
+  Destination,
+  Category,
+  PropertySummary,
+  PropertyDetail,
+  QuoteResponse,
+  Booking,
+  Enquiry,
+  NotificationItem,
+  OwnerDashboardStats
+} from "@/types";
+
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5183/api/v1";
+
+export function getStoredToken(): string | null {
+  if (typeof window === "undefined") return null;
+  return localStorage.getItem("aavora_token");
+}
+
+export function setStoredToken(token: string | null) {
+  if (typeof window === "undefined") return;
+  if (token) {
+    localStorage.setItem("aavora_token", token);
+  } else {
+    localStorage.removeItem("aavora_token");
+  }
+}
+
+async function request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+  const token = getStoredToken();
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    ...(options.headers as Record<string, string>),
+  };
+
+  if (token) {
+    headers["Authorization"] = `Bearer ${token}`;
+  }
+
+  const url = `${API_BASE_URL}${endpoint}`;
+  const response = await fetch(url, {
+    ...options,
+    headers,
+  });
+
+  if (!response.ok) {
+    let errorMsg = `API Error: ${response.status} ${response.statusText}`;
+    try {
+      const errJson = await response.json();
+      errorMsg = errJson.message || errorMsg;
+    } catch {
+      // Non-json response
+    }
+    throw new Error(errorMsg);
+  }
+
+  return response.json();
+}
+
+// --- Public Discovery ---
+export async function getDestinations(): Promise<Destination[]> {
+  return request<Destination[]>("/destinations");
+}
+
+export async function getCategories(): Promise<Category[]> {
+  return request<Category[]>("/categories");
+}
+
+export interface SearchParams {
+  destination?: string;
+  category?: string;
+  checkIn?: string;
+  checkOut?: string;
+  guests?: number;
+  minPrice?: number;
+  maxPrice?: number;
+  amenities?: string;
+  instantOnly?: boolean;
+  sortBy?: string;
+  page?: number;
+  pageSize?: number;
+}
+
+export async function searchProperties(params: SearchParams = {}): Promise<{
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+  items: PropertySummary[];
+}> {
+  const query = new URLSearchParams();
+  if (params.destination) query.set("destination", params.destination);
+  if (params.category) query.set("category", params.category);
+  if (params.checkIn) query.set("checkIn", params.checkIn);
+  if (params.checkOut) query.set("checkOut", params.checkOut);
+  if (params.guests) query.set("guests", params.guests.toString());
+  if (params.minPrice) query.set("minPrice", params.minPrice.toString());
+  if (params.maxPrice) query.set("maxPrice", params.maxPrice.toString());
+  if (params.amenities) query.set("amenities", params.amenities);
+  if (params.instantOnly) query.set("instantOnly", "true");
+  if (params.sortBy) query.set("sortBy", params.sortBy);
+  if (params.page) query.set("page", params.page.toString());
+  if (params.pageSize) query.set("pageSize", params.pageSize.toString());
+
+  return request(`/properties?${query.toString()}`);
+}
+
+export async function getPropertyBySlug(slug: string): Promise<PropertyDetail> {
+  return request<PropertyDetail>(`/properties/${encodeURIComponent(slug)}`);
+}
+
+// --- Auth ---
+export async function registerUser(data: {
+  email: string;
+  password: string;
+  fullName: string;
+  phoneNumber?: string;
+  role?: string;
+  preferredLanguage?: string;
+}): Promise<{ token: string; user: User }> {
+  const res = await request<{ token: string; user: User }>("/auth/register", {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+  setStoredToken(res.token);
+  return res;
+}
+
+export async function loginUser(email: string, password: string): Promise<{ token: string; user: User }> {
+  const res = await request<{ token: string; user: User }>("/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ email, password }),
+  });
+  setStoredToken(res.token);
+  return res;
+}
+
+export async function getCurrentUser(): Promise<User> {
+  return request<User>("/auth/me");
+}
+
+export async function updateProfile(data: {
+  fullName: string;
+  phoneNumber?: string;
+  preferredLanguage: string;
+}): Promise<User> {
+  return request<User>("/auth/profile", {
+    method: "PUT",
+    body: JSON.stringify(data),
+  });
+}
+
+// --- Bookings ---
+export async function calculateQuote(data: {
+  propertyId: string;
+  unitId: string;
+  checkIn: string;
+  checkOut: string;
+  guests: number;
+}): Promise<QuoteResponse> {
+  return request<QuoteResponse>("/bookings/quote", {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+}
+
+export async function createBooking(data: {
+  propertyId: string;
+  unitId: string;
+  checkIn: string;
+  checkOut: string;
+  guests: number;
+  primaryGuestName: string;
+  primaryGuestEmail: string;
+  primaryGuestPhone: string;
+  specialRequests?: string;
+}): Promise<Booking> {
+  return request<Booking>("/bookings", {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+}
+
+export async function getCustomerBookings(): Promise<Booking[]> {
+  return request<Booking[]>("/bookings/customer");
+}
+
+export async function getBookingByReference(reference: string): Promise<Booking> {
+  return request<Booking>(`/bookings/${encodeURIComponent(reference)}`);
+}
+
+export async function payBooking(id: string, paymentMethod: string = "Card"): Promise<Booking> {
+  return request<Booking>(`/bookings/${id}/pay`, {
+    method: "POST",
+    body: JSON.stringify({ paymentMethod }),
+  });
+}
+
+export async function cancelBooking(id: string, reason: string): Promise<{ message: string }> {
+  return request<{ message: string }>(`/bookings/${id}/cancel`, {
+    method: "POST",
+    body: JSON.stringify({ reason }),
+  });
+}
+
+// --- Enquiries ---
+export async function submitEnquiry(data: {
+  propertyId: string;
+  checkIn: string;
+  checkOut: string;
+  guests: number;
+  message: string;
+}): Promise<Enquiry> {
+  return request<Enquiry>("/enquiries", {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+}
+
+export async function getMyEnquiries(): Promise<Enquiry[]> {
+  return request<Enquiry[]>("/enquiries/my");
+}
+
+export async function getEnquiryById(id: string): Promise<Enquiry> {
+  return request<Enquiry>(`/enquiries/${id}`);
+}
+
+export async function sendEnquiryMessage(id: string, message: string): Promise<Enquiry> {
+  return request<Enquiry>(`/enquiries/${id}/messages`, {
+    method: "POST",
+    body: JSON.stringify({ message }),
+  });
+}
+
+// --- Customer Actions ---
+export async function getSavedProperties(): Promise<PropertySummary[]> {
+  return request<PropertySummary[]>("/customeractions/saved");
+}
+
+export async function toggleSavedProperty(propertyId: string): Promise<{ saved: boolean }> {
+  return request<{ saved: boolean }>(`/customeractions/saved/${propertyId}`, {
+    method: "POST",
+  });
+}
+
+export async function submitReview(data: {
+  bookingId: string;
+  rating: number;
+  comment: string;
+}): Promise<{ message: string }> {
+  return request<{ message: string }>("/customeractions/reviews", {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+}
+
+export async function getNotifications(): Promise<NotificationItem[]> {
+  return request<NotificationItem[]>("/customeractions/notifications");
+}
+
+export async function markNotificationRead(id: string): Promise<{ message: string }> {
+  return request<{ message: string }>(`/customeractions/notifications/${id}/read`, {
+    method: "PUT",
+  });
+}
+
+// --- Owner Portal ---
+export async function getOwnerDashboard(): Promise<OwnerDashboardStats> {
+  return request<OwnerDashboardStats>("/owner/dashboard");
+}
+
+export async function getOwnerProperties(): Promise<PropertySummary[]> {
+  return request<PropertySummary[]>("/owner/properties");
+}
+
+export async function createOwnerProperty(data: any): Promise<any> {
+  return request<any>("/owner/properties", {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+}
+
+export async function addOwnerUnit(propertyId: string, data: any): Promise<any> {
+  return request<any>(`/owner/properties/${propertyId}/units`, {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+}
+
+export async function getOwnerReservations(): Promise<Booking[]> {
+  return request<Booking[]>("/owner/reservations");
+}
+
+export async function updateReservationStatus(id: string, status: string): Promise<{ message: string }> {
+  return request<{ message: string }>(`/owner/reservations/${id}/status`, {
+    method: "PUT",
+    body: JSON.stringify({ status }),
+  });
+}
+
+export async function getOwnerEnquiries(): Promise<Enquiry[]> {
+  return request<Enquiry[]>("/owner/enquiries");
+}
+
+// --- Admin Portal ---
+export async function getAdminDashboard(): Promise<any> {
+  return request<any>("/admin/dashboard");
+}
+
+export async function getAdminProperties(): Promise<any[]> {
+  return request<any[]>("/admin/properties");
+}
+
+export async function moderateProperty(id: string, status: string, reason?: string): Promise<{ message: string }> {
+  return request<{ message: string }>(`/admin/properties/${id}/moderation`, {
+    method: "PUT",
+    body: JSON.stringify({ status, reason }),
+  });
+}
+
+export async function addAdminDestination(data: {
+  name: string;
+  slug: string;
+  district: string;
+  state: string;
+  description: string;
+  imageUrl?: string;
+}): Promise<Destination> {
+  return request<Destination>("/admin/destinations", {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+}
+
+export async function getAdminAuditLogs(): Promise<any[]> {
+  return request<any[]>("/admin/audit-logs");
+}
+
+// --- Owner Calendar & Rates ---
+export async function getOwnerCalendar(month?: number, year?: number): Promise<any[]> {
+  const query = new URLSearchParams();
+  if (month) query.set("month", month.toString());
+  if (year) query.set("year", year.toString());
+  return request<any[]>(`/owner/calendar?${query.toString()}`);
+}
+
+export async function addAvailabilityBlock(data: {
+  accommodationUnitId: string;
+  startDate: string;
+  endDate: string;
+  reason: string;
+}): Promise<{ message: string }> {
+  return request<{ message: string }>("/owner/calendar/block", {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+}
+
+export async function deleteAvailabilityBlock(id: string): Promise<{ message: string }> {
+  return request<{ message: string }>(`/owner/calendar/block/${id}`, {
+    method: "DELETE",
+  });
+}
+
+export async function setRateOverride(data: {
+  accommodationUnitId: string;
+  startDate: string;
+  endDate: string;
+  price: number;
+  isClosed: boolean;
+}): Promise<{ message: string }> {
+  return request<{ message: string }>("/owner/calendar/rates", {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+}
+
+// --- Owner Reports & Analytics ---
+export async function getOwnerReports(timeframe: string = "90days"): Promise<any> {
+  return request<any>(`/owner/reports?timeframe=${timeframe}`);
+}
+
+// --- Owner Team & Org ---
+export async function getOwnerTeam(): Promise<any> {
+  return request<any>("/owner/team");
+}
+
+export async function inviteTeamMember(email: string, role: string): Promise<{ message: string }> {
+  return request<{ message: string }>("/owner/team/invite", {
+    method: "POST",
+    body: JSON.stringify({ email, role }),
+  });
+}
+
+// --- Admin Extended Management ---
+export async function getAdminUsers(): Promise<any[]> {
+  return request<any[]>("/admin/users");
+}
+
+export async function updateAdminUserRole(id: string, role: string): Promise<{ message: string }> {
+  return request<{ message: string }>(`/admin/users/${id}/role`, {
+    method: "PUT",
+    body: JSON.stringify({ role }),
+  });
+}
+
+export async function getAdminOrganizations(): Promise<any[]> {
+  return request<any[]>("/admin/organizations");
+}
+
+export async function toggleAdminOrgVerification(id: string): Promise<{ isVerified: boolean; message: string }> {
+  return request<{ isVerified: boolean; message: string }>(`/admin/organizations/${id}/verification`, {
+    method: "PUT",
+  });
+}
+
+export async function getAdminBookings(): Promise<any[]> {
+  return request<any[]>("/admin/bookings");
+}
+
+export async function getAdminReviews(): Promise<any[]> {
+  return request<any[]>("/admin/reviews");
+}
+
+export async function moderateAdminReview(id: string, status: string): Promise<{ message: string }> {
+  return request<{ message: string }>(`/admin/reviews/${id}/moderation`, {
+    method: "PUT",
+    body: JSON.stringify({ status }),
+  });
+}
+

@@ -1,0 +1,294 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Security.Claims;
+using System.Text.Json;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Aavora.Api.Data;
+using Aavora.Api.Domain;
+using Aavora.Api.DTOs;
+
+namespace Aavora.Api.Controllers;
+
+[Authorize(Roles = "PlatformAdmin")]
+[ApiController]
+[Route("api/v1/[controller]")]
+public class AdminController : ControllerBase
+{
+    private readonly AavoraDbContext _db;
+
+    public AdminController(AavoraDbContext db)
+    {
+        _db = db;
+    }
+
+    [HttpGet("dashboard")]
+    public async Task<ActionResult<AdminDashboardStatsDto>> GetPlatformStats()
+    {
+        int totalUsers = await _db.Users.CountAsync();
+        int totalOrgs = await _db.Organizations.CountAsync();
+        int totalProperties = await _db.Properties.CountAsync();
+        int pendingModeration = await _db.Properties.CountAsync(p => p.Status == "UnderReview");
+        int totalBookings = await _db.Bookings.CountAsync();
+        decimal totalGmv = await _db.Bookings
+            .Where(b => b.Status == "Confirmed" || b.Status == "Completed" || b.Status == "CheckedIn")
+            .SumAsync(b => (decimal?)b.TotalAmount) ?? 0m;
+        int totalReviews = await _db.Reviews.CountAsync();
+
+        return Ok(new AdminDashboardStatsDto(
+            totalUsers,
+            totalOrgs,
+            totalProperties,
+            pendingModeration,
+            totalBookings,
+            totalGmv,
+            totalReviews
+        ));
+    }
+
+    [HttpGet("properties")]
+    public async Task<ActionResult<object>> GetAllPropertiesForModeration()
+    {
+        var properties = await _db.Properties
+            .Include(p => p.Organization)
+            .Include(p => p.Destination)
+            .Include(p => p.Category)
+            .OrderByDescending(p => p.CreatedAtUtc)
+            .Select(p => new
+            {
+                p.Id,
+                p.Name,
+                p.Slug,
+                p.Status,
+                p.IsPublished,
+                p.IsFeatured,
+                OrganizationName = p.Organization.Name,
+                DestinationName = p.Destination.Name,
+                CategoryName = p.Category.Name,
+                CreatedAtUtc = p.CreatedAtUtc
+            })
+            .ToListAsync();
+
+        return Ok(properties);
+    }
+
+    [HttpPut("properties/{id}/moderation")]
+    public async Task<ActionResult> ModerateProperty(Guid id, [FromBody] ModerationRequest req)
+    {
+        var property = await _db.Properties.FindAsync(id);
+        if (property == null) return NotFound();
+
+        property.Status = req.Status;
+        if (req.Status == "Suspended")
+        {
+            property.IsPublished = false;
+        }
+        else if (req.Status == "Approved")
+        {
+            property.IsPublished = true;
+        }
+
+        var adminIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+        Guid.TryParse(adminIdStr, out var adminId);
+
+        await _db.AuditLogs.AddAsync(new AuditLog
+        {
+            Id = Guid.NewGuid(),
+            UserId = adminId,
+            Action = "PropertyModeration",
+            EntityName = "Property",
+            EntityId = id.ToString(),
+            Details = $"Changed status to {req.Status}. Reason: {req.Reason}",
+            TimestampUtc = DateTime.UtcNow
+        });
+
+        await _db.SaveChangesAsync();
+
+        return Ok(new { message = $"Property status updated to {req.Status}." });
+    }
+
+    [HttpPost("destinations")]
+    public async Task<ActionResult<DestinationDto>> AddDestination([FromBody] DestinationDto req)
+    {
+        string slug = req.Slug.ToLowerInvariant().Trim().Replace(" ", "-");
+        if (await _db.Destinations.AnyAsync(d => d.Slug == slug))
+        {
+            return Conflict(new { message = "Destination with this slug already exists." });
+        }
+
+        var destination = new Destination
+        {
+            Id = Guid.NewGuid(),
+            Name = req.Name.Trim(),
+            Slug = slug,
+            District = req.District?.Trim() ?? "Uttara Kannada",
+            State = req.State?.Trim() ?? "Karnataka",
+            Country = "India",
+            Description = req.Description?.Trim() ?? "",
+            ImageUrl = req.ImageUrl?.Trim() ?? "https://images.unsplash.com/photo-1511497584788-87676104235f?auto=format&fit=crop&w=1200&q=80",
+            IsFeatured = true,
+            CreatedAtUtc = DateTime.UtcNow
+        };
+
+        await _db.Destinations.AddAsync(destination);
+        await _db.SaveChangesAsync();
+
+        return Ok(new DestinationDto(
+            destination.Id,
+            destination.Name,
+            destination.Slug,
+            destination.District,
+            destination.State,
+            destination.Description,
+            destination.ImageUrl,
+            0
+        ));
+    }
+
+    [HttpGet("audit-logs")]
+    public async Task<ActionResult<List<AuditLog>>> GetAuditLogs([FromQuery] int limit = 50)
+    {
+        var logs = await _db.AuditLogs
+            .OrderByDescending(a => a.TimestampUtc)
+            .Take(limit)
+            .ToListAsync();
+
+        return Ok(logs);
+    }
+
+    [HttpGet("users")]
+    public async Task<ActionResult<List<AdminUserDto>>> GetUsers()
+    {
+        var users = await _db.Users
+            .Include(u => u.Bookings)
+            .OrderByDescending(u => u.CreatedAtUtc)
+            .Select(u => new AdminUserDto(
+                u.Id,
+                u.Email,
+                u.FullName,
+                u.PhoneNumber,
+                u.Role,
+                u.PreferredLanguage,
+                u.CreatedAtUtc,
+                u.Bookings.Count
+            ))
+            .ToListAsync();
+
+        return Ok(users);
+    }
+
+    [HttpPut("users/{id}/role")]
+    public async Task<ActionResult> UpdateUserRole(Guid id, [FromBody] UpdateUserRoleRequest req)
+    {
+        var user = await _db.Users.FindAsync(id);
+        if (user == null) return NotFound();
+
+        user.Role = req.Role;
+        await _db.SaveChangesAsync();
+
+        return Ok(new { message = $"User role updated to {req.Role}." });
+    }
+
+    [HttpGet("organizations")]
+    public async Task<ActionResult<List<AdminOrganizationDto>>> GetOrganizations()
+    {
+        var orgs = await _db.Organizations
+            .Include(o => o.Properties)
+            .Include(o => o.Memberships)
+            .OrderByDescending(o => o.CreatedAtUtc)
+            .Select(o => new AdminOrganizationDto(
+                o.Id,
+                o.Name,
+                o.Slug,
+                o.ContactEmail,
+                o.ContactPhone,
+                o.TaxId,
+                o.IsVerified,
+                o.Properties.Count,
+                o.Memberships.Count,
+                o.CreatedAtUtc
+            ))
+            .ToListAsync();
+
+        return Ok(orgs);
+    }
+
+    [HttpPut("organizations/{id}/verification")]
+    public async Task<ActionResult> ToggleOrgVerification(Guid id)
+    {
+        var org = await _db.Organizations.FindAsync(id);
+        if (org == null) return NotFound();
+
+        org.IsVerified = !org.IsVerified;
+        await _db.SaveChangesAsync();
+
+        return Ok(new { isVerified = org.IsVerified, message = $"Organization verification set to {org.IsVerified}." });
+    }
+
+    [HttpGet("bookings")]
+    public async Task<ActionResult<List<AdminBookingDto>>> GetBookings()
+    {
+        var bookings = await _db.Bookings
+            .Include(b => b.Property)
+                .ThenInclude(p => p.Organization)
+            .Include(b => b.Payment)
+            .OrderByDescending(b => b.CreatedAtUtc)
+            .Take(100)
+            .Select(b => new AdminBookingDto(
+                b.Id,
+                b.BookingReference,
+                b.Property.Name,
+                b.Property.Organization.Name,
+                b.PrimaryGuestName,
+                b.PrimaryGuestEmail,
+                b.CheckInDate,
+                b.CheckOutDate,
+                b.TotalAmount,
+                b.Status,
+                b.Payment != null ? b.Payment.Status : null,
+                b.CreatedAtUtc
+            ))
+            .ToListAsync();
+
+        return Ok(bookings);
+    }
+
+    [HttpGet("reviews")]
+    public async Task<ActionResult<List<AdminReviewDto>>> GetReviews()
+    {
+        var reviews = await _db.Reviews
+            .Include(r => r.Property)
+            .Include(r => r.Customer)
+            .OrderByDescending(r => r.CreatedAtUtc)
+            .Select(r => new AdminReviewDto(
+                r.Id,
+                r.Property.Name,
+                r.Customer.FullName,
+                r.Rating,
+                r.Comment,
+                r.Status,
+                r.CreatedAtUtc
+            ))
+            .ToListAsync();
+
+        return Ok(reviews);
+    }
+
+    [HttpPut("reviews/{id}/moderation")]
+    public async Task<ActionResult> ModerateReview(Guid id, [FromBody] ModerationRequest req)
+    {
+        var review = await _db.Reviews.FindAsync(id);
+        if (review == null) return NotFound();
+
+        review.Status = req.Status;
+        await _db.SaveChangesAsync();
+
+        return Ok(new { message = $"Review status updated to {req.Status}." });
+    }
+}
+
+public record UpdateUserRoleRequest(string Role);
+

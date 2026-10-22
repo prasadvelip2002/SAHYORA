@@ -1,0 +1,80 @@
+"use client";
+
+import React, { createContext, useContext, useState, useEffect } from "react";
+import { Language, Translations, translations } from "@/lib/translations";
+
+interface LanguageContextType {
+  language: Language;
+  setLanguage: (lang: Language) => void;
+  t: Translations;
+  formatPrice: (amount: number) => string;
+  showOnboarding: boolean;
+  setShowOnboarding: (show: boolean) => void;
+  dismissOnboarding: () => void;
+}
+
+const LanguageContext = createContext<LanguageContextType | undefined>(undefined);
+
+export function LanguageProvider({ children }: { children: React.ReactNode }) {
+  const [language, setLanguageState] = useState<Language>("en");
+  const [showOnboarding, setShowOnboarding] = useState(false);
+
+  useEffect(() => {
+    // Check stored language preference
+    const storedLang = localStorage.getItem("aavora_language") as Language | null;
+    if (storedLang === "en" || storedLang === "kn") {
+      setLanguageState(storedLang);
+    }
+
+    // Check if onboarding was previously completed
+    const onboarded = localStorage.getItem("aavora_onboarded");
+    if (!onboarded) {
+      // First-time visit
+      setShowOnboarding(true);
+    }
+  }, []);
+
+  const setLanguage = (lang: Language) => {
+    setLanguageState(lang);
+    localStorage.setItem("aavora_language", lang);
+  };
+
+  const dismissOnboarding = () => {
+    setShowOnboarding(false);
+    localStorage.setItem("aavora_onboarded", "true");
+  };
+
+  const formatPrice = (amount: number): string => {
+    return new Intl.NumberFormat(language === "kn" ? "kn-IN" : "en-IN", {
+      style: "currency",
+      currency: "INR",
+      maximumFractionDigits: 0,
+    }).format(amount);
+  };
+
+  const t = translations[language];
+
+  return (
+    <LanguageContext.Provider
+      value={{
+        language,
+        setLanguage,
+        t,
+        formatPrice,
+        showOnboarding,
+        setShowOnboarding,
+        dismissOnboarding,
+      }}
+    >
+      {children}
+    </LanguageContext.Provider>
+  );
+}
+
+export function useLanguage() {
+  const context = useContext(LanguageContext);
+  if (!context) {
+    throw new Error("useLanguage must be used within a LanguageProvider");
+  }
+  return context;
+}

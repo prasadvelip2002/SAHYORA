@@ -1,0 +1,216 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Security.Claims;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Aavora.Api.Data;
+using Aavora.Api.Domain;
+using Aavora.Api.DTOs;
+using Aavora.Api.Services;
+
+namespace Aavora.Api.Controllers;
+
+[ApiController]
+[Route("api/v1/[controller]")]
+public class BookingsController : ControllerBase
+{
+    private readonly AavoraDbContext _db;
+    private readonly IBookingEngine _bookingEngine;
+    private readonly IPaymentService _paymentService;
+
+    public BookingsController(AavoraDbContext db, IBookingEngine bookingEngine, IPaymentService paymentService)
+    {
+        _db = db;
+        _bookingEngine = bookingEngine;
+        _paymentService = paymentService;
+    }
+
+    [HttpPost("quote")]
+    public async Task<ActionResult<QuoteResponse>> CalculateQuote([FromBody] QuoteRequest req)
+    {
+        try
+        {
+            var quote = await _bookingEngine.CalculateQuoteAsync(req.PropertyId, req.UnitId, req.CheckIn, req.CheckOut, req.Guests);
+            return Ok(quote);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new { message = ex.Message });
+        }
+    }
+
+    [Authorize]
+    [HttpPost]
+    public async Task<ActionResult<BookingResponseDto>> CreateBooking([FromBody] CreateBookingRequest req)
+    {
+        var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+        if (!Guid.TryParse(userIdStr, out var customerId)) return Unauthorized();
+
+        try
+        {
+            var booking = await _bookingEngine.CreateBookingAsync(req, customerId);
+
+            return await GetBookingByReference(booking.BookingReference);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(new { message = ex.Message });
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new { message = ex.Message });
+        }
+    }
+
+    [Authorize]
+    [HttpGet("customer")]
+    public async Task<ActionResult<List<BookingResponseDto>>> GetCustomerBookings()
+    {
+        var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+        if (!Guid.TryParse(userIdStr, out var customerId)) return Unauthorized();
+
+        var bookings = await _db.Bookings
+            .Include(b => b.Property)
+                .ThenInclude(p => p.Images)
+            .Include(b => b.Items)
+                .ThenInclude(i => i.AccommodationUnit)
+            .Include(b => b.Payment)
+            .Where(b => b.CustomerId == customerId)
+            .OrderByDescending(b => b.CreatedAtUtc)
+            .ToListAsync();
+
+        var dtos = bookings.Select(MapToResponseDto).ToList();
+        return Ok(dtos);
+    }
+
+    [Authorize]
+    [HttpGet("{reference}")]
+    public async Task<ActionResult<BookingResponseDto>> GetBookingByReference(string reference)
+    {
+        var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+        Guid.TryParse(userIdStr, out var currentUserId);
+        string userRole = User.FindFirstValue(ClaimTypes.Role) ?? "";
+
+        var booking = await _db.Bookings
+            .Include(b => b.Property)
+                .ThenInclude(p => p.Images)
+            .Include(b => b.Items)
+                .ThenInclude(i => i.AccommodationUnit)
+            .Include(b => b.Payment)
+            .FirstOrDefaultAsync(b => b.BookingReference == reference);
+
+        if (booking == null)
+        {
+            return NotFound(new { message = "Booking not found." });
+        }
+
+        // Only the customer, owner of property, or platform admin can view booking details
+        bool isCustomer = booking.CustomerId == currentUserId;
+        bool isAdmin = userRole == "PlatformAdmin";
+        bool isPropertyOwner = await _db.OrganizationMemberships.AnyAsync(m => m.OrganizationId == booking.Property.OrganizationId && m.UserId == currentUserId);
+
+        if (!isCustomer && !isAdmin && !isPropertyOwner)
+        {
+            return Forbid();
+        }
+
+        return Ok(MapToResponseDto(booking));
+    }
+
+    [Authorize]
+    [HttpPost("{id}/pay")]
+    public async Task<ActionResult<BookingResponseDto>> ProcessPayment(Guid id, [FromBody] ProcessPaymentRequest req)
+    {
+        var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+        if (!Guid.TryParse(userIdStr, out var currentUserId)) return Unauthorized();
+
+        var booking = await _db.Bookings.FindAsync(id);
+        if (booking == null) return NotFound();
+
+        if (booking.CustomerId != currentUserId) return Forbid();
+
+        await _paymentService.ProcessDevelopmentPaymentAsync(id, req.PaymentMethod);
+
+        return await GetBookingByReference(booking.BookingReference);
+    }
+
+    [Authorize]
+    [HttpPost("{id}/cancel")]
+    public async Task<ActionResult> CancelBooking(Guid id, [FromBody] CancelBookingRequest req)
+    {
+        var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+        if (!Guid.TryParse(userIdStr, out var currentUserId)) return Unauthorized();
+        string userRole = User.FindFirstValue(ClaimTypes.Role) ?? "";
+
+        try
+        {
+            bool isOwnerOrAdmin = userRole == "PlatformAdmin";
+            await _bookingEngine.CancelBookingAsync(id, currentUserId, req.Reason, isOwnerOrAdmin);
+            return Ok(new { message = "Booking cancelled successfully." });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Forbid();
+        }
+    }
+
+    private static BookingResponseDto MapToResponseDto(Booking b)
+    {
+        var primaryImg = b.Property.Images.FirstOrDefault(i => i.IsPrimary)?.ImageUrl ?? b.Property.Images.FirstOrDefault()?.ImageUrl;
+        var firstUnit = b.Items.FirstOrDefault()?.AccommodationUnit;
+
+        PaymentDto? paymentDto = null;
+        if (b.Payment != null)
+        {
+            paymentDto = new PaymentDto(
+                b.Payment.PaymentReference,
+                b.Payment.Provider,
+                b.Payment.Amount,
+                b.Payment.Currency,
+                b.Payment.Status,
+                b.Payment.CreatedAtUtc
+            );
+        }
+
+        return new BookingResponseDto(
+            b.Id,
+            b.BookingReference,
+            b.PropertyId,
+            b.Property.Name,
+            b.Property.Slug,
+            primaryImg,
+            firstUnit?.Name ?? "Accommodation Unit",
+            b.CheckInDate,
+            b.CheckOutDate,
+            b.TotalNights,
+            b.TotalGuests,
+            b.PrimaryGuestName,
+            b.PrimaryGuestEmail,
+            b.PrimaryGuestPhone,
+            b.SpecialRequests,
+            b.BaseAmount,
+            b.TaxesAmount,
+            b.TotalAmount,
+            b.Currency,
+            b.Status,
+            b.BookingType,
+            b.CreatedAtUtc,
+            paymentDto
+        );
+    }
+}

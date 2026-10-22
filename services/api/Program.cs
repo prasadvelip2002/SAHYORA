@@ -1,0 +1,150 @@
+using System.Text;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
+using Microsoft.OpenApi;
+using Aavora.Api.Data;
+using Aavora.Api.Services;
+
+var builder = WebApplication.CreateBuilder(args);
+
+// 1. Database Configuration (PostgreSQL)
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
+    ?? "Host=localhost;Port=5432;Database=aavora_db;Username=postgres;Password=postgres;";
+
+builder.Services.AddDbContext<AavoraDbContext>(options =>
+    options.UseNpgsql(connectionString));
+
+// 2. Application Services
+builder.Services.AddScoped<IJwtService, JwtService>();
+builder.Services.AddScoped<INotificationService, NotificationService>();
+builder.Services.AddScoped<IPaymentService, DevelopmentPaymentService>();
+builder.Services.AddScoped<IBookingEngine, BookingEngine>();
+
+// 3. JWT Authentication
+var jwtSecret = builder.Configuration["Jwt:Secret"] ?? "AavoraMasterSecretKeyForAccommodationBooking2026SecureLongString!";
+builder.Services.AddAuthentication(options =>
+{
+    options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
+    options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+})
+.AddJwtBearer(options =>
+{
+    options.TokenValidationParameters = new TokenValidationParameters
+    {
+        ValidateIssuer = true,
+        ValidateAudience = true,
+        ValidateLifetime = true,
+        ValidateIssuerSigningKey = true,
+        ValidIssuer = builder.Configuration["Jwt:Issuer"] ?? "AavoraApi",
+        ValidAudience = builder.Configuration["Jwt:Audience"] ?? "AavoraWeb",
+        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSecret))
+    };
+});
+
+builder.Services.AddAuthorization();
+
+// 4. Controllers & JSON Options
+builder.Services.AddControllers()
+    .AddJsonOptions(options =>
+    {
+        options.JsonSerializerOptions.PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase;
+    });
+
+// 5. CORS for Next.js Web Client
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("AavoraCorsPolicy", policy =>
+    {
+        policy.WithOrigins("http://localhost:3000", "http://127.0.0.1:3000")
+              .AllowAnyHeader()
+              .AllowAnyMethod()
+              .AllowCredentials();
+    });
+});
+
+// 6. Swagger / OpenAPI Documentation
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen(c =>
+{
+    c.SwaggerDoc("v1", new OpenApiInfo
+    {
+        Title = "AAVORA Web API",
+        Version = "v1",
+        Description = "Accommodation discovery and booking platform API for AAVORA. Initially serving Joida, Karnataka."
+    });
+
+    c.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+    {
+        Description = "JWT Authorization header using the Bearer scheme. Example: \"Bearer {token}\"",
+        Name = "Authorization",
+        In = ParameterLocation.Header,
+        Type = SecuritySchemeType.ApiKey,
+        Scheme = "Bearer"
+    });
+
+    c.AddSecurityRequirement(doc => new OpenApiSecurityRequirement
+    {
+        {
+            new OpenApiSecuritySchemeReference("Bearer"),
+            new List<string>()
+        }
+    });
+});
+
+var app = builder.Build();
+
+// Auto-migrate & Seed Database on Startup
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<AavoraDbContext>();
+    var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
+    try
+    {
+        logger.LogInformation("Ensuring AAVORA database schema is created...");
+        await db.Database.EnsureCreatedAsync();
+        logger.LogInformation("Database created or verified. Seeding initial Joida demonstration records...");
+        await DbSeeder.SeedAsync(db);
+        logger.LogInformation("Database seeding complete.");
+    }
+    catch (Exception ex)
+    {
+        logger.LogError(ex, "An error occurred while initializing or seeding the database.");
+    }
+}
+
+// HTTP Pipeline
+if (app.Environment.IsDevelopment() || true)
+{
+    app.UseSwagger();
+    app.UseSwaggerUI(c =>
+    {
+        c.SwaggerEndpoint("/swagger/v1/swagger.json", "AAVORA API v1");
+        c.RoutePrefix = "swagger";
+    });
+}
+
+app.UseCors("AavoraCorsPolicy");
+
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapControllers();
+
+// Health Checks
+var healthResult = () => Results.Ok(new
+{
+    status = "Healthy",
+    timestamp = DateTime.UtcNow,
+    service = "AAVORA API",
+    destination = "Joida, Uttara Kannada, Karnataka",
+    version = "1.0.0"
+});
+
+app.MapGet("/health", healthResult);
+app.MapGet("/api/v1/health", healthResult);
+
+app.Run();
+
+// Make Program public for xUnit WebApplicationFactory in integration tests
+public partial class Program { }
