@@ -8,9 +8,25 @@ using Aavora.Api.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// 1. Database Configuration (PostgreSQL)
-var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
-    ?? "Host=localhost;Port=5432;Database=aavora_db;Username=postgres;Password=postgres;";
+// 1. Database Configuration (PostgreSQL - Supports Local & Neon Dual Mode)
+var activeDb = builder.Configuration["ActiveDatabase"]
+               ?? Environment.GetEnvironmentVariable("ACTIVE_DATABASE")
+               ?? "Local";
+
+var rawConnectionString = activeDb.Equals("Neon", StringComparison.OrdinalIgnoreCase)
+    ? builder.Configuration.GetConnectionString("NeonConnection")
+    : builder.Configuration.GetConnectionString("LocalConnection")
+      ?? builder.Configuration.GetConnectionString("DefaultConnection");
+
+var connectionString = NormalizeConnectionString(rawConnectionString);
+
+if (string.IsNullOrWhiteSpace(connectionString))
+{
+    connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
+                       ?? "Host=localhost;Port=5432;Database=aavora_db;Username=postgres;Password=postgres;";
+}
+
+Console.WriteLine($"[AAVORA Database] Active database provider: {activeDb}");
 
 builder.Services.AddDbContext<AavoraDbContext>(options =>
     options.UseNpgsql(connectionString));
@@ -147,4 +163,31 @@ app.MapGet("/api/v1/health", healthResult);
 app.Run();
 
 // Make Program public for xUnit WebApplicationFactory in integration tests
-public partial class Program { }
+public partial class Program
+{
+    public static string NormalizeConnectionString(string? rawConn)
+    {
+        if (string.IsNullOrWhiteSpace(rawConn)) return "";
+        rawConn = rawConn.Trim();
+        if (rawConn.StartsWith("postgres://", StringComparison.OrdinalIgnoreCase) ||
+            rawConn.StartsWith("postgresql://", StringComparison.OrdinalIgnoreCase))
+        {
+            try
+            {
+                var uri = new Uri(rawConn);
+                var userInfo = uri.UserInfo.Split(':');
+                var user = userInfo.Length > 0 ? Uri.UnescapeDataString(userInfo[0]) : "";
+                var pass = userInfo.Length > 1 ? Uri.UnescapeDataString(userInfo[1]) : "";
+                var db = uri.AbsolutePath.TrimStart('/');
+                if (string.IsNullOrWhiteSpace(db)) db = "neondb";
+                var port = uri.Port > 0 ? uri.Port : 5432;
+                return $"Host={uri.Host};Port={port};Database={db};Username={user};Password={pass};SSL Mode=Require;Trust Server Certificate=true;";
+            }
+            catch
+            {
+                return rawConn;
+            }
+        }
+        return rawConn;
+    }
+}
