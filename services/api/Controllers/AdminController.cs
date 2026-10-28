@@ -128,7 +128,7 @@ public class AdminController : ControllerBase
             State = req.State?.Trim() ?? "Karnataka",
             Country = "India",
             Description = req.Description?.Trim() ?? "",
-            ImageUrl = req.ImageUrl?.Trim() ?? "https://images.unsplash.com/photo-1511497584788-87676104235f?auto=format&fit=crop&w=1200&q=80",
+            ImageUrl = req.ImageUrl?.Trim() ?? "https://images.unsplash.com/photo-1473448912268-2022ce9509d8?auto=format&fit=crop&w=1200&q=80",
             IsFeatured = true,
             CreatedAtUtc = DateTime.UtcNow
         };

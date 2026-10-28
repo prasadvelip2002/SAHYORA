@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { X, Sparkles, AlertCircle, Loader2 } from "lucide-react";
+import { AavoraMark } from "@/components/AavoraLogo";
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -13,7 +14,7 @@ interface AuthModalProps {
 
 export default function AuthModal({ isOpen, onClose, initialMode = "login" }: AuthModalProps) {
   const { login, register } = useAuth();
-  const { language } = useLanguage();
+  const { language, t } = useLanguage();
   const [tab, setTab] = useState<"login" | "register">(initialMode);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -59,28 +60,26 @@ export default function AuthModal({ isOpen, onClose, initialMode = "login" }: Au
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
-      <div className="relative w-full max-w-md bg-white rounded-3xl shadow-2xl border border-[#D5E0D8] overflow-hidden p-6 sm:p-8">
+      <div className="relative w-full max-w-md bg-white rounded-3xl shadow-2xl border border-[#D8DFD9] overflow-hidden p-6 sm:p-8">
         {/* Close Button */}
         <button
           type="button"
           onClick={onClose}
-          className="absolute top-5 right-5 p-2 rounded-full text-[#596A60] hover:text-[#1A201C] hover:bg-[#EBF1ED] transition-colors"
+          className="absolute top-5 right-5 p-2 rounded-full text-[#596A61] hover:text-[#202722] hover:bg-[#E8EFEA] transition-colors"
         >
           <X className="w-5 h-5" />
         </button>
 
         {/* Modal Header */}
         <div className="text-center mb-6">
-          <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-[#1B3B2B] text-white font-extrabold text-2xl mb-3 shadow-sm">
-            A
+          <div className="flex justify-center mb-3">
+            <AavoraMark size={44} />
           </div>
-          <h2 className="text-2xl font-bold text-[#1B3B2B] tracking-tight">
-            {tab === "login" ? "Welcome back to AAVORA" : "Join AAVORA"}
+          <h2 className="text-2xl font-serif font-bold text-[#173D32] tracking-tight">
+            {tab === "login" ? t.auth.welcomeBack : t.auth.joinAavora}
           </h2>
-          <p className="text-sm text-[#596A60] mt-1">
-            {tab === "login"
-              ? "Sign in to track your stays, enquiries, and host portal."
-              : "Create an account to book and manage stays across Karnataka."}
+          <p className="text-xs text-[#596A61] mt-1">
+            {tab === "login" ? t.auth.signInSubtitle : t.auth.joinSubtitle}
           </p>
         </div>
 
@@ -88,7 +87,7 @@ export default function AuthModal({ isOpen, onClose, initialMode = "login" }: Au
         <div className="mb-6 p-3.5 bg-[#EBF1ED]/80 rounded-2xl border border-[#D5E0D8]">
           <div className="flex items-center gap-1.5 text-xs font-bold text-[#1B3B2B] mb-2">
             <Sparkles className="w-4 h-4 text-amber-600" />
-            Quick Demo Login (One-Click)
+            {t.auth.quickDemo}
           </div>
           <div className="grid grid-cols-2 gap-2 text-xs">
             <button
@@ -133,7 +132,7 @@ export default function AuthModal({ isOpen, onClose, initialMode = "login" }: Au
                 : "text-[#596A60] hover:text-[#1B3B2B]"
             }`}
           >
-            Sign In
+            {t.auth.signInTab}
           </button>
           <button
             type="button"
@@ -144,7 +143,7 @@ export default function AuthModal({ isOpen, onClose, initialMode = "login" }: Au
                 : "text-[#596A60] hover:text-[#1B3B2B]"
             }`}
           >
-            Create Account
+            {t.auth.createAccountTab}
           </button>
         </div>
 
@@ -161,7 +160,7 @@ export default function AuthModal({ isOpen, onClose, initialMode = "login" }: Au
           {tab === "register" && (
             <>
               <div>
-                <label className="block text-xs font-bold text-[#1A201C] mb-1">Full Name</label>
+                <label className="block text-xs font-bold text-[#1A201C] mb-1">{t.auth.fullName}</label>
                 <input
                   type="text"
                   required
@@ -173,7 +172,7 @@ export default function AuthModal({ isOpen, onClose, initialMode = "login" }: Au
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-[#1A201C] mb-1">Phone Number (Optional)</label>
+                <label className="block text-xs font-bold text-[#1A201C] mb-1">{t.auth.phone}</label>
                 <input
                   type="tel"
                   value={phoneNumber}
@@ -184,7 +183,7 @@ export default function AuthModal({ isOpen, onClose, initialMode = "login" }: Au
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-[#1A201C] mb-1">I want to:</label>
+                <label className="block text-xs font-bold text-[#1A201C] mb-1">{t.auth.accountRole}</label>
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
@@ -195,7 +194,7 @@ export default function AuthModal({ isOpen, onClose, initialMode = "login" }: Au
                         : "border-[#D5E0D8] text-[#596A60]"
                     }`}
                   >
-                    Travel & Book
+                    {t.auth.roleGuest}
                   </button>
                   <button
                     type="button"
@@ -206,7 +205,7 @@ export default function AuthModal({ isOpen, onClose, initialMode = "login" }: Au
                         : "border-[#D5E0D8] text-[#596A60]"
                     }`}
                   >
-                    List My Accommodation
+                    {t.auth.roleHost}
                   </button>
                 </div>
               </div>
@@ -214,7 +213,7 @@ export default function AuthModal({ isOpen, onClose, initialMode = "login" }: Au
           )}
 
           <div>
-            <label className="block text-xs font-bold text-[#1A201C] mb-1">Email Address</label>
+            <label className="block text-xs font-bold text-[#1A201C] mb-1">{t.auth.email}</label>
             <input
               type="email"
               required
@@ -226,7 +225,7 @@ export default function AuthModal({ isOpen, onClose, initialMode = "login" }: Au
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-[#1A201C] mb-1">Password</label>
+            <label className="block text-xs font-bold text-[#1A201C] mb-1">{t.auth.password}</label>
             <input
               type="password"
               required
@@ -245,12 +244,12 @@ export default function AuthModal({ isOpen, onClose, initialMode = "login" }: Au
             {isSubmitting ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
-                <span>Processing...</span>
+                <span>{tab === "login" ? t.auth.signingIn : t.auth.creatingAccount}</span>
               </>
             ) : tab === "login" ? (
-              "Sign In"
+              t.auth.signInButton
             ) : (
-              "Complete Registration"
+              t.auth.createAccountButton
             )}
           </button>
         </form>

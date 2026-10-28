@@ -11,7 +11,7 @@ import AuthModal from "@/components/AuthModal";
 
 export default function MyBookingsPage() {
   const { user, isLoading: authLoading } = useAuth();
-  const { formatPrice, t } = useLanguage();
+  const { formatPrice, formatNumber, language, t } = useLanguage();
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [loading, setLoading] = useState(true);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
@@ -63,20 +63,20 @@ export default function MyBookingsPage() {
   const getStatusBadge = (status: string) => {
     switch (status) {
       case "Confirmed":
-        return <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 flex items-center gap-1"><CheckCircle2 className="w-3.5 h-3.5" /> Confirmed</span>;
+        return <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 flex items-center gap-1"><CheckCircle2 className="w-3.5 h-3.5" /> {t.myBookings.statusConfirmed}</span>;
       case "Completed":
-        return <span className="px-3 py-1 rounded-full text-xs font-bold bg-blue-100 text-blue-800">Completed</span>;
+        return <span className="px-3 py-1 rounded-full text-xs font-bold bg-blue-100 text-blue-800">{t.myBookings.statusCompleted}</span>;
       case "PendingPayment":
-        return <span className="px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 flex items-center gap-1"><Clock className="w-3.5 h-3.5" /> Pending</span>;
+        return <span className="px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 flex items-center gap-1"><Clock className="w-3.5 h-3.5" /> {t.myBookings.statusPending}</span>;
       case "Cancelled":
-        return <span className="px-3 py-1 rounded-full text-xs font-bold bg-gray-100 text-gray-700 flex items-center gap-1"><XCircle className="w-3.5 h-3.5" /> Cancelled</span>;
+        return <span className="px-3 py-1 rounded-full text-xs font-bold bg-gray-100 text-gray-700 flex items-center gap-1"><XCircle className="w-3.5 h-3.5" /> {t.myBookings.statusCancelled}</span>;
       default:
         return <span className="px-3 py-1 rounded-full text-xs font-bold bg-gray-100 text-gray-800">{status}</span>;
     }
   };
 
   if (authLoading) {
-    return <div className="p-16 text-center text-sm text-[#596A60]">Loading your account...</div>;
+    return <div className="p-16 text-center text-sm text-[#596A60]">{t.myBookings.loading}</div>;
   }
 
   if (!user) {
@@ -85,15 +85,15 @@ export default function MyBookingsPage() {
         <div className="w-16 h-16 rounded-3xl bg-[#EBF1ED] text-[#1B3B2B] flex items-center justify-center mx-auto mb-4">
           <Calendar className="w-8 h-8" />
         </div>
-        <h2 className="text-2xl font-bold text-[#1A201C] mb-2">Sign in to view your bookings</h2>
+        <h2 className="text-2xl font-bold text-[#1A201C] mb-2">{t.myBookings.signInPromptTitle}</h2>
         <p className="text-sm text-[#596A60] mb-6">
-          Access your confirmed travel vouchers, check-in instructions, and cancellation options.
+          {t.myBookings.signInPromptSubtitle}
         </p>
         <button
           onClick={() => setIsAuthOpen(true)}
           className="px-8 py-3 rounded-full bg-[#1B3B2B] text-white text-xs font-bold shadow-md"
         >
-          Sign In Now
+          {t.myBookings.signInButton}
         </button>
         <AuthModal isOpen={isAuthOpen} onClose={() => setIsAuthOpen(false)} />
       </div>
@@ -104,11 +104,11 @@ export default function MyBookingsPage() {
     <div className="max-w-5xl mx-auto px-3 sm:px-6 lg:px-8 pt-6 sm:pt-10 pb-28 sm:pb-12 w-full">
       <div className="mb-8">
         <span className="text-[10px] font-black uppercase tracking-wider text-emerald-800 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-100 inline-block mb-2">
-          Guest Travel Hub
+          {t.nav.myBookings}
         </span>
-        <h1 className="text-3xl sm:text-4xl font-serif font-black text-[#0E241A] tracking-tight">My Reservations</h1>
+        <h1 className="text-3xl sm:text-4xl font-serif font-black text-[#0E241A] tracking-tight">{t.myBookings.title}</h1>
         <p className="text-sm text-[#55665D] mt-1 font-light">
-          Review your confirmed travel vouchers, check-in instructions, and stay history across Karnataka.
+          {t.myBookings.subtitle}
         </p>
       </div>
 
@@ -121,15 +121,15 @@ export default function MyBookingsPage() {
       ) : bookings.length === 0 ? (
         <div className="bg-white rounded-3xl border border-[#D5E0D8] p-12 text-center max-w-lg mx-auto">
           <Calendar className="w-12 h-12 text-[#1B3B2B] mx-auto mb-3 opacity-60" />
-          <h3 className="text-xl font-bold text-[#1A201C] mb-2">No bookings yet</h3>
+          <h3 className="text-xl font-bold text-[#1A201C] mb-2">{t.myBookings.noBookingsTitle}</h3>
           <p className="text-sm text-[#596A60] mb-6 leading-relaxed">
-            Ready for a peaceful nature escape? Discover authentic homestays and riverside cottages in Joida.
+            {t.myBookings.noBookingsSubtitle}
           </p>
           <Link
             href="/explore"
             className="px-6 py-2.5 rounded-full bg-[#1B3B2B] text-white text-xs font-bold shadow-sm"
           >
-            Explore Stays
+            {t.myBookings.exploreButton}
           </Link>
         </div>
       ) : (
@@ -160,23 +160,23 @@ export default function MyBookingsPage() {
                     {b.propertyName}
                   </h3>
                   <p className="text-xs text-[#55665D] font-medium">
-                    {b.unitName} • {b.totalGuests} Guests
+                    {b.unitName} • {formatNumber(b.totalGuests)} {language === "kn" ? "ಅತಿಥಿಗಳು" : "Guests"}
                   </p>
 
                   <div className="flex items-center gap-1.5 text-xs font-semibold text-[#1B3B2B] pt-1">
                     <Calendar className="w-3.5 h-3.5" />
                     <span>
-                      {new Date(b.checkInDate).toLocaleDateString("en-IN", { month: "short", day: "numeric" })} -{" "}
-                      {new Date(b.checkOutDate).toLocaleDateString("en-IN", { month: "short", day: "numeric", year: "numeric" })}
+                      {formatNumber(new Date(b.checkInDate).toLocaleDateString(language === "kn" ? "kn-IN" : "en-IN", { month: "short", day: "numeric" }))} -{" "}
+                      {formatNumber(new Date(b.checkOutDate).toLocaleDateString(language === "kn" ? "kn-IN" : "en-IN", { month: "short", day: "numeric", year: "numeric" }))}
                     </span>
-                    <span className="text-[#596A60] font-normal">({b.totalNights} nights)</span>
+                    <span className="text-[#596A60] font-normal">({formatNumber(b.totalNights)} {t.booking.nights})</span>
                   </div>
                 </div>
               </div>
 
               <div className="flex flex-col sm:flex-row md:flex-col items-start md:items-end justify-between w-full md:w-auto gap-3 pt-3 md:pt-0 border-t md:border-t-0 border-[#EBF1ED]">
                 <div className="text-left md:text-right">
-                  <span className="text-xs text-[#596A60] block font-medium">Total Paid</span>
+                  <span className="text-xs text-[#596A60] block font-medium">{t.booking.total}</span>
                   <span className="text-xl font-extrabold text-[#1B3B2B]">
                     {formatPrice(b.totalAmount)}
                   </span>
@@ -187,7 +187,7 @@ export default function MyBookingsPage() {
                     href={`/bookings/${b.bookingReference}`}
                     className="px-4 py-2 rounded-full bg-[#EBF1ED] hover:bg-[#D5E0D8] text-xs font-bold text-[#1B3B2B] transition-colors"
                   >
-                    View Voucher
+                    {t.myBookings.viewVoucher}
                   </Link>
 
                   {(b.status === "Completed" || b.status === "Confirmed") && (
@@ -203,7 +203,7 @@ export default function MyBookingsPage() {
                       className="px-3.5 py-2 rounded-full border border-forest-green/20 bg-forest-green/5 text-xs font-bold text-forest-green hover:bg-forest-green/10 transition-colors flex items-center gap-1"
                     >
                       <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-                      <span>Review</span>
+                      <span>{t.myBookings.reviewModalTitle}</span>
                     </button>
                   )}
 
@@ -214,7 +214,7 @@ export default function MyBookingsPage() {
                       onClick={() => handleCancel(b.id)}
                       className="px-3 py-2 rounded-full border border-red-200 text-xs font-semibold text-red-600 hover:bg-red-50 transition-colors"
                     >
-                      {cancellingId === b.id ? "Cancelling..." : "Cancel"}
+                      {cancellingId === b.id ? t.myBookings.cancelling : t.myBookings.cancelButton}
                     </button>
                   )}
                 </div>
@@ -231,7 +231,7 @@ export default function MyBookingsPage() {
             <div className="flex items-center justify-between pb-3 border-b border-black/5">
               <div>
                 <h3 className="text-lg font-serif font-bold text-forest-green">
-                  Review Your Stay
+                  {language === "kn" ? "ನಿಮ್ಮ ವಾಸ್ತವ್ಯವನ್ನು ವಿಮರ್ಶಿಸಿ" : "Review Your Stay"}
                 </h3>
                 <p className="text-xs text-slate-muted">{reviewBooking.propertyName}</p>
               </div>
@@ -246,7 +246,7 @@ export default function MyBookingsPage() {
             {reviewSuccess ? (
               <div className="py-8 text-center space-y-3">
                 <CheckCircle2 className="w-12 h-12 text-emerald-600 mx-auto" />
-                <h4 className="text-base font-bold text-charcoal">Thank You!</h4>
+                <h4 className="text-base font-bold text-charcoal">{language === "kn" ? "ಧನ್ಯವಾದಗಳು!" : "Thank You!"}</h4>
                 <p className="text-xs text-slate-muted max-w-xs mx-auto">
                   {reviewSuccess}
                 </p>
@@ -254,7 +254,7 @@ export default function MyBookingsPage() {
                   onClick={() => setReviewBooking(null)}
                   className="px-5 py-2 rounded-full bg-forest-green text-white text-xs font-bold"
                 >
-                  Close
+                  {language === "kn" ? "ಮುಚ್ಚಿ" : "Close"}
                 </button>
               </div>
             ) : (
@@ -270,9 +270,9 @@ export default function MyBookingsPage() {
                       rating: reviewRating,
                       comment: reviewComment,
                     });
-                    setReviewSuccess(res.message || "Review submitted successfully!");
+                    setReviewSuccess(res.message || (language === "kn" ? "ವಿಮರ್ಶೆಯನ್ನು ಯಶಸ್ವಿಯಾಗಿ ಸಲ್ಲಿಸಲಾಗಿದೆ!" : "Review submitted successfully!"));
                   } catch (err: any) {
-                    setReviewError(err.message || "Failed to submit review.");
+                    setReviewError(err.message || (language === "kn" ? "ವಿಮರ್ಶೆ ಸಲ್ಲಿಸಲು ವಿಫಲವಾಗಿದೆ." : "Failed to submit review."));
                   } finally {
                     setReviewSubmitting(false);
                   }
@@ -288,7 +288,7 @@ export default function MyBookingsPage() {
 
                 <div>
                   <label className="block text-xs font-bold text-charcoal mb-2">
-                    How was your experience?
+                    {language === "kn" ? "ನಿಮ್ಮ ಅನುಭವ ಹೇಗಿತ್ತು?" : "How was your experience?"}
                   </label>
                   <div className="flex items-center gap-2">
                     {[1, 2, 3, 4, 5].map((star) => (
@@ -308,21 +308,21 @@ export default function MyBookingsPage() {
                       </button>
                     ))}
                     <span className="text-xs font-bold text-charcoal ml-2">
-                      {reviewRating} of 5 Stars
+                      {formatNumber(reviewRating)} / {formatNumber(5)} {language === "kn" ? "ನಕ್ಷತ್ರಗಳು" : "Stars"}
                     </span>
                   </div>
                 </div>
 
                 <div>
                   <label className="block text-xs font-bold text-charcoal mb-1">
-                    Your Feedback
+                    {language === "kn" ? "ನಿಮ್ಮ ಅನಿಸಿಕೆ / ವಿಮರ್ಶೆ" : "Your Feedback"}
                   </label>
                   <textarea
                     rows={4}
                     required
                     value={reviewComment}
                     onChange={(e) => setReviewComment(e.target.value)}
-                    placeholder="Share what you loved about this stay, the hospitality, surroundings, and food..."
+                    placeholder={language === "kn" ? "ಈ ವಾಸ್ತವ್ಯದ ಆತಿಥ್ಯ, ಪರಿಸರ, ನಿಸರ್ಗ ಮತ್ತು ಊಟದ ಬಗ್ಗೆ ನಿಮ್ಮ ಅನುಭವವನ್ನು ಹಂಚಿಕೊಳ್ಳಿ..." : "Share what you loved about this stay, the hospitality, surroundings, and food..."}
                     className="w-full border border-black/10 rounded-2xl p-3 text-xs bg-warm-ivory text-charcoal focus:outline-none focus:ring-2 focus:ring-forest-green/20"
                   ></textarea>
                 </div>
@@ -333,14 +333,14 @@ export default function MyBookingsPage() {
                     onClick={() => setReviewBooking(null)}
                     className="px-4 py-2 border border-black/10 rounded-full text-xs font-semibold text-charcoal hover:bg-black/5"
                   >
-                    Cancel
+                    {language === "kn" ? "ರದ್ದುಮಾಡಿ" : "Cancel"}
                   </button>
                   <button
                     type="submit"
                     disabled={reviewSubmitting}
                     className="px-5 py-2 bg-forest-green text-white rounded-full text-xs font-bold hover:bg-forest-green/90 transition shadow-sm"
                   >
-                    {reviewSubmitting ? "Submitting..." : "Submit Review"}
+                    {reviewSubmitting ? (language === "kn" ? "ಸಲ್ಲಿಸಲಾಗುತ್ತಿದೆ..." : "Submitting...") : (language === "kn" ? "ವಿಮರ್ಶೆ ಸಲ್ಲಿಸಿ" : "Submit Review")}
                   </button>
                 </div>
               </form>

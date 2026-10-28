@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Plus_Jakarta_Sans, Playfair_Display } from "next/font/google";
+import { Outfit, Cormorant_Garamond } from "next/font/google";
 import "./globals.css";
 import { AuthProvider } from "@/context/AuthContext";
 import { LanguageProvider } from "@/context/LanguageContext";
@@ -12,37 +12,45 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   maximumScale: 5,
-  themeColor: "#FAF8F5",
+  themeColor: "#F8F6F0",
 };
 
-const sans = Plus_Jakarta_Sans({
+const sans = Outfit({
   subsets: ["latin"],
   variable: "--font-sans",
   display: "swap",
+  weight: ["300", "400", "500", "600", "700", "800"],
 });
 
-const serif = Playfair_Display({
+const serif = Cormorant_Garamond({
   subsets: ["latin"],
   variable: "--font-serif",
   display: "swap",
+  weight: ["400", "500", "600", "700"],
+  style: ["normal", "italic"],
 });
 
 export const metadata: Metadata = {
-  title: "AAVORA — Find your place. Feel at home.",
+  title: "AAVORA — Closer to Nature. Farther from Ordinary.",
   description:
-    "Discover welcoming homestays, peaceful nature escapes, and memorable riverside cottages across Karnataka, starting in Joida. Transparent rates, verified availability, and authentic hospitality.",
+    "Discover authentic riverfront cottages, heritage plantation homestays, and serene rainforest sanctuaries across Joida, Dandeli, and Uttara Kannada, Karnataka.",
+  icons: {
+    icon: "/favicon.svg",
+    shortcut: "/favicon.svg",
+    apple: "/favicon.svg",
+  },
   keywords: [
     "AAVORA",
     "Joida homestay",
-    "Joida accommodation",
+    "Kali river cottage",
+    "Dandeli nature resorts",
     "Uttara Kannada stays",
-    "Dandeli resorts",
     "Western Ghats retreats",
-    "Karnataka nature stays",
+    "Karnataka eco resorts",
   ],
   openGraph: {
-    title: "AAVORA — Find your place. Feel at home.",
-    description: "Discover welcoming stays and peaceful nature escapes across Karnataka.",
+    title: "AAVORA — Closer to Nature. Farther from Ordinary.",
+    description: "Discover welcoming homestays and riverfront nature escapes across Karnataka.",
     type: "website",
   },
 };
@@ -58,7 +66,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" className={`${sans.variable} ${serif.variable}`}>
-      <body className="min-h-screen flex flex-col bg-[#FAF8F5] text-[#1A201C] font-sans antialiased selection:bg-[#1B3B2B] selection:text-white">
+      <body className="min-h-screen flex flex-col bg-[#F8F6F0] text-[#202722] font-sans antialiased selection:bg-[#173D32] selection:text-[#65E6B5]">
         <AuthProvider>
           <LanguageProvider>
             <Suspense fallback={null}>

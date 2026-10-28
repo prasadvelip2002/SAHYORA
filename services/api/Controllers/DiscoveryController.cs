@@ -74,10 +74,21 @@ public class DiscoveryController : ControllerBase
         if (!string.IsNullOrWhiteSpace(query.Destination))
         {
             string dest = query.Destination.Trim().ToLower();
+            if (dest.Contains('('))
+            {
+                dest = dest.Split('(')[0].Trim();
+            }
+            if (dest.Contains(','))
+            {
+                dest = dest.Split(',')[0].Trim();
+            }
+
             baseQuery = baseQuery.Where(p =>
                 p.Destination.Slug.ToLower() == dest ||
+                p.Destination.Name.ToLower() == dest ||
                 p.Destination.Name.ToLower().Contains(dest) ||
-                p.Destination.District.ToLower().Contains(dest));
+                p.Destination.Slug.ToLower().Contains(dest) ||
+                p.Destination.Name.ToLower().Contains(dest));
         }
 
         // Category filter
@@ -145,7 +156,12 @@ public class DiscoveryController : ControllerBase
             var startingRate = p.Units.Where(u => u.IsActive).Select(u => u.BaseNightlyRate).DefaultIfEmpty(0m).Min();
             var approvedReviews = p.Reviews.Where(r => r.Status == "Approved").ToList();
             double avgRating = approvedReviews.Any() ? Math.Round(approvedReviews.Average(r => r.Rating), 1) : 0;
-            var amenities = JsonSerializer.Deserialize<List<string>>(p.AmenitiesJson) ?? new List<string>();
+                        List<string> amenities = new List<string>();
+            if (!string.IsNullOrWhiteSpace(p.AmenitiesJson))
+            {
+                try { amenities = JsonSerializer.Deserialize<List<string>>(p.AmenitiesJson) ?? new List<string>(); }
+                catch { amenities = new List<string>(); }
+            }
 
             return new PropertySummaryDto(
                 p.Id,

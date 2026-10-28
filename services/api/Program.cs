@@ -119,7 +119,15 @@ using (var scope = app.Services.CreateScope())
     {
         logger.LogInformation("Ensuring AAVORA database schema is created...");
         await db.Database.EnsureCreatedAsync();
-        logger.LogInformation("Database created or verified. Seeding initial Joida demonstration records...");
+    }
+    catch (Exception ex)
+    {
+        logger.LogWarning("EnsureCreatedAsync note: {Msg}", ex.Message);
+    }
+
+    try
+    {
+        logger.LogInformation("Database verified. Seeding or updating demonstration records...");
         await DbSeeder.SeedAsync(db);
         logger.LogInformation("Database seeding complete.");
     }

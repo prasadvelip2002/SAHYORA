@@ -1,42 +1,49 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: var(--font-sans), "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif, "Noto Sans Kannada";
-  --font-serif: var(--font-serif), "Playfair Display", Georgia, serif;
+  --font-sans: var(--font-sans), "Outfit", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif, "Noto Sans Kannada";
+  --font-serif: var(--font-serif), "Cormorant Garamond", Georgia, serif, "Noto Serif Kannada";
 
+  /* Primary Brand Palette */
+  --color-forest-deep: #173D32;
+  --color-forest-evergreen: #244D3E;
   --color-forest-green: #1B3B2B;
   --color-forest-dark: #0E241A;
-  --color-forest-deep: #081610;
-  --color-forest-light: #2D5A43;
-  --color-forest-emerald: #10B981;
-  --color-warm-ivory: #FAF8F5;
-  --color-warm-sand: #F3EFE8;
-  --color-muted-sage: #E8EFEA;
-  --color-sage-border: #D5DFD8;
-  --color-charcoal: #141A16;
-  --color-slate-muted: #55665D;
+  --color-forest-midnight: #0A1B14;
+  
+  /* Accent & Highlight */
+  --color-mint-fresh: #65E6B5;
+  --color-mint-muted: #A3F3D3;
+  --color-gold-champagne: #C5A880;
+  --color-gold-warm: #E8C98F;
   --color-amber-gold: #D97706;
+
+  /* Neutrals & Surfaces */
+  --color-warm-ivory: #F8F6F0;
+  --color-warm-sand: #E8E1D5;
+  --color-sand-light: #F3EFE8;
+  --color-muted-sage: #E8EFEA;
+  --color-sage-border: #D8DFD9;
+  --color-charcoal: #202722;
+  --color-slate-muted: #596A61;
 }
 
 :root {
-  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif, "Noto Sans Kannada";
-  --font-serif: "Playfair Display", Georgia, serif;
+  --font-sans: "Outfit", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif, "Noto Sans Kannada";
+  --font-serif: "Cormorant Garamond", Georgia, serif, "Noto Serif Kannada";
 
+  --color-forest-deep: #173D32;
+  --color-forest-evergreen: #244D3E;
   --color-forest-green: #1B3B2B;
   --color-forest-dark: #0E241A;
-  --color-forest-deep: #081610;
-  --color-forest-light: #2D5A43;
-  --color-forest-emerald: #10B981;
-  --color-warm-ivory: #FAF8F5;
-  --color-warm-sand: #F3EFE8;
-  --color-muted-sage: #E8EFEA;
-  --color-sage-border: #D5DFD8;
-  --color-charcoal: #141A16;
-  --color-slate-muted: #55665D;
-  --color-amber-gold: #D97706;
+  --color-mint-fresh: #65E6B5;
+  --color-warm-ivory: #F8F6F0;
+  --color-warm-sand: #E8E1D5;
+  --color-charcoal: #202722;
+  --color-slate-muted: #596A61;
 
-  --background: #FAF8F5;
-  --foreground: #141A16;
+  --background: #F8F6F0;
+  --foreground: #202722;
 }
 
 html {
@@ -46,8 +53,8 @@ html {
 }
 
 body {
-  background-color: #FAF8F5;
-  color: #141A16;
+  background-color: #F8F6F0;
+  color: #202722;
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -57,113 +64,170 @@ body {
   overflow-x: hidden;
 }
 
-h1, h2, h3, .font-serif {
+.font-serif {
   font-family: var(--font-serif);
-  letter-spacing: -0.02em;
 }
 
-/* Guaranteed High-Contrast Utilities */
-.hero-gradient-dark {
-  background: #081610 !important;
-  background: linear-gradient(135deg, #081610 0%, #0E241A 45%, #1B3B2B 100%) !important;
-  color: #ffffff !important;
+.font-sans {
+  font-family: var(--font-sans);
 }
 
-.bg-forest-green {
-  background-color: #1B3B2B !important;
-}
-
-.bg-forest-dark {
-  background-color: #0E241A !important;
-}
-
+/* Distinctive Luxury Color Utilities */
 .bg-forest-deep {
-  background-color: #081610 !important;
+  background-color: #173D32 !important;
+}
+
+.bg-forest-evergreen {
+  background-color: #244D3E !important;
+}
+
+.bg-forest-midnight {
+  background-color: #0A1B14 !important;
 }
 
 .bg-warm-ivory {
-  background-color: #FAF8F5 !important;
+  background-color: #F8F6F0 !important;
 }
 
 .bg-warm-sand {
-  background-color: #F3EFE8 !important;
+  background-color: #E8E1D5 !important;
 }
 
-.text-forest-green {
-  color: #1B3B2B !important;
+.text-forest-deep {
+  color: #173D32 !important;
 }
 
-.text-forest-dark {
-  color: #0E241A !important;
+.text-forest-evergreen {
+  color: #244D3E !important;
+}
+
+.text-mint-fresh {
+  color: #65E6B5 !important;
 }
 
 .text-charcoal {
-  color: #141A16 !important;
+  color: #202722 !important;
 }
 
 .text-slate-muted {
-  color: #55665D !important;
+  color: #596A61 !important;
 }
 
 .border-sage-border {
-  border-color: #D5DFD8 !important;
+  border-color: #D8DFD9 !important;
 }
 
-.border-forest-green {
-  border-color: #1B3B2B !important;
+.border-forest-deep {
+  border-color: #173D32 !important;
 }
 
-/* Glassmorphism & Depth Utilities */
+/* Boutique Hospitality Glassmorphism & Elevation */
 .glass-panel {
-  background: rgba(255, 255, 255, 0.95);
+  background: rgba(255, 255, 255, 0.94);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(213, 223, 216, 0.8);
-  box-shadow: 0 20px 40px -15px rgba(27, 59, 43, 0.12);
+  border: 1px solid rgba(216, 223, 217, 0.85);
+  box-shadow: 0 20px 45px -15px rgba(23, 61, 50, 0.10);
 }
 
 .glass-pill {
-  background: rgba(255, 255, 255, 0.95);
+  background: rgba(255, 255, 255, 0.92);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(213, 223, 216, 0.8);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+  border: 1px solid rgba(216, 223, 217, 0.8);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04);
 }
 
 .glass-dark {
-  background: rgba(14, 36, 26, 0.88);
+  background: rgba(23, 61, 50, 0.88);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.16);
 }
 
+.hero-gradient-overlay {
+  background: linear-gradient(
+    180deg,
+    rgba(10, 27, 20, 0.88) 0%,
+    rgba(23, 61, 50, 0.72) 40%,
+    rgba(10, 27, 20, 0.94) 100%
+  ) !important;
+}
+
+/* Fluid Card Animations */
 .luxury-card {
   transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.35s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.35s ease;
 }
 
 .luxury-card:hover {
   transform: translateY(-5px);
-  box-shadow: 0 25px 50px -12px rgba(20, 36, 26, 0.14);
-  border-color: rgba(27, 59, 43, 0.4);
+  box-shadow: 0 25px 50px -12px rgba(23, 61, 50, 0.15);
+  border-color: rgba(36, 77, 62, 0.4);
 }
 
-/* Custom refined scrollbars */
+/* Subtle Editorial Tag */
+.editorial-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.85rem;
+  border-radius: 9999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* Bespoke Scrollbar */
 ::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
+  width: 8px;
+  height: 8px;
 }
 ::-webkit-scrollbar-track {
-  background: #F3EFE8;
+  background: #E8E1D5;
 }
 ::-webkit-scrollbar-thumb {
-  background: #C2CEC6;
+  background: #B5C4BC;
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #9BB0A3;
+  background: #244D3E;
 }
 
 /* Mobile Safe Area */
 .pb-safe {
   padding-bottom: env(safe-area-inset-bottom, 16px);
+}
+
+/* Cinematic Video Hero Animations */
+@keyframes videoFadeIn {
+  from { opacity: 0; transform: scale(1.04); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+.hero-video-in {
+  animation: videoFadeIn 1.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Live indicator dot pulse */
+@keyframes livePulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50%       { opacity: 0.5; transform: scale(0.8); }
+}
+
+.live-dot {
+  animation: livePulse 2s ease-in-out infinite;
+}
+
+/* Cinematic grain/vignette texture for video */
+.hero-video-container::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+  pointer-events: none;
+  opacity: 0.25;
+  z-index: 5;
+  mix-blend-mode: overlay;
+  border-radius: inherit;
 }

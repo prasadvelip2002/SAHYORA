@@ -6,7 +6,6 @@ import { usePathname } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { getNotifications } from "@/lib/api";
-import { NotificationItem } from "@/types";
 import {
   Compass,
   Calendar,
@@ -20,9 +19,14 @@ import {
   ShieldAlert,
   Building2,
   LogOut,
-  Sparkles
+  Sparkles,
+  ChevronDown,
+  ArrowUpRight,
+  PlusCircle,
+  MapPin
 } from "lucide-react";
 import AuthModal from "@/components/AuthModal";
+import AavoraLogo from "@/components/AavoraLogo";
 
 export default function Navbar() {
   const pathname = usePathname();
@@ -31,6 +35,15 @@ export default function Navbar() {
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    const handleScroll = () => {
+      setScrolled(window.scrollY > 15);
+    };
+    window.addEventListener("scroll", handleScroll);
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, []);
 
   useEffect(() => {
     if (user) {
@@ -45,51 +58,40 @@ export default function Navbar() {
   }, [user]);
 
   const navLinks = [
-    { href: "/", label: t.nav.home },
     { href: "/explore", label: t.nav.explore },
+    { href: "/experiences", label: t.nav.experiences },
     { href: "/destinations/joida", label: t.nav.destinations },
-    { href: isHost ? "/owner" : "/owner/onboarding", label: t.nav.listProperty },
+    { href: "/about", label: t.nav.about },
   ];
 
   return (
     <>
-      <header className="sticky top-0 z-40 bg-[#FAFBF9]/95 backdrop-blur-md border-b border-[#E8ECE9] transition-all duration-300">
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16 sm:h-20">
-            {/* Brand Logo & Tagline */}
-            <Link href="/" className="flex items-center gap-2.5 sm:gap-3.5 group shrink-0">
-              <div
-                className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl flex items-center justify-center text-white font-serif font-black text-base sm:text-xl tracking-tight shadow-sm group-hover:scale-105 transition-transform duration-300"
-                style={{
-                  backgroundColor: "#163A29",
-                  backgroundImage: "linear-gradient(135deg, #163A29 0%, #0E241A 100%)",
-                  color: "#ffffff"
-                }}
-              >
-                A
-              </div>
-              <div>
-                <span className="text-xl sm:text-2xl font-serif font-black tracking-widest text-[#0E241A] block leading-none">
-                  AAVORA
-                </span>
-                <span className="text-[10px] tracking-widest uppercase font-bold text-[#64748B] hidden sm:block mt-1">
-                  Find your place. Feel at home.
-                </span>
-              </div>
-            </Link>
+      <header
+        className={`sticky top-0 z-40 transition-all duration-300 ${
+          scrolled
+            ? "bg-[#F8F6F0]/95 backdrop-blur-md border-b border-[#D8DFD9] shadow-[0_4px_20px_rgba(23,61,50,0.06)]"
+            : "bg-[#F8F6F0]/90 backdrop-blur-sm border-b border-[#D8DFD9]/60"
+        }`}
+      >
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between h-18 sm:h-20">
+            {/* 1. Brand Logo */}
+            <div className="shrink-0">
+              <AavoraLogo variant="full" size="md" />
+            </div>
 
-            {/* Desktop Navigation Links */}
-            <nav className="hidden md:flex items-center gap-1.5 bg-white p-1.5 rounded-full border border-[#E2EAE5] shadow-2xs">
+            {/* 2. Desktop Navigation Capsule */}
+            <nav className="hidden lg:flex items-center gap-1 bg-white/80 p-1.5 rounded-full border border-[#D8DFD9] shadow-xs backdrop-blur-md">
               {navLinks.map((link) => {
-                const isActive = pathname === link.href;
+                const isActive = pathname === link.href || (link.href !== "/" && pathname.startsWith(link.href));
                 return (
                   <Link
                     key={link.href}
                     href={link.href}
-                    className={`px-4 py-1.5 rounded-full text-xs transition-all duration-200 ${
+                    className={`px-4 py-1.5 rounded-full text-xs font-semibold tracking-wide transition-all duration-200 ${
                       isActive
-                        ? "bg-[#163A29] text-white shadow-xs font-bold"
-                        : "text-[#334155] hover:text-[#163A29] hover:bg-[#163A29]/5 font-semibold"
+                        ? "bg-[#173D32] text-white shadow-xs font-bold"
+                        : "text-[#596A61] hover:text-[#173D32] hover:bg-[#173D32]/5"
                     }`}
                   >
                     {link.label}
@@ -98,103 +100,121 @@ export default function Navbar() {
               })}
             </nav>
 
-            {/* Right Controls: Compact Language Selector on Mobile, Auth on Desktop */}
-            <div className="flex items-center gap-1.5 sm:gap-3">
-              {/* Responsive Language Switcher */}
-              <div className="flex items-center bg-white rounded-full p-0.5 sm:p-1 border border-[#E2EAE5] shadow-2xs">
+            {/* 3. Action Group */}
+            <div className="flex items-center gap-2 sm:gap-3">
+              {/* Host Portal / List Property CTA */}
+              <Link
+                href={isHost ? "/owner" : "/owner/onboarding"}
+                className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold text-[#173D32] bg-[#E8EFEA] hover:bg-[#D8DFD9] border border-[#244D3E]/20 transition-all"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-[#173D32]" />
+                <span>{isHost ? t.nav.ownerPortal : t.nav.hostCta}</span>
+              </Link>
+
+              {/* Language Switcher */}
+              <div className="flex items-center bg-white rounded-full p-0.5 border border-[#D8DFD9] shadow-2xs">
                 <button
                   type="button"
                   onClick={() => setLanguage("en")}
-                  className={`px-2 sm:px-3 py-1 text-[11px] sm:text-xs font-bold rounded-full transition-all ${
+                  className={`px-2.5 py-1 text-[11px] font-bold rounded-full transition-all ${
                     language === "en"
-                      ? "bg-[#163A29] text-white shadow-2xs"
-                      : "text-[#64748B] hover:text-[#163A29]"
+                      ? "bg-[#173D32] text-white shadow-2xs"
+                      : "text-[#596A61] hover:text-[#173D32]"
                   }`}
-                  title="English"
+                  title="Switch to English"
                 >
-                  <span className="sm:hidden">EN</span>
-                  <span className="hidden sm:inline">English</span>
+                  EN
                 </button>
                 <button
                   type="button"
                   onClick={() => setLanguage("kn")}
-                  className={`px-2 sm:px-3 py-1 text-[11px] sm:text-xs font-bold rounded-full transition-all ${
+                  className={`px-2.5 py-1 text-[11px] font-bold rounded-full transition-all ${
                     language === "kn"
-                      ? "bg-[#163A29] text-white shadow-2xs"
-                      : "text-[#64748B] hover:text-[#163A29]"
+                      ? "bg-[#173D32] text-white shadow-2xs"
+                      : "text-[#596A61] hover:text-[#173D32]"
                   }`}
-                  title="ಕನ್ನಡ"
+                  title="ಕನ್ನಡಕ್ಕೆ ಬದಲಿಸಿ"
                 >
                   ಕನ್ನಡ
                 </button>
               </div>
 
-              {/* Notifications Icon (Authenticated) */}
+              {/* Saved / Wishlist Link */}
+              <Link
+                href="/saved"
+                className="p-2 text-[#596A61] hover:text-[#173D32] hover:bg-white rounded-full border border-transparent hover:border-[#D8DFD9] transition-all hidden sm:flex items-center justify-center"
+                title={t.nav.savedStays}
+              >
+                <Heart className="w-4 h-4" />
+              </Link>
+
+              {/* Notifications Icon (When signed in) */}
               {user && (
                 <Link
                   href="/account/notifications"
-                  className="relative p-2 text-[#596A60] hover:text-[#1B3B2B] hover:bg-[#EBF1ED] rounded-full transition-colors hidden sm:block"
-                  title="Notifications"
+                  className="relative p-2 text-[#596A61] hover:text-[#173D32] hover:bg-white rounded-full border border-transparent hover:border-[#D8DFD9] transition-all hidden sm:flex items-center justify-center"
+                  title={t.nav.notifications}
                 >
-                  <Bell className="w-5 h-5" />
+                  <Bell className="w-4 h-4" />
                   {unreadCount > 0 && (
-                    <span className="absolute top-1 right-1 w-2.5 h-2.5 bg-amber-600 rounded-full ring-2 ring-[#FBF9F4]" />
+                    <span className="absolute top-1 right-1 w-2.5 h-2.5 bg-amber-500 rounded-full ring-2 ring-white" />
                   )}
                 </Link>
               )}
 
-              {/* User Account / Sign In - Desktop only (Mobile uses bottom nav / drawer) */}
+              {/* User Account / Sign In */}
               {user ? (
-                <div className="relative group hidden md:block">
+                <div className="relative group">
                   <button
                     type="button"
-                    className="flex items-center gap-2 px-3.5 py-2 rounded-full border border-[#D5E0D8] bg-white hover:border-[#1B3B2B] transition-all text-sm font-semibold text-[#1B3B2B] shadow-2xs"
+                    className="flex items-center gap-2 pl-2 pr-3.5 py-1.5 rounded-full border border-[#D8DFD9] bg-white hover:border-[#173D32] transition-all text-xs font-bold text-[#173D32] shadow-2xs"
                   >
-                    <div className="w-6 h-6 rounded-full bg-[#1B3B2B] text-white flex items-center justify-center text-xs">
+                    <div className="w-7 h-7 rounded-full bg-[#173D32] text-[#65E6B5] flex items-center justify-center text-xs font-serif font-black shadow-inner">
                       {user.fullName.charAt(0).toUpperCase()}
                     </div>
-                    <span className="hidden sm:inline max-w-[120px] truncate">
+                    <span className="max-w-[100px] truncate">
                       {user.fullName.split(" ")[0]}
                     </span>
+                    <ChevronDown className="w-3.5 h-3.5 text-[#596A61]" />
                   </button>
 
                   {/* Dropdown Menu */}
-                  <div className="absolute right-0 mt-2 w-56 bg-white rounded-2xl shadow-xl border border-[#D5E0D8] p-2 hidden group-hover:block transition-all z-50">
-                    <div className="px-3 py-2 border-b border-[#EBF1ED] mb-1">
-                      <p className="text-xs font-bold text-[#1B3B2B]">{user.fullName}</p>
-                      <p className="text-[11px] text-[#596A60] truncate">{user.email}</p>
+                  <div className="absolute right-0 mt-2 w-60 bg-white rounded-2xl shadow-xl border border-[#D8DFD9] p-2 hidden group-hover:block transition-all z-50">
+                    <div className="px-3 py-2.5 border-b border-[#E8EFEA] mb-1">
+                      <p className="text-xs font-bold text-[#173D32]">{user.fullName}</p>
+                      <p className="text-[11px] text-[#596A61] truncate">{user.email}</p>
                     </div>
 
                     <Link
                       href="/bookings"
-                      className="flex items-center gap-2.5 px-3 py-2 text-sm text-[#1A201C] hover:bg-[#EBF1ED] rounded-xl font-medium"
+                      className="flex items-center gap-2.5 px-3 py-2 text-xs text-[#202722] hover:bg-[#F8F6F0] rounded-xl font-medium"
                     >
-                      <Calendar className="w-4 h-4 text-[#596A60]" />
+                      <Calendar className="w-4 h-4 text-[#596A61]" />
                       {t.nav.myBookings}
                     </Link>
 
                     <Link
                       href="/saved"
-                      className="flex items-center gap-2.5 px-3 py-2 text-sm text-[#1A201C] hover:bg-[#EBF1ED] rounded-xl font-medium"
+                      className="flex items-center gap-2.5 px-3 py-2 text-xs text-[#202722] hover:bg-[#F8F6F0] rounded-xl font-medium"
                     >
-                      <Heart className="w-4 h-4 text-[#596A60]" />
+                      <Heart className="w-4 h-4 text-[#596A61]" />
                       {t.nav.savedStays}
                     </Link>
 
                     <Link
                       href="/enquiries"
-                      className="flex items-center gap-2.5 px-3 py-2 text-sm text-[#1A201C] hover:bg-[#EBF1ED] rounded-xl font-medium"
+                      className="flex items-center gap-2.5 px-3 py-2 text-xs text-[#202722] hover:bg-[#F8F6F0] rounded-xl font-medium"
                     >
-                      <MessageSquare className="w-4 h-4 text-[#596A60]" />
+                      <MessageSquare className="w-4 h-4 text-[#596A61]" />
                       {t.nav.enquiries}
                     </Link>
 
                     {isHost && (
                       <Link
                         href="/owner"
-                        className="flex items-center gap-2.5 px-3 py-2 text-sm text-[#1B3B2B] bg-[#EBF1ED] hover:bg-[#D5E0D8] rounded-xl font-semibold mt-1"
+                        className="flex items-center gap-2.5 px-3 py-2 text-xs text-[#173D32] bg-[#E8EFEA] hover:bg-[#D8DFD9] rounded-xl font-bold mt-1"
                       >
-                        <Building2 className="w-4 h-4 text-[#1B3B2B]" />
+                        <Building2 className="w-4 h-4 text-[#173D32]" />
                         {t.nav.ownerPortal}
                       </Link>
                     )}
@@ -202,7 +222,7 @@ export default function Navbar() {
                     {isAdmin && (
                       <Link
                         href="/admin"
-                        className="flex items-center gap-2.5 px-3 py-2 text-sm text-purple-900 bg-purple-50 hover:bg-purple-100 rounded-xl font-semibold mt-1"
+                        className="flex items-center gap-2.5 px-3 py-2 text-xs text-purple-900 bg-purple-50 hover:bg-purple-100 rounded-xl font-bold mt-1"
                       >
                         <ShieldAlert className="w-4 h-4 text-purple-700" />
                         {t.nav.adminPortal}
@@ -211,18 +231,18 @@ export default function Navbar() {
 
                     <Link
                       href="/account/profile"
-                      className="flex items-center gap-2.5 px-3 py-2 text-sm text-[#1A201C] hover:bg-[#EBF1ED] rounded-xl font-medium"
+                      className="flex items-center gap-2.5 px-3 py-2 text-xs text-[#202722] hover:bg-[#F8F6F0] rounded-xl font-medium"
                     >
-                      <UserIcon className="w-4 h-4 text-[#596A60]" />
+                      <UserIcon className="w-4 h-4 text-[#596A61]" />
                       {t.nav.profile}
                     </Link>
 
-                    <div className="border-t border-[#EBF1ED] my-1" />
+                    <div className="border-t border-[#E8EFEA] my-1" />
 
                     <button
                       type="button"
                       onClick={logout}
-                      className="w-full flex items-center gap-2.5 px-3 py-2 text-sm text-red-600 hover:bg-red-50 rounded-xl font-medium text-left"
+                      className="w-full flex items-center gap-2.5 px-3 py-2 text-xs text-red-600 hover:bg-red-50 rounded-xl font-medium text-left"
                     >
                       <LogOut className="w-4 h-4" />
                       {t.nav.signOut}
@@ -233,20 +253,20 @@ export default function Navbar() {
                 <button
                   type="button"
                   onClick={() => setIsAuthModalOpen(true)}
-                  className="hidden md:inline-flex px-5 py-2.5 rounded-full bg-[#163A29] hover:bg-[#0E241A] text-white text-sm font-semibold shadow-sm transition-all hover:shadow"
+                  className="px-4.5 py-2 rounded-full bg-[#173D32] hover:bg-[#244D3E] text-white text-xs font-bold tracking-wide shadow-sm hover:shadow transition-all"
                 >
                   {t.nav.signIn}
                 </button>
               )}
 
-              {/* Mobile menu trigger */}
+              {/* Mobile Menu Trigger */}
               <button
                 type="button"
                 onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-                className="md:hidden p-2 rounded-xl text-[#1B3B2B] hover:bg-[#EBF1ED]"
-                aria-label="Open Menu"
+                className="lg:hidden p-2 rounded-xl text-[#173D32] hover:bg-[#E8EFEA] transition-colors"
+                aria-label="Toggle Navigation Menu"
               >
-                {isMobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+                {isMobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
               </button>
             </div>
           </div>
@@ -254,64 +274,56 @@ export default function Navbar() {
 
         {/* Mobile Navigation Drawer */}
         {isMobileMenuOpen && (
-          <div className="md:hidden bg-[#FBF9F4] border-b border-[#D5E0D8] px-4 pt-3 pb-6 space-y-3">
+          <div className="lg:hidden bg-[#F8F6F0] border-b border-[#D8DFD9] px-4 pt-3 pb-6 space-y-2.5 shadow-xl animate-in slide-in-from-top-2">
             {navLinks.map((link) => (
               <Link
                 key={link.href}
                 href={link.href}
                 onClick={() => setIsMobileMenuOpen(false)}
-                className="block px-3 py-2.5 rounded-xl text-base font-semibold text-[#1A201C] hover:bg-[#EBF1ED]"
+                className="block px-3 py-2.5 rounded-xl text-sm font-semibold text-[#202722] hover:bg-white hover:text-[#173D32] transition-colors"
               >
                 {link.label}
               </Link>
             ))}
+
+            <Link
+              href={isHost ? "/owner" : "/owner/onboarding"}
+              onClick={() => setIsMobileMenuOpen(false)}
+              className="flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-bold text-[#173D32] bg-[#E8EFEA]"
+            >
+              <span>{isHost ? t.nav.ownerPortal : t.nav.hostCta}</span>
+              <ArrowUpRight className="w-4 h-4" />
+            </Link>
+
             {user && (
               <>
-                <div className="border-t border-[#D5E0D8] pt-2" />
+                <div className="border-t border-[#D8DFD9] pt-2" />
                 <Link
                   href="/bookings"
                   onClick={() => setIsMobileMenuOpen(false)}
-                  className="block px-3 py-2 text-sm font-medium text-[#596A60]"
+                  className="block px-3 py-2 text-xs font-medium text-[#596A61]"
                 >
                   {t.nav.myBookings}
                 </Link>
                 <Link
                   href="/saved"
                   onClick={() => setIsMobileMenuOpen(false)}
-                  className="block px-3 py-2 text-sm font-medium text-[#596A60]"
+                  className="block px-3 py-2 text-xs font-medium text-[#596A61]"
                 >
                   {t.nav.savedStays}
                 </Link>
-                {isHost && (
-                  <Link
-                    href="/owner"
-                    onClick={() => setIsMobileMenuOpen(false)}
-                    className="block px-3 py-2 text-sm font-semibold text-[#1B3B2B]"
-                  >
-                    {t.nav.ownerPortal}
-                  </Link>
-                )}
-                {isAdmin && (
-                  <Link
-                    href="/admin"
-                    onClick={() => setIsMobileMenuOpen(false)}
-                    className="block px-3 py-2 text-sm font-semibold text-purple-700"
-                  >
-                    {t.nav.adminPortal}
-                  </Link>
-                )}
               </>
             )}
 
             {!user && (
-              <div className="pt-2 border-t border-[#D5E0D8]">
+              <div className="pt-2 border-t border-[#D8DFD9]">
                 <button
                   type="button"
                   onClick={() => {
                     setIsMobileMenuOpen(false);
                     setIsAuthModalOpen(true);
                   }}
-                  className="w-full py-3 px-4 rounded-xl bg-[#163A29] text-white font-bold text-sm text-center shadow-xs"
+                  className="w-full py-3 px-4 rounded-xl bg-[#173D32] text-white font-bold text-sm text-center shadow-xs"
                 >
                   {t.nav.signIn}
                 </button>

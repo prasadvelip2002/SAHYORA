@@ -15,28 +15,28 @@ export default function OnboardingModal() {
       icon: Search,
       title: t.onboarding.step1Title,
       description: t.onboarding.step1Desc,
-      tag: "Joida Launch",
+      tag: t.onboarding.tagLaunch,
       accent: "bg-emerald-50 text-emerald-800",
     },
     {
       icon: ShieldCheck,
       title: t.onboarding.step2Title,
       description: t.onboarding.step2Desc,
-      tag: "Transparent Pricing",
+      tag: t.onboarding.tagPricing,
       accent: "bg-amber-50 text-amber-800",
     },
     {
       icon: CalendarCheck,
       title: t.onboarding.step3Title,
       description: t.onboarding.step3Desc,
-      tag: "Instant & Request-to-Book",
+      tag: t.onboarding.tagBooking,
       accent: "bg-blue-50 text-blue-800",
     },
     {
       icon: MapPin,
       title: t.onboarding.step4Title,
       description: t.onboarding.step4Desc,
-      tag: "Live Travel Vouchers",
+      tag: t.onboarding.tagVouchers,
       accent: "bg-purple-50 text-purple-800",
     },
   ];
@@ -66,7 +66,7 @@ export default function OnboardingModal() {
         {/* Header */}
         <div className="mb-6">
           <span className="inline-block px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-50 text-[#163A29] border border-emerald-100 mb-2">
-            AAVORA Guide
+            {t.onboarding.guideBadge}
           </span>
           <h2 className="text-2xl font-serif font-black text-[#0E241A] tracking-tight">
             {t.onboarding.welcomeTitle}
@@ -105,8 +105,8 @@ export default function OnboardingModal() {
                 key={idx}
                 className={`h-2 rounded-full transition-all ${
                   idx === currentStep
-                    ? "w-6 bg-[#1B3B2B]"
-                    : "w-2 bg-[#D5E0D8]"
+                    ? "w-6 bg-[#173D32]"
+                    : "w-2 bg-[#D8DFD9]"
                 }`}
               />
             ))}
@@ -116,12 +116,12 @@ export default function OnboardingModal() {
           <button
             type="button"
             onClick={handleNext}
-            className="flex items-center gap-2 px-6 py-2.5 rounded-full bg-[#1B3B2B] hover:bg-[#12261C] text-white text-sm font-bold shadow-md hover:shadow-lg transition-all"
+            className="flex items-center gap-2 px-6 py-2.5 rounded-full bg-[#173D32] hover:bg-[#244D3E] text-white text-sm font-bold shadow-md hover:shadow-lg transition-all"
           >
             <span>
               {currentStep === steps.length - 1
                 ? t.onboarding.getStarted
-                : "Next"}
+                : t.onboarding.next}
             </span>
             <ArrowRight className="w-4 h-4" />
           </button>

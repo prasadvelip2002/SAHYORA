@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useRef, useCallback } from "react";
 import Link from "next/link";
 import { useLanguage } from "@/context/LanguageContext";
 import { getDestinations, getCategories, searchProperties } from "@/lib/api";
@@ -35,18 +35,100 @@ import {
   Check,
   Zap,
   PhoneCall,
-  SlidersHorizontal
+  SlidersHorizontal,
+  ChevronDown,
+  ArrowUpRight,
+  Volume2,
+  VolumeX,
+  Play,
+  Pause
 } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
+// Curated nature video clips — Coastal sea waves, Western Ghats rainforest, rivers, forests
+// Source: Mixkit CDN — verified 200 OK
+const HERO_VIDEOS = [
+  {
+    // "aerial-shot-of-a-beach-with-sea-waves" — Mixkit ID 1087
+    src: "https://assets.mixkit.co/videos/1087/1087-720.mp4",
+    poster: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=2400&q=85",
+    label: "Coastal Sea Waves",
+    labelKn: "ಕರಾವಳಿ ಸಮುದ್ರ ಅಲೆಗಳು",
+  },
+  {
+    // "dreamlike-waterfalls-in-the-forest" — Mixkit ID 10993
+    src: "https://assets.mixkit.co/videos/10993/10993-720.mp4",
+    poster: "https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=2400&q=85",
+    label: "Forest Waterfall",
+    labelKn: "ಕಾಡಿನ ಜಲಪಾತ",
+  },
+  {
+    // "little-rocky-river-in-the-woods" — Mixkit ID 18162
+    src: "https://assets.mixkit.co/videos/18162/18162-720.mp4",
+    poster: "https://images.unsplash.com/photo-1518241353330-0f7941c2d9b5?auto=format&fit=crop&w=2400&q=85",
+    label: "River in the Woods",
+    labelKn: "ಅರಣ್ಯ ನದಿ",
+  },
+  {
+    // "the-camera-slowly-slides-into-the-tranquil-forest" — Mixkit ID 50847
+    src: "https://assets.mixkit.co/videos/50847/50847-720.mp4",
+    poster: "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=2400&q=85",
+    label: "Tranquil Forest",
+    labelKn: "ಶಾಂತ ಕಾಡು",
+  },
+  {
+    // "fly-over-a-huge-canyon-covered-in-vegetation" — Mixkit ID 41401
+    src: "https://assets.mixkit.co/videos/41401/41401-720.mp4",
+    poster: "https://images.unsplash.com/photo-1518780664697-55e3ad937233?auto=format&fit=crop&w=2400&q=85",
+    label: "Aerial Jungle Vista",
+    labelKn: "ದಟ್ಟಾರಣ್ಯದ ದೃಶ್ಯ",
+  },
+];
+
 export default function HomePage() {
-  const { t, formatPrice } = useLanguage();
+  const { t, formatPrice, language } = useLanguage();
   const [destinations, setDestinations] = useState<Destination[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [allStays, setAllStays] = useState<PropertySummary[]>([]);
   const [activeCategory, setActiveCategory] = useState<string>("all");
   const [loading, setLoading] = useState(true);
+  const [openFaq, setOpenFaq] = useState<number | null>(0);
+
+  // Video hero state
+  const [currentVideoIndex, setCurrentVideoIndex] = useState(0);
+  const [isMuted, setIsMuted] = useState(true);
+  const [isVideoLoaded, setIsVideoLoaded] = useState(false);
+  const [isPlaying, setIsPlaying] = useState(true);
+  const videoRef = useRef<HTMLVideoElement>(null);
+
+  const currentVideo = HERO_VIDEOS[currentVideoIndex];
+
+  const handleVideoEnd = useCallback(() => {
+    setIsVideoLoaded(false);
+    setCurrentVideoIndex((prev) => (prev + 1) % HERO_VIDEOS.length);
+  }, []);
+
+  const toggleMute = useCallback(() => {
+    setIsMuted((prev) => {
+      if (videoRef.current) videoRef.current.muted = !prev;
+      return !prev;
+    });
+  }, []);
+
+  const togglePlay = useCallback(() => {
+    setIsPlaying((prev) => {
+      if (videoRef.current) {
+        if (prev) videoRef.current.pause();
+        else videoRef.current.play();
+      }
+      return !prev;
+    });
+  }, []);
+
+  const handleVideoLoaded = useCallback(() => {
+    setIsVideoLoaded(true);
+  }, []);
 
   useEffect(() => {
     async function loadData() {
@@ -54,7 +136,7 @@ export default function HomePage() {
         const [dests, cats, staysRes] = await Promise.all([
           getDestinations(),
           getCategories(),
-          searchProperties({ pageSize: 12 }),
+          searchProperties({ pageSize: 8 }),
         ]);
         setDestinations(dests);
         setCategories(cats);
@@ -71,370 +153,459 @@ export default function HomePage() {
   // Filtered stays based on active category tab
   const filteredStays =
     activeCategory === "all"
-      ? allStays.slice(0, 6)
-      : allStays.filter((s) => s.categorySlug === activeCategory || s.categoryName.toLowerCase().includes(activeCategory));
+      ? allStays
+      : allStays.filter(
+          (s) =>
+            s.categorySlug === activeCategory ||
+            s.categoryName.toLowerCase().includes(activeCategory.toLowerCase())
+        );
 
-  const destinationsShowcase = [
-    {
-      name: "Joida Basin",
-      district: "Uttara Kannada",
-      slug: "joida",
-      tagline: "The Rainforest Heartland",
-      description: "85% pristine forest cover, Supa backwaters & calm riverfront homestays.",
-      propertiesCount: "8 Sanctuaries",
-      image: "https://images.unsplash.com/photo-1511497584788-87676104235f?auto=format&fit=crop&w=800&q=80",
-    },
-    {
-      name: "Dandeli Corridors",
-      district: "Uttara Kannada",
-      slug: "dandeli",
-      tagline: "Wild Waters & Hornbills",
-      description: "Grade III Kali river rafting, Syntheri monolith rocks & nature camps.",
-      propertiesCount: "6 Sanctuaries",
-      image: "https://images.unsplash.com/photo-1544552866-d3ed42536cfd?auto=format&fit=crop&w=800&q=80",
-    },
-    {
-      name: "Karwar Estuary",
-      district: "Uttara Kannada",
-      slug: "karwar",
-      tagline: "Where River Meets Sea",
-      description: "Mangrove boat trails, secluded island stays & authentic coastal food.",
-      propertiesCount: "4 Sanctuaries",
-      image: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=800&q=80",
-    },
-    {
-      name: "Gokarna Coast",
-      district: "Uttara Kannada",
-      slug: "gokarna",
-      tagline: "Clifftops & Sacred Groves",
-      description: "Quiet clifftop cottages, pristine cove walks & sunset view verandahs.",
-      propertiesCount: "4 Sanctuaries",
-      image: "https://images.unsplash.com/photo-1540555700478-4be289fbecef?auto=format&fit=crop&w=800&q=80",
-    },
-  ];
+  const categoryIcons = [Waves, Coffee, Compass, Trees, Zap];
+  const discoveryCategories = t.home.curatedCategories.items.map((cat, idx) => ({
+    ...cat,
+    image: [
+      "https://images.unsplash.com/photo-1544644181-1484b3fdfc62?auto=format&fit=crop&w=600&q=80",
+      "https://images.unsplash.com/photo-1518780664697-55e3ad937233?auto=format&fit=crop&w=600&q=80",
+      "https://images.unsplash.com/photo-1522069169874-c58ec4b76be5?auto=format&fit=crop&w=600&q=80",
+      "https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=600&q=80",
+      "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=600&q=80",
+    ][idx % 5],
+    icon: categoryIcons[idx % categoryIcons.length],
+  }));
 
-  const travelerReviews = [
-    {
-      guestName: "Ananya & Rohan Kulkarni",
-      origin: "Bengaluru, Karnataka",
-      stayName: "River Mist Luxury Retreat, Joida",
-      rating: 5,
-      date: "October 2026",
-      comment:
-        "Booking through AAVORA was so refreshing. The riverside timber cottage was exactly as shown in the photos, the local meals were extraordinary, and having direct communication with the host gave us complete peace of mind.",
-    },
-    {
-      guestName: "Vikramaditya Hegde",
-      origin: "Hubballi, Karnataka",
-      stayName: "Heritage Betel Palm Homestay",
-      rating: 5,
-      date: "September 2026",
-      comment:
-        "Most portals list commercial hotels in Dandeli, but AAVORA found us a genuine family-run heritage home surrounded by pepper vines. Transparent pricing with zero surprise charges at checkout.",
-    },
-    {
-      guestName: "Meera & Siddharth Nair",
-      origin: "Pune, Maharashtra",
-      stayName: "Kali Canopy Eco Glamping",
-      rating: 5,
-      date: "August 2026",
-      comment:
-        "The instant booking lock worked flawlessly. We did backwater kayaking in the morning and campfire under the stars at night. Truly professional standards for eco-tourism.",
-    },
+  const destinationImages = [
+    "https://images.unsplash.com/photo-1473448912268-2022ce9509d8?auto=format&fit=crop&w=800&q=80",
+    "https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=800&q=80",
+    "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=800&q=80",
+    "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=800&q=80",
   ];
+  const destinationsShowcase = t.home.destinationsSection.items.map((dest, idx) => ({
+    ...dest,
+    image: destinationImages[idx % destinationImages.length],
+  }));
 
-  const faqs = [
-    {
-      q: "What makes AAVORA different from generic travel aggregator portals?",
-      a: "AAVORA is a dedicated regional accommodation network focused on authentic Western Ghats nature stays. Every property is physically visited and vetted by our local team. We enforce strict multi-unit inventory locks to prevent double-bookings and provide 100% price transparency with no hidden checkout markups.",
-    },
-    {
-      q: "How does AAVORA prevent double-bookings?",
-      a: "Our platform uses pessimistic concurrency locks directly integrated into our Host Property Management System (PMS). When you initiate a reservation, dates and units are locked authoritatively in real-time.",
-    },
-    {
-      q: "Are the displayed prices final, or will there be surprise fees upon arrival?",
-      a: "All prices on AAVORA are fully itemized upfront. Your quote includes the nightly rate, applicable statutory GST, and stated inclusions (such as homecooked breakfast or campfire where noted). You will never be asked for unauthorized booking surcharges.",
-    },
-    {
-      q: "How can property owners in Uttara Kannada list their stays?",
-      a: "Property hosts and homestay stewards can apply through our Host Onboarding portal. Our local team conducts a physical verification inspection, configures your room units and rates in the host PMS, and activates your live booking listing.",
-    },
+  const experienceImages = [
+    "https://images.unsplash.com/photo-1530866495561-507c9faab2ed?auto=format&fit=crop&w=800&q=80",
+    "https://images.unsplash.com/photo-1544644181-1484b3fdfc62?auto=format&fit=crop&w=800&q=80",
+    "https://images.unsplash.com/photo-1518780664697-55e3ad937233?auto=format&fit=crop&w=800&q=80",
+    "https://images.unsplash.com/photo-1473448912268-2022ce9509d8?auto=format&fit=crop&w=800&q=80",
   ];
+  const experiencesList = t.home.experiencesSection.items.map((exp, idx) => ({
+    ...exp,
+    image: experienceImages[idx % experienceImages.length],
+  }));
+
+  const travelerReviews = t.home.reviewsSection.items;
+  const faqs = t.home.faqSection.items;
 
   return (
-    <div className="flex flex-col gap-12 sm:gap-24 pb-28 bg-[#FAFBF9]">
+    <div className="flex flex-col gap-14 sm:gap-24 pb-28 bg-[#F8F6F0]">
       
-      {/* 1. CINEMATIC LUXURY HERO SECTION */}
-      <section className="relative px-2 sm:px-6 lg:px-8 max-w-7xl mx-auto w-full pt-2 sm:pt-6">
-        <div className="relative rounded-[28px] sm:rounded-[44px] overflow-hidden shadow-2xl border border-[#D5DFD8]">
-          {/* Background Photography with Depth */}
-          <div className="absolute inset-0 z-0">
-            <img
-              src="https://images.unsplash.com/photo-1511497584788-87676104235f?auto=format&fit=crop&w=2000&q=85"
-              alt="Western Ghats Rainforest Canopy & Kali River Basin"
-              className="w-full h-full object-cover object-center scale-102"
-            />
-            {/* Dark Editorial Gradient Layer - High Contrast */}
+      {/* 1. CINEMATIC VIDEO HERO SECTION */}
+      <section className="relative px-3 sm:px-6 lg:px-8 max-w-7xl mx-auto w-full pt-3 sm:pt-6">
+        <div className="relative rounded-[32px] sm:rounded-[48px] overflow-hidden shadow-2xl border border-[#D8DFD9]" style={{ minHeight: "640px" }}>
+          
+          {/* === CINEMATIC VIDEO BACKGROUND === */}
+          <div className="absolute inset-0 z-0 hero-video-container">
+            {/* Fallback poster image — always visible beneath video */}
             <div
-              className="absolute inset-0"
+              className="absolute inset-0 bg-cover bg-center"
+              style={{ backgroundImage: `url(${currentVideo.poster})` }}
+            />
+
+            {/* Loading shimmer when switching videos */}
+            {!isVideoLoaded && (
+              <div className="absolute inset-0 bg-[#0A1B14]/60 animate-pulse z-[1]" />
+            )}
+
+            {/* The actual video */}
+            <video
+              ref={videoRef}
+              key={currentVideo.src}
+              src={currentVideo.src}
+              poster={currentVideo.poster}
+              autoPlay
+              muted={isMuted}
+              playsInline
+              loop={false}
+              onEnded={handleVideoEnd}
+              onCanPlay={handleVideoLoaded}
+              className={`absolute inset-0 w-full h-full object-cover z-[2] transition-opacity duration-1000 ${
+                isVideoLoaded ? "opacity-100 hero-video-in" : "opacity-0"
+              }`}
+              style={{ objectPosition: "center center" }}
+            />
+
+            {/* High-Contrast Editorial Cinematic Overlay */}
+            <div className="absolute inset-0 z-[3] hero-gradient-overlay" />
+
+            {/* Vignette edges for premium look */}
+            <div
+              className="absolute inset-0 z-[4] pointer-events-none"
               style={{
                 background:
-                  "linear-gradient(180deg, rgba(8, 22, 16, 0.90) 0%, rgba(14, 36, 26, 0.78) 45%, rgba(8, 22, 16, 0.95) 100%)",
+                  "radial-gradient(ellipse at center, transparent 45%, rgba(10,27,20,0.45) 100%)",
               }}
             />
           </div>
 
-          {/* Hero Content */}
-          <div className="relative z-10 px-3 sm:px-12 lg:px-16 pt-10 sm:pt-20 pb-8 sm:pb-16 max-w-4xl mx-auto text-center space-y-4 sm:space-y-6">
-            {/* Top Micro-Tag */}
-            <div className="inline-flex items-center gap-2 px-3 sm:px-4 py-1 sm:py-1.5 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-[11px] sm:text-xs font-semibold text-emerald-200 shadow-sm">
-              <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-              <span>Western Ghats Escapes • Joida & Uttara Kannada</span>
+          {/* === VIDEO CONTROLS (bottom-right) === */}
+          <div className="absolute bottom-5 right-5 z-20 flex items-center gap-2">
+            {/* Scene indicator pills */}
+            <div className="hidden sm:flex items-center gap-1.5">
+              {HERO_VIDEOS.map((v, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  onClick={() => { setIsVideoLoaded(false); setCurrentVideoIndex(i); }}
+                  title={v.label}
+                  className={`h-1.5 rounded-full transition-all duration-300 ${
+                    i === currentVideoIndex
+                      ? "w-6 bg-[#65E6B5]"
+                      : "w-1.5 bg-white/40 hover:bg-white/70"
+                  }`}
+                />
+              ))}
             </div>
 
-            {/* Display Headline */}
-            <h1 className="text-3xl sm:text-5xl lg:text-7xl font-serif font-black tracking-tight text-white leading-[1.12] drop-shadow-md">
-              Find your place. <br />
-              <span className="font-serif italic font-normal text-emerald-300">
-                Feel at home.
+            {/* Play/Pause */}
+            <button
+              type="button"
+              onClick={togglePlay}
+              className="w-8 h-8 rounded-full bg-black/30 backdrop-blur-md border border-white/20 text-white flex items-center justify-center hover:bg-black/50 transition-colors"
+              title={isPlaying ? (language === "kn" ? "ವಿರಾಮ" : "Pause video") : (language === "kn" ? "ಪ್ಲೇ ಮಾಡಿ" : "Play video")}
+            >
+              {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+            </button>
+
+            {/* Mute/Unmute */}
+            <button
+              type="button"
+              onClick={toggleMute}
+              className="w-8 h-8 rounded-full bg-black/30 backdrop-blur-md border border-white/20 text-white flex items-center justify-center hover:bg-black/50 transition-colors"
+              title={isMuted ? (language === "kn" ? "ಧ್ವನಿ ಆನ್ ಮಾಡಿ" : "Unmute") : (language === "kn" ? "ಮ್ಯೂಟ್ ಮಾಡಿ" : "Mute")}
+            >
+              {isMuted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
+            </button>
+          </div>
+
+          {/* === SCENE LABEL (top-left) === */}
+          <div className="absolute top-5 left-5 z-20">
+            <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/25 backdrop-blur-md border border-white/15">
+              <div className="w-1.5 h-1.5 rounded-full bg-[#65E6B5] animate-pulse" />
+              <span className="text-[10px] font-semibold text-white/90 uppercase tracking-widest">
+                {language === "kn" ? currentVideo.labelKn : currentVideo.label}
+              </span>
+            </div>
+          </div>
+
+          {/* Hero Content */}
+          <div className="relative z-10 px-3 sm:px-8 lg:px-12 pt-16 sm:pt-28 pb-32 sm:pb-44 max-w-5xl xl:max-w-6xl mx-auto text-center space-y-5 sm:space-y-6">
+            
+            {/* Top Nature Badge */}
+            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-black/40 backdrop-blur-md border border-[#65E6B5]/30 text-[10px] sm:text-xs font-semibold uppercase tracking-[0.22em] text-[#65E6B5] shadow-lg">
+              <Sparkles className="w-3.5 h-3.5 text-amber-300 animate-pulse" />
+              <span className="font-sans font-bold">{t.home.heroBadge}</span>
+            </div>
+
+            {/* Editorial Display Headline */}
+            <h1 className="text-4xl sm:text-6xl lg:text-7xl font-sans font-bold tracking-tight text-white leading-[1.14] drop-shadow-[0_4px_30px_rgba(0,0,0,0.75)] max-w-4xl mx-auto">
+              {t.home.heroHeadline1} <br />
+              <span className="font-serif italic font-normal text-transparent bg-clip-text bg-gradient-to-r from-[#65E6B5] via-[#A3F3D3] to-[#65E6B5] drop-shadow-md">
+                {t.home.heroHeadline2}
               </span>
             </h1>
 
             {/* Subtitle */}
-            <p className="text-xs sm:text-base text-white/90 font-light leading-relaxed max-w-xl mx-auto drop-shadow-sm px-2">
-              Discover verified riverfront cottages, heritage plantation homestays, and serene forest sanctuaries in Karnataka. Authoritative rates, vetted local hosts, and guaranteed dates.
+            <p className="text-sm sm:text-base lg:text-lg text-white/90 font-sans font-normal leading-relaxed max-w-2xl mx-auto drop-shadow-[0_2px_14px_rgba(0,0,0,0.7)] px-2 tracking-wide">
+              {t.home.heroSubtitle}
             </p>
 
-            {/* Centered Search Capsule */}
-            <div className="pt-2 sm:pt-4 w-full">
-              <SearchWidget />
-            </div>
-
-            {/* Quick Trending Nature Search Chips */}
-            <div className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 pt-1 text-xs text-white/80">
-              <span className="font-bold text-white text-[11px] sm:text-xs">Popular:</span>
-              {[
-                { label: "Riverside Cottages", href: "/explore?category=cottages" },
-                { label: "Plantation Homestays", href: "/explore?category=homestays" },
-                { label: "Kali River Rafting", href: "/explore?destination=dandeli" },
-                { label: "Supa Stays", href: "/explore?destination=joida" },
-                { label: "Instant Book", href: "/explore?instantOnly=true" },
-              ].map((chip) => (
+            {/* Quick Trending Tags (Placed cleanly above SearchWidget so dropdowns never overlap) */}
+            <div className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 pt-1 pb-1 text-xs text-white/90">
+              <span className="font-bold text-white text-[11px] sm:text-xs">{t.home.quickSearch}</span>
+              {t.home.quickChips.map((chip) => (
                 <Link
                   key={chip.label}
                   href={chip.href}
-                  className="px-2.5 sm:px-3.5 py-1 rounded-full bg-white/15 backdrop-blur-md border border-white/20 text-white text-[11px] sm:text-xs font-medium hover:bg-white hover:text-[#163A29] transition-all shadow-xs"
+                  className="px-3 py-1 rounded-full bg-black/40 backdrop-blur-md border border-white/20 text-white text-[11px] sm:text-xs font-medium hover:bg-white hover:text-[#173D32] transition-all shadow-xs"
                 >
                   {chip.label}
                 </Link>
               ))}
             </div>
-          </div>
-        </div>
-      </section>
 
-      {/* 2. THE AAVORA HOSPITALITY TRUST STRIP (4-PILLARS) */}
-      <section className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 w-full -mt-6 sm:-mt-10 relative z-20">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 p-4 sm:p-6 bg-white rounded-3xl border border-[#D5DFD8] shadow-lg">
-          <div className="flex items-start gap-3.5 p-3 sm:p-4 rounded-2xl hover:bg-[#FAFBF9] transition-colors">
-            <div className="w-10 h-10 rounded-xl bg-emerald-50 text-[#163A29] flex items-center justify-center shrink-0 border border-emerald-100">
-              <ShieldCheck className="w-5 h-5 text-emerald-800" />
-            </div>
-            <div>
-              <h4 className="text-sm font-serif font-bold text-[#0E241A]">100% In-Person Vetted</h4>
-              <p className="text-xs text-[#55665D] mt-0.5 leading-relaxed font-normal">
-                Every property inspected in Uttara Kannada. No ghost listings.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-start gap-3.5 p-3 sm:p-4 rounded-2xl hover:bg-[#FAFBF9] transition-colors">
-            <div className="w-10 h-10 rounded-xl bg-emerald-50 text-[#163A29] flex items-center justify-center shrink-0 border border-emerald-100">
-              <Lock className="w-5 h-5 text-emerald-800" />
-            </div>
-            <div>
-              <h4 className="text-sm font-serif font-bold text-[#0E241A]">Guaranteed Date Lock</h4>
-              <p className="text-xs text-[#55665D] mt-0.5 leading-relaxed font-normal">
-                Pessimistic concurrency lock completely prevents double bookings.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-start gap-3.5 p-3 sm:p-4 rounded-2xl hover:bg-[#FAFBF9] transition-colors">
-            <div className="w-10 h-10 rounded-xl bg-emerald-50 text-[#163A29] flex items-center justify-center shrink-0 border border-emerald-100">
-              <HeartHandshake className="w-5 h-5 text-emerald-800" />
-            </div>
-            <div>
-              <h4 className="text-sm font-serif font-bold text-[#0E241A]">Direct Local Rates</h4>
-              <p className="text-xs text-[#55665D] mt-0.5 leading-relaxed font-normal">
-                Transparent itemized pricing directly empowering host families.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-start gap-3.5 p-3 sm:p-4 rounded-2xl hover:bg-[#FAFBF9] transition-colors">
-            <div className="w-10 h-10 rounded-xl bg-emerald-50 text-[#163A29] flex items-center justify-center shrink-0 border border-emerald-100">
-              <PhoneCall className="w-5 h-5 text-emerald-800" />
-            </div>
-            <div>
-              <h4 className="text-sm font-serif font-bold text-[#0E241A]">Regional Concierge</h4>
-              <p className="text-xs text-[#55665D] mt-0.5 leading-relaxed font-normal">
-                Direct on-ground guidance for route, safari & forest permits.
-              </p>
+            {/* Centered Search Capsule */}
+            <div className="pt-2 sm:pt-4 pb-8 sm:pb-14 w-full relative z-30">
+              <SearchWidget />
             </div>
           </div>
         </div>
       </section>
 
-      {/* 3. INTERACTIVE CATEGORY TABS & FEATURED SANCTUARIES */}
+      {/* 2. THE AAVORA TRUST & ASSURANCE PILLARS */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full -mt-6 sm:-mt-12 relative z-20">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 p-5 sm:p-7 bg-white/95 backdrop-blur-md rounded-[32px] border border-[#D8DFD9]/80 shadow-[0_20px_45px_rgba(23,61,50,0.08)]">
+          
+          <div className="group flex items-start gap-4 p-3.5 rounded-2xl hover:bg-[#F8F6F0] transition-all duration-300">
+            <div className="w-11 h-11 rounded-2xl bg-[#E8EFEA] text-[#173D32] flex items-center justify-center shrink-0 border border-[#D8DFD9] group-hover:bg-[#173D32] group-hover:text-[#65E6B5] transition-all duration-300 shadow-2xs">
+              <ShieldCheck className="w-5 h-5" />
+            </div>
+            <div>
+              <h4 className="text-sm font-serif font-bold text-[#202722] group-hover:text-[#173D32] transition-colors">{t.home.pillars.vettedTitle}</h4>
+              <p className="text-xs text-[#596A61] mt-1 leading-relaxed">
+                {t.home.pillars.vettedDesc}
+              </p>
+            </div>
+          </div>
+
+          <div className="group flex items-start gap-4 p-3.5 rounded-2xl hover:bg-[#F8F6F0] transition-all duration-300">
+            <div className="w-11 h-11 rounded-2xl bg-[#E8EFEA] text-[#173D32] flex items-center justify-center shrink-0 border border-[#D8DFD9] group-hover:bg-[#173D32] group-hover:text-[#65E6B5] transition-all duration-300 shadow-2xs">
+              <Lock className="w-5 h-5" />
+            </div>
+            <div>
+              <h4 className="text-sm font-serif font-bold text-[#202722] group-hover:text-[#173D32] transition-colors">{t.home.pillars.dateLockTitle}</h4>
+              <p className="text-xs text-[#596A61] mt-1 leading-relaxed">
+                {t.home.pillars.dateLockDesc}
+              </p>
+            </div>
+          </div>
+
+          <div className="group flex items-start gap-4 p-3.5 rounded-2xl hover:bg-[#F8F6F0] transition-all duration-300">
+            <div className="w-11 h-11 rounded-2xl bg-[#E8EFEA] text-[#173D32] flex items-center justify-center shrink-0 border border-[#D8DFD9] group-hover:bg-[#173D32] group-hover:text-[#65E6B5] transition-all duration-300 shadow-2xs">
+              <Award className="w-5 h-5" />
+            </div>
+            <div>
+              <h4 className="text-sm font-serif font-bold text-[#202722] group-hover:text-[#173D32] transition-colors">{t.home.pillars.directHostTitle}</h4>
+              <p className="text-xs text-[#596A61] mt-1 leading-relaxed">
+                {t.home.pillars.directHostDesc}
+              </p>
+            </div>
+          </div>
+
+          <div className="group flex items-start gap-4 p-3.5 rounded-2xl hover:bg-[#F8F6F0] transition-all duration-300">
+            <div className="w-11 h-11 rounded-2xl bg-[#E8EFEA] text-[#173D32] flex items-center justify-center shrink-0 border border-[#D8DFD9] group-hover:bg-[#173D32] group-hover:text-amber-300 transition-all duration-300 shadow-2xs">
+              <Sparkles className="w-5 h-5 text-amber-600 group-hover:text-amber-300" />
+            </div>
+            <div>
+              <h4 className="text-sm font-serif font-bold text-[#202722] group-hover:text-[#173D32] transition-colors">{t.home.pillars.transparentPricingTitle}</h4>
+              <p className="text-xs text-[#596A61] mt-1 leading-relaxed">
+                {t.home.pillars.transparentPricingDesc}
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 3. POPULAR DISCOVERY CATEGORIES */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
-        {/* Section Header */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between mb-8 gap-4">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-8">
           <div>
-            <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#163A29] mb-1.5">
-              <Award className="w-4 h-4 text-emerald-700" />
-              <span>Curated Discoveries</span>
-            </div>
-            <h2 className="text-3xl sm:text-4xl font-serif font-black text-[#0E241A] tracking-tight">
-              Featured Stays in Joida & Uttara Kannada
+            <span className="text-xs font-bold uppercase tracking-widest text-[#173D32] block mb-1">
+              {t.home.curatedCategories.badge}
+            </span>
+            <h2 className="text-2xl sm:text-4xl font-serif font-black tracking-tight text-[#202722]">
+              {t.home.curatedCategories.title}
             </h2>
-            <p className="text-sm text-[#475569] mt-1 font-light">
-              Each sanctuary is personally vetted for verified ownership, natural surroundings, and authentic hospitality.
-            </p>
           </div>
-
           <Link
             href="/explore"
-            className="text-xs sm:text-sm font-bold text-[#163A29] hover:underline flex items-center gap-1 group pb-1 shrink-0"
+            className="text-xs font-bold text-[#173D32] hover:text-[#244D3E] flex items-center gap-1 group self-start sm:self-auto"
           >
-            <span>Explore All 20+ Stays</span>
-            <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+            <span>{t.home.curatedCategories.viewAll}</span>
+            <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
           </Link>
         </div>
 
-        {/* Live Filter Tabs Bar */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-4 scrollbar-none mb-6">
-          {[
-            { id: "all", label: "All Stays", icon: Trees },
-            { id: "cottages", label: "Riverside Cottages", icon: Waves },
-            { id: "homestays", label: "Plantation Homestays", icon: Home },
-            { id: "tents-glamping", label: "Eco Glamping", icon: Tent },
-            { id: "resorts", label: "River Resorts", icon: Building2 },
-          ].map((tab) => {
-            const Icon = tab.icon;
-            const isActive = activeCategory === tab.id;
+        {/* Visual Category Cards Grid */}
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3.5 sm:gap-4">
+          {discoveryCategories.map((cat) => {
+            const Icon = cat.icon;
             return (
+              <Link
+                key={cat.title}
+                href={cat.href}
+                className="group relative rounded-[26px] overflow-hidden aspect-[4/5] flex flex-col justify-between p-4 sm:p-5 border border-[#D8DFD9]/80 shadow-sm hover:shadow-[0_20px_40px_-10px_rgba(23,61,50,0.2)] transition-all duration-300"
+              >
+                {/* Background Image */}
+                <img
+                  src={cat.image}
+                  alt={cat.title}
+                  onError={(e) => {
+                    e.currentTarget.src = "https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=600&q=80";
+                  }}
+                  className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#0A1B14]/95 via-[#0A1B14]/35 to-black/20 group-hover:from-[#0A1B14]/98 transition-colors duration-300" />
+
+                {/* Top Badge */}
+                <div className="relative z-10 flex items-center justify-between">
+                  <span className="text-[9px] sm:text-[10px] font-extrabold uppercase tracking-widest px-2.5 py-0.5 rounded-full bg-white/20 backdrop-blur-md text-white border border-white/25 shadow-xs">
+                    {cat.badge}
+                  </span>
+                  <div className="w-8 h-8 rounded-full bg-white/20 backdrop-blur-md text-white flex items-center justify-center group-hover:bg-[#65E6B5] group-hover:text-[#173D32] transition-all duration-300 shadow-sm">
+                    <Icon className="w-4 h-4" />
+                  </div>
+                </div>
+
+                {/* Bottom Title & Subtitle */}
+                <div className="relative z-10 space-y-1">
+                  <h3 className="text-sm sm:text-base font-serif font-bold text-white group-hover:text-[#65E6B5] transition-colors leading-snug">
+                    {cat.title}
+                  </h3>
+                  <p className="text-[11px] text-white/85 line-clamp-2 font-light leading-relaxed">
+                    {cat.subtitle}
+                  </p>
+                </div>
+              </Link>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* 4. FEATURED & RECOMMENDED STAYS (AUTHENTIC SEEDED DATA) */}
+      <section id="stays-section" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full scroll-mt-24">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
+          <div>
+            <span className="text-xs font-bold uppercase tracking-widest text-[#173D32] block mb-1">
+              {t.home.featuredSection.badge}
+            </span>
+            <h2 className="text-2xl sm:text-4xl font-serif font-black tracking-tight text-[#202722]">
+              {t.home.featuredSection.title}
+            </h2>
+          </div>
+
+          {/* Category Filter Tabs */}
+          <div className="flex flex-wrap items-center gap-1.5 bg-white p-1 rounded-full border border-[#D8DFD9] shadow-2xs">
+            {t.home.featuredSection.tabs.map((tab) => (
               <button
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveCategory(tab.id)}
-                className={`flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap transition-all duration-200 border ${
-                  isActive
-                    ? "bg-[#163A29] text-white border-[#163A29] shadow-xs"
-                    : "bg-white text-[#55665D] border-[#D5DFD8] hover:border-[#163A29] hover:text-[#163A29]"
+                className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all ${
+                  activeCategory === tab.id
+                    ? "bg-[#173D32] text-white shadow-xs font-bold"
+                    : "text-[#596A61] hover:text-[#173D32] hover:bg-[#F8F6F0]"
                 }`}
               >
-                <Icon className={`w-3.5 h-3.5 ${isActive ? "text-emerald-300" : "text-[#55665D]"}`} />
-                <span>{tab.label}</span>
+                {tab.label}
               </button>
-            );
-          })}
-        </div>
-
-        {/* Stays Grid */}
-        {loading ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
-            {[1, 2, 3].map((i) => (
-              <div key={i} className="h-96 rounded-[28px] bg-emerald-50/50 animate-pulse border border-[#E2EAE5]" />
             ))}
           </div>
-        ) : filteredStays.length === 0 ? (
-          <div className="text-center py-16 bg-white rounded-3xl border border-[#D5DFD8] p-8">
-            <TreePine className="w-12 h-12 text-[#163A29] mx-auto mb-3 opacity-50" />
-            <h3 className="text-lg font-serif font-bold text-[#0E241A] mb-1">
-              No stays found in this category
-            </h3>
-            <p className="text-xs text-[#55665D] mb-4">
-              Try switching back to all stays or view our full inventory across Karnataka.
-            </p>
-            <button
-              onClick={() => setActiveCategory("all")}
-              className="px-5 py-2 rounded-full bg-[#163A29] text-white text-xs font-bold"
-            >
-              Show All Stays
-            </button>
+        </div>
+
+        {/* Properties Grid */}
+        {loading ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            {[1, 2, 3, 4].map((i) => (
+              <div
+                key={i}
+                className="bg-white rounded-3xl p-4 border border-[#D8DFD9] animate-pulse space-y-4"
+              >
+                <div className="aspect-[16/10] bg-[#E8EFEA] rounded-2xl" />
+                <div className="h-4 bg-[#E8EFEA] rounded w-3/4" />
+                <div className="h-3 bg-[#E8EFEA] rounded w-1/2" />
+                <div className="h-6 bg-[#E8EFEA] rounded w-1/3 pt-2" />
+              </div>
+            ))}
           </div>
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
-            {filteredStays.map((property) => (
+        ) : filteredStays.length > 0 ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            {filteredStays.slice(0, 8).map((property) => (
               <PropertyCard key={property.id} property={property} />
             ))}
           </div>
-        )}
-      </section>
-
-      {/* 4. CURATED DESTINATION CORRIDORS (VISUAL EXPLORER) */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
-        <div className="flex flex-col md:flex-row md:items-end justify-between mb-10 gap-4">
-          <div>
-            <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#163A29] mb-1.5">
-              <Compass className="w-4 h-4 text-emerald-700" />
-              <span>Regional Focus</span>
-            </div>
-            <h2 className="text-3xl sm:text-4xl font-serif font-black text-[#0E241A] tracking-tight">
-              Explore by Destination Corridor
-            </h2>
-            <p className="text-sm text-[#475569] mt-1 font-light">
-              From the dense rainforests of Joida to the sacred cliffs of Gokarna.
+        ) : (
+          <div className="text-center py-16 bg-white rounded-3xl border border-[#D8DFD9] p-8 space-y-3">
+            <TreePine className="w-12 h-12 text-[#173D32] mx-auto opacity-40" />
+            <h3 className="text-lg font-serif font-bold text-[#202722]">
+              {t.home.featuredSection.noStaysTitle}
+            </h3>
+            <p className="text-xs text-[#596A61] max-w-sm mx-auto">
+              {t.home.featuredSection.noStaysDesc}
             </p>
+            <button
+              type="button"
+              onClick={() => setActiveCategory("all")}
+              className="px-4 py-2 rounded-full bg-[#173D32] text-white text-xs font-bold"
+            >
+              {t.home.featuredSection.resetFilter}
+            </button>
           </div>
+        )}
 
+        <div className="text-center pt-8">
           <Link
-            href="/destinations/joida"
-            className="text-xs sm:text-sm font-bold text-[#163A29] hover:underline flex items-center gap-1 group pb-1"
+            href="/explore"
+            className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-white hover:bg-[#F8F6F0] text-[#173D32] border border-[#D8DFD9] text-xs font-bold shadow-xs hover:shadow transition-all group"
           >
-            <span>Read Joida Destination Guide</span>
-            <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+            <span>{t.home.featuredSection.exploreAll}</span>
+            <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
           </Link>
         </div>
+      </section>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+      {/* 5. EXPLORE DESTINATIONS AROUND UTTARA KANNADA */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-8">
+          <div>
+            <span className="text-xs font-bold uppercase tracking-widest text-[#173D32] block mb-1">
+              {t.home.destinationsSection.badge}
+            </span>
+            <h2 className="text-2xl sm:text-4xl font-serif font-black tracking-tight text-[#202722]">
+              {t.home.destinationsSection.title}
+            </h2>
+          </div>
+          
+          <p className="text-xs text-[#596A61] max-w-sm">
+            {t.home.destinationsSection.subtitle}
+          </p>
+        </div>
+
+        {/* Destination Grid */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
           {destinationsShowcase.map((dest) => (
             <Link
-              key={dest.name}
-              href={`/explore?destination=${dest.slug}`}
-              className="group bg-white rounded-[28px] border border-[#D5DFD8] overflow-hidden shadow-xs hover:shadow-xl transition-all duration-300 flex flex-col justify-between"
+              key={dest.slug}
+              href={`/destinations/${dest.slug}`}
+              className="group relative rounded-[30px] overflow-hidden aspect-[3/4] flex flex-col justify-between p-6 border border-[#D8DFD9]/80 shadow-sm hover:shadow-[0_20px_40px_-10px_rgba(23,61,50,0.2)] transition-all duration-300"
             >
-              <div className="relative aspect-[16/10] w-full overflow-hidden bg-emerald-50">
-                <img
-                  src={dest.image}
-                  alt={dest.name}
-                  className="w-full h-full object-cover group-hover:scale-106 transition-transform duration-700"
-                />
-                <span className="absolute top-3 left-3 px-3 py-1 rounded-full bg-white/95 text-[10px] font-bold uppercase tracking-wider text-[#163A29] shadow-xs">
+              <img
+                src={dest.image}
+                alt={dest.name}
+                onError={(e) => {
+                  e.currentTarget.src = "https://images.unsplash.com/photo-1473448912268-2022ce9509d8?auto=format&fit=crop&w=800&q=80";
+                }}
+                className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#0A1B14]/95 via-[#0A1B14]/40 to-black/20 group-hover:from-[#0A1B14]/98 transition-colors duration-300" />
+
+              {/* Top Tag */}
+              <div className="relative z-10 flex items-center justify-between">
+                <span className="text-[10px] font-extrabold uppercase tracking-widest px-3 py-1 rounded-full bg-black/40 backdrop-blur-md text-white border border-white/20 shadow-xs">
                   {dest.propertiesCount}
                 </span>
+                {dest.isLaunchHub && (
+                  <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full bg-[#65E6B5] text-[#173D32] shadow-sm">
+                    {t.home.destinationsSection.launchCenter}
+                  </span>
+                )}
               </div>
 
-              <div className="p-6 flex-1 flex flex-col justify-between space-y-3">
-                <div>
-                  <span className="text-[10px] uppercase font-bold tracking-widest text-emerald-800 block">
-                    {dest.tagline}
-                  </span>
-                  <h3 className="text-lg font-serif font-bold text-[#0E241A] group-hover:text-emerald-800 transition-colors mt-0.5">
-                    {dest.name}
-                  </h3>
-                  <p className="text-xs text-[#55665D] mt-1.5 leading-relaxed font-light">
-                    {dest.description}
-                  </p>
+              {/* Bottom Information */}
+              <div className="relative z-10 space-y-1.5">
+                <div className="text-[10px] uppercase font-bold text-[#65E6B5] tracking-widest">
+                  {dest.district}
                 </div>
-
-                <div className="pt-3 border-t border-[#F1F5F2] flex items-center justify-between text-xs font-bold">
-                  <span className="text-[#163A29] font-medium">{dest.district}</span>
-                  <span className="text-emerald-700 group-hover:translate-x-1 transition-transform flex items-center">
-                    Discover Stays <ChevronRight className="w-3.5 h-3.5 ml-0.5" />
-                  </span>
+                <h3 className="text-xl sm:text-2xl font-serif font-bold text-white group-hover:text-[#65E6B5] transition-colors leading-tight">
+                  {dest.name}
+                </h3>
+                <p className="text-xs text-white/85 font-light line-clamp-2 leading-relaxed">
+                  {dest.description}
+                </p>
+                <div className="pt-2 flex items-center gap-1.5 text-xs font-bold text-white group-hover:text-[#65E6B5] transition-colors">
+                  <span>{t.home.destinationsSection.exploreBtn}</span>
+                  <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1.5 transition-transform duration-300" />
                 </div>
               </div>
             </Link>
@@ -442,95 +613,94 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* 5. AAVORA VS TRADITIONAL BOOKINGS (PROFESSIONAL COMPARISON MATRIX) */}
-      <section className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 w-full">
-        <div className="bg-white rounded-3xl sm:rounded-[36px] border border-[#D5DFD8] p-4 sm:p-12 shadow-sm space-y-6 sm:space-y-8">
-          <div className="text-center max-w-xl mx-auto space-y-2">
-            <span className="text-xs font-bold uppercase tracking-widest text-[#163A29] block">
-              The AAVORA Assurance
-            </span>
-            <h2 className="text-2xl sm:text-4xl font-serif font-black text-[#0E241A] tracking-tight">
-              Why Discerning Travelers Choose AAVORA
-            </h2>
-            <p className="text-xs sm:text-sm text-[#55665D] font-light">
-              We eliminated middlemen, opaque markups, and unverified listings to create Karnataka's most dependable nature stay experience.
+      {/* 6. UNIQUE LOCAL EXPERIENCES (KALI RIVER & RAINFOREST) */}
+      <section id="experiences" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full scroll-mt-24">
+        <div className="bg-[#173D32] rounded-[36px] sm:rounded-[48px] p-6 sm:p-12 text-white border border-[#244D3E] shadow-2xl relative overflow-hidden">
+          {/* Subtle Ambient Radial Glow */}
+          <div className="absolute -top-24 -right-24 w-96 h-96 bg-[#65E6B5]/10 rounded-full blur-3xl pointer-events-none" />
+
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10 relative z-10">
+            <div>
+              <span className="text-xs font-bold uppercase tracking-widest text-[#65E6B5] block mb-1">
+                {t.home.experiencesSection.badge}
+              </span>
+              <h2 className="text-2xl sm:text-4xl font-serif font-black tracking-tight text-white">
+                {t.home.experiencesSection.title}
+              </h2>
+            </div>
+            <p className="text-xs text-[#B5C4BC] max-w-md">
+              {t.home.experiencesSection.subtitle}
             </p>
           </div>
 
-          <div className="overflow-x-auto -mx-2 px-2 sm:mx-0 sm:px-0">
-            <table className="w-full text-left text-xs sm:text-sm border-collapse min-w-[520px]">
-              <thead>
-                <tr className="border-b border-[#D5DFD8] text-xs font-bold uppercase tracking-wider text-[#55665D]">
-                  <th className="py-4 px-4">Platform Feature</th>
-                  <th className="py-4 px-4 text-[#163A29] bg-emerald-50/60 rounded-t-xl font-black">
-                    AAVORA Standards
-                  </th>
-                  <th className="py-4 px-4 text-[#55665D]">Generic Portals & Agents</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#E2EAE5]">
-                <tr>
-                  <td className="py-4 px-4 font-bold text-[#0E241A]">Physical Property Verification</td>
-                  <td className="py-4 px-4 font-semibold text-[#163A29] bg-emerald-50/60">
-                    ✅ 100% in-person inspected by regional stewards
-                  </td>
-                  <td className="py-4 px-4 text-[#55665D]">
-                    ❌ Unverified self-uploaded photos
-                  </td>
-                </tr>
-                <tr>
-                  <td className="py-4 px-4 font-bold text-[#0E241A]">Double Booking Prevention</td>
-                  <td className="py-4 px-4 font-semibold text-[#163A29] bg-emerald-50/60">
-                    ✅ Pessimistic concurrency database locks
-                  </td>
-                  <td className="py-4 px-4 text-[#55665D]">
-                    ❌ Frequent manual booking conflicts
-                  </td>
-                </tr>
-                <tr>
-                  <td className="py-4 px-4 font-bold text-[#0E241A]">Pricing & Fee Transparency</td>
-                  <td className="py-4 px-4 font-semibold text-[#163A29] bg-emerald-50/60">
-                    ✅ Exact rate breakdown with statutory GST
-                  </td>
-                  <td className="py-4 px-4 text-[#55665D]">
-                    ❌ Hidden convenience charges & agent commissions
-                  </td>
-                </tr>
-                <tr>
-                  <td className="py-4 px-4 font-bold text-[#0E241A]">Local Host Economics</td>
-                  <td className="py-4 px-4 font-semibold text-[#163A29] bg-emerald-50/60">
-                    ✅ 100% of room tariff directly benefits family estates
-                  </td>
-                  <td className="py-4 px-4 text-[#55665D]">
-                    ❌ Heavy 20-30% middleman deduction
-                  </td>
-                </tr>
-                <tr>
-                  <td className="py-4 px-4 font-bold text-[#0E241A]">On-Ground Support in Joida</td>
-                  <td className="py-4 px-4 font-semibold text-[#163A29] bg-emerald-50/60 rounded-b-xl">
-                    ✅ Local team for forest safari, route & permit help
-                  </td>
-                  <td className="py-4 px-4 text-[#55665D]">
-                    ❌ Automated chatbot / call center outside state
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 relative z-10">
+            {experiencesList.map((exp) => (
+              <div
+                key={exp.title}
+                className="bg-[#0A1B14]/70 backdrop-blur-md rounded-2xl overflow-hidden border border-white/10 hover:border-[#65E6B5]/60 flex flex-col justify-between group transition-all duration-300 shadow-md"
+              >
+                <div className="relative aspect-[16/10] overflow-hidden">
+                  <img
+                    src={exp.image}
+                    alt={exp.title}
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                  />
+                  <span className="absolute top-3 left-3 text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full bg-white/20 backdrop-blur-md text-white border border-white/20">
+                    {exp.badge}
+                  </span>
+                </div>
+
+                <div className="p-4 space-y-2 flex-1 flex flex-col justify-between">
+                  <div>
+                    <div className="flex items-center gap-2 text-[10px] text-[#65E6B5] font-semibold mb-1">
+                      <span>{exp.location}</span>
+                      <span>•</span>
+                      <span>{exp.duration}</span>
+                    </div>
+                    <h3 className="text-sm font-serif font-bold text-white group-hover:text-[#65E6B5] transition-colors leading-snug">
+                      {exp.title}
+                    </h3>
+                    <p className="text-xs text-[#B5C4BC] mt-1 font-light leading-relaxed">
+                      {exp.description}
+                    </p>
+                  </div>
+
+                  <Link
+                    href={`/explore?destination=dandeli`}
+                    className="pt-3 inline-flex items-center gap-1.5 text-xs font-bold text-[#65E6B5] hover:text-white transition-colors"
+                  >
+                    <span>{t.home.experiencesSection.staysWithExp}</span>
+                    <ArrowUpRight className="w-3.5 h-3.5" />
+                  </Link>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Direct link to dedicated Experiences & Traveler Stories page */}
+          <div className="mt-8 text-center relative z-10">
+            <Link
+              href="/experiences"
+              className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-white/10 hover:bg-white/20 text-white border border-white/20 text-xs sm:text-sm font-bold tracking-wide transition-all duration-300 hover:scale-102"
+            >
+              <span>Explore All Adventures & Read Traveler Stories</span>
+              <ArrowUpRight className="w-4 h-4 text-[#65E6B5]" />
+            </Link>
           </div>
         </div>
       </section>
 
-      {/* 6. VERIFIED TRAVELER EXPERIENCES */}
+      {/* 7. VERIFIED TRAVELER REVIEWS */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
-        <div className="text-center max-w-xl mx-auto mb-10 space-y-2">
-          <span className="text-xs font-bold uppercase tracking-widest text-[#163A29] block">
-            Guest Testimonials
+        <div className="text-center max-w-2xl mx-auto mb-10">
+          <span className="text-xs font-bold uppercase tracking-widest text-[#173D32] block mb-1">
+            {t.home.reviewsSection.badge}
           </span>
-          <h2 className="text-3xl sm:text-4xl font-serif font-black text-[#0E241A] tracking-tight">
-            Stories from the Western Ghats
+          <h2 className="text-2xl sm:text-4xl font-serif font-black tracking-tight text-[#202722]">
+            {t.home.reviewsSection.title}
           </h2>
-          <p className="text-sm text-[#55665D] font-light">
-            Read real accounts from travelers who discovered peace and hospitality through AAVORA.
+          <p className="text-xs sm:text-sm text-[#596A61] mt-2">
+            {t.home.reviewsSection.subtitle}
           </p>
         </div>
 
@@ -538,93 +708,113 @@ export default function HomePage() {
           {travelerReviews.map((rev, idx) => (
             <div
               key={idx}
-              className="p-8 rounded-[32px] bg-white border border-[#D5DFD8] flex flex-col justify-between shadow-2xs space-y-4 hover:shadow-md transition-shadow"
+              className="bg-white p-6 rounded-3xl border border-[#D8DFD9] shadow-sm hover:shadow-md transition-shadow space-y-4 flex flex-col justify-between"
             >
               <div className="space-y-3">
                 <div className="flex items-center gap-1 text-amber-500">
-                  {Array.from({ length: rev.rating }).map((_, i) => (
+                  {[...Array(rev.rating)].map((_, i) => (
                     <Star key={i} className="w-4 h-4 fill-current" />
                   ))}
                 </div>
-                <p className="text-xs sm:text-sm font-serif italic text-[#334155] leading-relaxed">
+                <p className="text-xs sm:text-sm text-[#202722] leading-relaxed italic">
                   "{rev.comment}"
                 </p>
               </div>
 
-              <div className="pt-4 border-t border-[#F1F5F2]">
-                <strong className="text-xs font-bold text-[#0E241A] block">
+              <div className="pt-4 border-t border-[#E8EFEA]">
+                <div className="text-xs font-bold text-[#173D32]">
                   {rev.guestName}
-                </strong>
-                <span className="text-[11px] text-[#55665D] block">
-                  {rev.origin}
-                </span>
-                <span className="text-[10px] text-emerald-800 font-medium block mt-1">
-                  Stayed at {rev.stayName}
-                </span>
+                </div>
+                <div className="text-[11px] text-[#596A61]">
+                  {rev.origin} • {language === "kn" ? "ವಾಸ್ತವ್ಯ:" : "Stayed at"} {rev.stayName}
+                </div>
               </div>
             </div>
           ))}
         </div>
+
+        {/* View All Stories Button */}
+        <div className="mt-8 text-center">
+          <Link
+            href="/experiences#stories-section"
+            className="inline-flex items-center gap-2 text-xs font-bold text-[#173D32] hover:text-[#244D3E] underline underline-offset-4"
+          >
+            <span>Read all traveler journals & submit your own story →</span>
+          </Link>
+        </div>
       </section>
 
-      {/* 7. HOST PARTNERSHIP CALLOUT (EXECUTIVE INVITATION) */}
+      {/* 8. HOST ONBOARDING BANNER (BECOME A STEWARD) */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
-        <div className="rounded-[36px] border border-[#D5DFD8] bg-white p-8 sm:p-14 shadow-sm flex flex-col md:flex-row items-center justify-between gap-8">
-          <div className="space-y-3 max-w-xl">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-[#163A29] bg-emerald-50 px-3.5 py-1 rounded-full inline-block border border-emerald-800/10">
-              For Accommodation Hosts & Homestays
+        <div className="relative rounded-[32px] overflow-hidden bg-gradient-to-r from-[#173D32] to-[#244D3E] text-white p-8 sm:p-14 border border-[#244D3E] shadow-xl flex flex-col lg:flex-row items-center justify-between gap-8">
+          <div className="space-y-3 max-w-xl text-center lg:text-left">
+            <span className="text-[10px] font-bold uppercase tracking-widest px-3 py-1 rounded-full bg-white/15 text-[#65E6B5] border border-white/20">
+              {t.home.hostBanner.badge}
             </span>
-            <h2 className="text-3xl sm:text-4xl font-serif font-black text-[#0E241A] tracking-tight">
-              List Your Sanctuary on AAVORA
+            <h2 className="text-2xl sm:text-4xl font-serif font-black tracking-tight text-white leading-tight">
+              {t.home.hostBanner.title}
             </h2>
-            <p className="text-sm text-[#475569] leading-relaxed font-light">
-              Partner with Karnataka&apos;s mindful travel platform. Enjoy multi-unit room management, date-specific rate overrides, direct guest inquiries, and complete tenant data privacy.
+            <p className="text-xs sm:text-sm text-white/85 leading-relaxed font-light">
+              {t.home.hostBanner.description}
             </p>
           </div>
 
-          <div className="flex flex-col sm:flex-row items-center gap-3 shrink-0">
+          <div className="flex flex-col sm:flex-row items-center gap-3 shrink-0 w-full sm:w-auto">
             <Link
               href="/owner/onboarding"
-              className="px-8 py-4 rounded-full bg-[#163A29] hover:bg-[#0E241A] text-white font-bold text-xs tracking-wide shadow-md hover:shadow-xl transition-all duration-300 w-full sm:w-auto text-center"
+              className="w-full sm:w-auto px-6 py-3.5 rounded-full bg-[#65E6B5] hover:bg-[#A3F3D3] text-[#173D32] text-xs font-bold tracking-wider uppercase text-center shadow-lg transition-all"
             >
-              Apply as a Host →
+              {t.home.hostBanner.listBtn}
             </Link>
             <Link
               href="/owner"
-              className="px-6 py-4 rounded-full border border-[#D5DFD8] bg-[#FAFBF9] hover:bg-white text-[#163A29] font-bold text-xs tracking-wide transition-all w-full sm:w-auto text-center"
+              className="w-full sm:w-auto px-6 py-3.5 rounded-full bg-white/10 hover:bg-white/20 text-white text-xs font-bold tracking-wider uppercase text-center border border-white/20 transition-all"
             >
-              Host Portal
+              {t.home.hostBanner.pmsLoginBtn}
             </Link>
           </div>
         </div>
       </section>
 
-      {/* 8. TRAVELER FAQS */}
+      {/* 9. FREQUENTLY ASKED QUESTIONS */}
       <section className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
-        <div className="text-center mb-10 space-y-2">
-          <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-[#163A29]">
-            <HelpCircle className="w-4 h-4 text-emerald-700" />
-            <span>Traveler Inquiries</span>
-          </div>
-          <h2 className="text-3xl sm:text-4xl font-serif font-black text-[#0E241A] tracking-tight">
-            Frequently Asked Questions
+        <div className="text-center mb-8">
+          <span className="text-xs font-bold uppercase tracking-widest text-[#173D32] block mb-1">
+            {t.home.faqSection.badge}
+          </span>
+          <h2 className="text-2xl sm:text-4xl font-serif font-black tracking-tight text-[#202722]">
+            {t.home.faqSection.title}
           </h2>
         </div>
 
-        <div className="space-y-4">
-          {faqs.map((faq, idx) => (
-            <div
-              key={idx}
-              className="p-6 sm:p-8 rounded-[24px] bg-white border border-[#D5DFD8] shadow-2xs hover:shadow-sm transition-shadow"
-            >
-              <h3 className="text-base sm:text-lg font-serif font-bold text-[#163A29] mb-2">
-                {faq.q}
-              </h3>
-              <p className="text-sm text-[#475569] leading-relaxed font-light">
-                {faq.a}
-              </p>
-            </div>
-          ))}
+        <div className="space-y-3">
+          {faqs.map((faq, index) => {
+            const isOpen = openFaq === index;
+            return (
+              <div
+                key={index}
+                className="bg-white rounded-2xl border border-[#D8DFD9] overflow-hidden transition-all shadow-2xs"
+              >
+                <button
+                  type="button"
+                  onClick={() => setOpenFaq(isOpen ? null : index)}
+                  className="w-full p-4 sm:p-5 text-left flex items-center justify-between gap-4 font-serif font-bold text-sm sm:text-base text-[#202722] hover:text-[#173D32] transition-colors"
+                >
+                  <span>{faq.q}</span>
+                  <ChevronDown
+                    className={`w-4 h-4 text-[#596A61] shrink-0 transition-transform duration-300 ${
+                      isOpen ? "rotate-180 text-[#173D32]" : ""
+                    }`}
+                  />
+                </button>
+                {isOpen && (
+                  <div className="px-4 sm:px-5 pb-5 pt-0 text-xs sm:text-sm text-[#596A61] leading-relaxed border-t border-[#E8EFEA]/60 mt-1">
+                    {faq.a}
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       </section>
 

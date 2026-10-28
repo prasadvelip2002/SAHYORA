@@ -28,7 +28,7 @@ export const dynamic = "force-dynamic";
 
 export default function BookingVoucherPage({ params }: { params: Promise<{ reference: string }> }) {
   const resolvedParams = use(params);
-  const { formatPrice } = useLanguage();
+  const { formatPrice, formatNumber, language, t } = useLanguage();
   const [booking, setBooking] = useState<Booking | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -44,7 +44,7 @@ export default function BookingVoucherPage({ params }: { params: Promise<{ refer
     return (
       <div className="max-w-xl mx-auto py-24 text-center">
         <Loader2 className="w-9 h-9 animate-spin text-forest-green mx-auto mb-4" />
-        <p className="text-xs font-semibold text-slate-muted">Retrieving verified travel voucher...</p>
+        <p className="text-xs font-semibold text-slate-muted">{t.voucherPage.retrieving}</p>
       </div>
     );
   }
@@ -55,10 +55,10 @@ export default function BookingVoucherPage({ params }: { params: Promise<{ refer
         <div className="w-14 h-14 rounded-2xl bg-rose-500/10 text-rose-700 flex items-center justify-center mx-auto mb-4">
           <FileCheck className="w-7 h-7" />
         </div>
-        <h2 className="text-xl font-serif font-bold text-charcoal mb-2">Voucher Not Found</h2>
-        <p className="text-xs text-slate-muted mb-6">{error || "Unable to retrieve this reservation reference."}</p>
+        <h2 className="text-xl font-serif font-bold text-charcoal mb-2">{t.voucherPage.notFoundTitle}</h2>
+        <p className="text-xs text-slate-muted mb-6">{error || t.voucherPage.notFoundDesc}</p>
         <Link href="/bookings" className="px-6 py-2.5 rounded-full bg-forest-green text-white text-xs font-bold shadow-md hover:bg-forest-dark transition">
-          View All Bookings
+          {t.voucherPage.viewAllButton}
         </Link>
       </div>
     );
@@ -78,7 +78,7 @@ export default function BookingVoucherPage({ params }: { params: Promise<{ refer
             className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-muted hover:text-forest-green transition"
           >
             <ArrowLeft className="w-4 h-4" />
-            <span>My Bookings</span>
+            <span>{t.voucherPage.backLink}</span>
           </Link>
 
           <div className="flex items-center gap-2">
@@ -88,7 +88,7 @@ export default function BookingVoucherPage({ params }: { params: Promise<{ refer
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-forest-green text-white text-xs font-bold hover:bg-forest-dark transition shadow-md"
             >
               <Printer className="w-4 h-4" />
-              <span>Print Itinerary Pass</span>
+              <span>{t.voucherPage.printPass}</span>
             </button>
           </div>
         </div>
@@ -110,24 +110,24 @@ export default function BookingVoucherPage({ params }: { params: Promise<{ refer
                     AAVORA
                   </span>
                   <span className="px-2.5 py-0.5 rounded-full bg-emerald-400/20 text-emerald-200 border border-emerald-400/30 text-[10px] font-bold uppercase tracking-wider ml-1">
-                    Confirmed Stay Pass
+                    {t.voucherPage.badge}
                   </span>
                 </div>
                 <p className="text-xs text-emerald-100/70 font-light">
-                  Find your place. Feel at home. • Western Ghats Sanctuary Network
+                  {t.brand.tagline} • {t.home.heroBadge}
                 </p>
               </div>
 
               <div className="text-left sm:text-right">
                 <span className="text-[10px] uppercase font-bold tracking-widest text-emerald-200/80 block">
-                  Booking Reference
+                  {t.voucherPage.refLabel}
                 </span>
                 <span className="text-2xl sm:text-3xl font-mono font-black tracking-tight text-white block mt-0.5">
                   {booking.bookingReference}
                 </span>
                 <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/25 border border-emerald-400/40 text-[11px] font-bold text-emerald-100 mt-2">
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-300" />
-                  <span>{booking.status} • Guaranteed</span>
+                  <span>{booking.status} • {t.propertyCard.inPersonVetted}</span>
                 </div>
               </div>
             </div>
@@ -138,7 +138,7 @@ export default function BookingVoucherPage({ params }: { params: Promise<{ refer
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 p-6 rounded-[28px] bg-warm-sand/40 border border-sage-border/60">
               <div className="space-y-2">
                 <span className="text-[10px] font-black uppercase tracking-widest text-forest-green bg-forest-green/10 px-2.5 py-0.5 rounded-full inline-block">
-                  Sanctuary & Unit
+                  {t.voucherPage.unitReserved}
                 </span>
                 <h2 className="text-2xl font-serif font-black text-forest-green">
                   {booking.propertyName}
@@ -155,7 +155,7 @@ export default function BookingVoucherPage({ params }: { params: Promise<{ refer
 
               <div className="space-y-2 md:text-right md:border-l md:border-sage-border/50 md:pl-6">
                 <span className="text-[10px] font-black uppercase tracking-widest text-slate-muted bg-white/80 px-2.5 py-0.5 rounded-full inline-block">
-                  Primary Traveler
+                  {t.voucherPage.primaryGuest}
                 </span>
                 <h3 className="text-xl font-serif font-bold text-charcoal">
                   {booking.primaryGuestName}
@@ -166,7 +166,7 @@ export default function BookingVoucherPage({ params }: { params: Promise<{ refer
                 </div>
                 <div className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-800 bg-emerald-500/10 px-2.5 py-1 rounded-full mt-1">
                   <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>Government Photo ID required at check-in</span>
+                  <span>{t.voucherPage.guarantee}</span>
                 </div>
               </div>
             </div>
@@ -175,46 +175,46 @@ export default function BookingVoucherPage({ params }: { params: Promise<{ refer
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="p-5 rounded-2xl bg-white border border-sage-border/70 shadow-2xs space-y-1">
                 <span className="text-[10px] font-black uppercase tracking-widest text-slate-muted block">
-                  Check-in Date
+                  {t.voucherPage.checkIn}
                 </span>
                 <span className="text-xl font-serif font-black text-forest-green block">
-                  {checkInDate.toLocaleDateString("en-IN", { month: "short", day: "numeric", year: "numeric" })}
+                  {formatNumber(checkInDate.toLocaleDateString(language === "kn" ? "kn-IN" : "en-IN", { month: "short", day: "numeric", year: "numeric" }))}
                 </span>
                 <span className="text-xs font-bold text-charcoal block">
-                  {checkInDate.toLocaleDateString("en-IN", { weekday: "long" })}
+                  {checkInDate.toLocaleDateString(language === "kn" ? "kn-IN" : "en-IN", { weekday: "long" })}
                 </span>
                 <span className="text-[11px] text-slate-muted block pt-1">
-                  From 1:00 PM onwards
+                  {language === "kn" ? "ಮಧ್ಯಾಹ್ನ ೧:೦೦" : "1:00 PM"}
                 </span>
               </div>
 
               <div className="p-5 rounded-2xl bg-white border border-sage-border/70 shadow-2xs space-y-1">
                 <span className="text-[10px] font-black uppercase tracking-widest text-slate-muted block">
-                  Check-out Date
+                  {t.voucherPage.checkOut}
                 </span>
                 <span className="text-xl font-serif font-black text-forest-green block">
-                  {checkOutDate.toLocaleDateString("en-IN", { month: "short", day: "numeric", year: "numeric" })}
+                  {formatNumber(checkOutDate.toLocaleDateString(language === "kn" ? "kn-IN" : "en-IN", { month: "short", day: "numeric", year: "numeric" }))}
                 </span>
                 <span className="text-xs font-bold text-charcoal block">
-                  {checkOutDate.toLocaleDateString("en-IN", { weekday: "long" })}
+                  {checkOutDate.toLocaleDateString(language === "kn" ? "kn-IN" : "en-IN", { weekday: "long" })}
                 </span>
                 <span className="text-[11px] text-slate-muted block pt-1">
-                  Until 11:00 AM
+                  {language === "kn" ? "ಬೆಳಿಗ್ಗೆ ೧೧:೦೦" : "11:00 AM"}
                 </span>
               </div>
 
               <div className="p-5 rounded-2xl bg-white border border-sage-border/70 shadow-2xs space-y-1">
                 <span className="text-[10px] font-black uppercase tracking-widest text-slate-muted block">
-                  Stay Details
+                  {t.voucherPage.stayDates}
                 </span>
                 <span className="text-xl font-serif font-black text-forest-green block">
-                  {booking.totalNights} {booking.totalNights === 1 ? "Night" : "Nights"}
+                  {t.voucherPage.duration(booking.totalNights)}
                 </span>
                 <span className="text-xs font-bold text-charcoal block">
-                  {booking.totalGuests} {booking.totalGuests === 1 ? "Guest" : "Guests"}
+                  {t.stayDetail.travelerOption(booking.totalGuests)}
                 </span>
                 <span className="text-[11px] text-emerald-700 font-semibold block pt-1">
-                  Confirmed Allotment
+                  {t.myBookings.statusConfirmed}
                 </span>
               </div>
             </div>
@@ -230,19 +230,19 @@ export default function BookingVoucherPage({ params }: { params: Promise<{ refer
             <div className="grid grid-cols-1 md:grid-cols-3 gap-8 items-start">
               <div className="md:col-span-2 space-y-4">
                 <h4 className="text-xs font-black uppercase tracking-widest text-forest-green">
-                  Financial Settlement Breakdown
+                  {t.booking.summaryTitle}
                 </h4>
                 <div className="space-y-2.5 text-xs">
                   <div className="flex justify-between text-slate-muted">
-                    <span>Baseline Accommodation ({booking.totalNights} nights)</span>
+                    <span>{t.booking.subtotal} ({formatNumber(booking.totalNights)} {t.booking.nights})</span>
                     <span className="font-semibold text-charcoal">{formatPrice(booking.baseAmount)}</span>
                   </div>
                   <div className="flex justify-between text-slate-muted">
-                    <span>Hospitality GST & State Forest Eco-Cess (12%)</span>
+                    <span>{t.stayDetail.taxBreakdown}</span>
                     <span className="font-semibold text-charcoal">{formatPrice(booking.taxesAmount)}</span>
                   </div>
                   <div className="pt-3 border-t border-sage-border flex justify-between text-base font-serif font-black text-forest-green">
-                    <span>Total Amount Paid</span>
+                    <span>{t.voucherPage.totalPaid}</span>
                     <span className="text-lg">{formatPrice(booking.totalAmount)}</span>
                   </div>
                 </div>
@@ -254,10 +254,10 @@ export default function BookingVoucherPage({ params }: { params: Promise<{ refer
                   <QrCode className="w-full h-full text-forest-green" />
                 </div>
                 <span className="text-[10px] font-mono font-bold text-slate-muted uppercase tracking-wider block">
-                  Scan at Reception
+                  {t.voucherPage.refLabel}
                 </span>
                 <span className="text-[10px] text-slate-muted leading-tight">
-                  Instant paperless check-in pass
+                  {booking.bookingReference}
                 </span>
               </div>
             </div>
@@ -266,10 +266,10 @@ export default function BookingVoucherPage({ params }: { params: Promise<{ refer
             <div className="p-6 rounded-[28px] bg-forest-green/5 border border-forest-green/15 text-xs text-forest-green space-y-2">
               <div className="flex items-center gap-2 font-serif font-bold text-sm">
                 <Compass className="w-4 h-4 text-emerald-700" />
-                <span>Western Ghats Forest Route & Check-in Advisory</span>
+                <span>{t.voucherPage.advisoryTitle}</span>
               </div>
               <p className="text-slate-muted leading-relaxed">
-                Mobile network coverage in deep forest corridors of Joida may be intermittent. We advise downloading your offline GPS route maps before crossing Dandeli or Alnavar. Show this official digital voucher upon arriving at property reception.
+                {t.voucherPage.advisoryText}
               </p>
             </div>
           </div>

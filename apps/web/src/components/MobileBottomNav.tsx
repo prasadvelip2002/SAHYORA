@@ -50,7 +50,7 @@ export default function MobileBottomNav() {
 
   return (
     <>
-      <div className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#D5DFD8] shadow-lg pb-safe">
+      <div className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#F8F6F0]/95 backdrop-blur-md border-t border-[#D8DFD9] shadow-lg pb-safe">
         <nav className="flex items-center justify-around h-16 px-1">
           {navItems.map((item) => {
             const Icon = item.icon;
@@ -68,13 +68,13 @@ export default function MobileBottomNav() {
                 onClick={handleClick}
                 className={`flex flex-col items-center justify-center flex-1 h-full py-1 transition-colors ${
                   item.isActive
-                    ? "text-[#163A29] font-bold"
-                    : "text-[#55665D] hover:text-[#163A29] font-medium"
+                    ? "text-[#173D32] font-bold"
+                    : "text-[#596A61] hover:text-[#173D32] font-medium"
                 }`}
               >
                 <div
                   className={`p-1 rounded-xl transition-all ${
-                    item.isActive ? "bg-emerald-50 text-[#163A29]" : ""
+                    item.isActive ? "bg-[#E8EFEA] text-[#173D32]" : ""
                   }`}
                 >
                   <Icon className="w-5 h-5" />

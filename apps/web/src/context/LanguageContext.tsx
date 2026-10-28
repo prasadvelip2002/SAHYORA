@@ -1,13 +1,14 @@
 "use client";
 
 import React, { createContext, useContext, useState, useEffect } from "react";
-import { Language, Translations, translations } from "@/lib/translations";
+import { Language, Translations, translations, toKannadaDigits } from "@/lib/translations";
 
 interface LanguageContextType {
   language: Language;
   setLanguage: (lang: Language) => void;
   t: Translations;
   formatPrice: (amount: number) => string;
+  formatNumber: (val: number | string | undefined | null) => string;
   showOnboarding: boolean;
   setShowOnboarding: (show: boolean) => void;
   dismissOnboarding: () => void;
@@ -45,11 +46,24 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   };
 
   const formatPrice = (amount: number): string => {
-    return new Intl.NumberFormat(language === "kn" ? "kn-IN" : "en-IN", {
+    const formatted = new Intl.NumberFormat("en-IN", {
       style: "currency",
       currency: "INR",
       maximumFractionDigits: 0,
     }).format(amount);
+
+    if (language === "kn") {
+      return toKannadaDigits(formatted);
+    }
+    return formatted;
+  };
+
+  const formatNumber = (val: number | string | undefined | null): string => {
+    if (val === undefined || val === null) return "";
+    if (language === "kn") {
+      return toKannadaDigits(val);
+    }
+    return String(val);
   };
 
   const t = translations[language];
@@ -61,6 +75,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
         setLanguage,
         t,
         formatPrice,
+        formatNumber,
         showOnboarding,
         setShowOnboarding,
         dismissOnboarding,

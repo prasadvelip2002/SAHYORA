@@ -1,10 +1,11 @@
 "use client";
 
 import React, { useEffect, useState, use } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { getPropertyBySlug, calculateQuote, createBooking, submitEnquiry, toggleSavedProperty } from "@/lib/api";
 import { PropertyDetail, AccommodationUnit, QuoteResponse } from "@/types";
 import { useLanguage } from "@/context/LanguageContext";
+import { translateCategory } from "@/lib/translations";
 import { useAuth } from "@/context/AuthContext";
 import AuthModal from "@/components/AuthModal";
 import {
@@ -35,8 +36,13 @@ export const dynamic = "force-dynamic";
 export default function PropertyDetailPage({ params }: { params: Promise<{ slug: string }> }) {
   const resolvedParams = use(params);
   const router = useRouter();
-  const { formatPrice, t } = useLanguage();
+  const searchParams = useSearchParams();
+  const { formatPrice, formatNumber, t, language } = useLanguage();
   const { user } = useAuth();
+
+  const urlGuests = Number(searchParams?.get("guests"));
+  const urlCheckIn = searchParams?.get("checkIn");
+  const urlCheckOut = searchParams?.get("checkOut");
 
   const [property, setProperty] = useState<PropertyDetail | null>(null);
   const [loading, setLoading] = useState(true);
@@ -44,9 +50,9 @@ export default function PropertyDetailPage({ params }: { params: Promise<{ slug:
 
   // Booking Form State
   const [selectedUnit, setSelectedUnit] = useState<AccommodationUnit | null>(null);
-  const [checkIn, setCheckIn] = useState<string>("");
-  const [checkOut, setCheckOut] = useState<string>("");
-  const [guests, setGuests] = useState<number>(2);
+  const [checkIn, setCheckIn] = useState<string>(urlCheckIn || "");
+  const [checkOut, setCheckOut] = useState<string>(urlCheckOut || "");
+  const [guests, setGuests] = useState<number>(urlGuests >= 1 ? urlGuests : 2);
   const [quote, setQuote] = useState<QuoteResponse | null>(null);
   const [isCalculatingQuote, setIsCalculatingQuote] = useState(false);
   const [isBookingSubmitting, setIsBookingSubmitting] = useState(false);
@@ -58,17 +64,23 @@ export default function PropertyDetailPage({ params }: { params: Promise<{ slug:
   const [enquiryMessage, setEnquiryMessage] = useState("");
   const [enquirySuccess, setEnquirySuccess] = useState(false);
 
-  // Initialize dates to tomorrow & 3 days later
+  // Initialize dates to tomorrow & 3 days later if not in params
   useEffect(() => {
+    if (urlCheckIn && urlCheckOut) {
+      setCheckIn(urlCheckIn);
+      setCheckOut(urlCheckOut);
+      return;
+    }
     const today = new Date();
     const tomorrow = new Date(today);
     tomorrow.setDate(tomorrow.getDate() + 1);
     const dayAfter = new Date(tomorrow);
     dayAfter.setDate(dayAfter.getDate() + 2);
 
-    setCheckIn(tomorrow.toISOString().split("T")[0]);
-    setCheckOut(dayAfter.toISOString().split("T")[0]);
-  }, []);
+    if (!checkIn) setCheckIn(tomorrow.toISOString().split("T")[0]);
+    if (!checkOut) setCheckOut(dayAfter.toISOString().split("T")[0]);
+    if (urlGuests >= 1) setGuests(urlGuests);
+  }, [urlCheckIn, urlCheckOut, urlGuests]);
 
   // Fetch property
   useEffect(() => {
@@ -218,16 +230,16 @@ export default function PropertyDetailPage({ params }: { params: Promise<{ slug:
           <div className="space-y-3">
             <div className="flex flex-wrap items-center gap-2.5">
               <span className="px-3 py-1 rounded-full text-[11px] font-bold bg-forest-green/10 text-forest-green border border-forest-green/15 uppercase tracking-wider">
-                {property.categoryName}
+                {translateCategory(property.categoryName, language)}
               </span>
               {property.isInstantBookable && (
                 <span className="px-3 py-1 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-900 flex items-center gap-1.5 border border-amber-500/25">
                   <Zap className="w-3.5 h-3.5 fill-current text-amber-600" />
-                  <span>Instant Confirmation</span>
+                  <span>{t.stays.instantBook}</span>
                 </span>
               )}
               <span className="text-xs text-slate-muted font-medium">
-                Hosted by <strong className="text-forest-green font-bold">{property.organizationName}</strong>
+                {t.propertyCard.inPersonVetted} • <strong className="text-forest-green font-bold">{property.organizationName}</strong>
               </span>
             </div>
 
@@ -244,14 +256,14 @@ export default function PropertyDetailPage({ params }: { params: Promise<{ slug:
               {property.reviewCount > 0 ? (
                 <div className="flex items-center gap-1.5 text-charcoal font-bold">
                   <Star className="w-4 h-4 fill-amber-500 text-amber-500" />
-                  <span>{property.averageRating.toFixed(1)}</span>
+                  <span>{formatNumber(property.averageRating.toFixed(1))}</span>
                   <span className="text-slate-muted font-normal">
-                    ({property.reviewCount} verified {property.reviewCount === 1 ? "review" : "reviews"})
+                    ({t.propertyCard.verifiedReviews(property.reviewCount)})
                   </span>
                 </div>
               ) : (
                 <span className="bg-emerald-500/10 text-emerald-800 px-3 py-0.5 rounded-full text-xs font-bold border border-emerald-500/20">
-                  ✨ Verified Western Ghats Sanctuary
+                  {t.stayDetail.verifiedBadge}
                 </span>
               )}
             </div>
@@ -265,7 +277,7 @@ export default function PropertyDetailPage({ params }: { params: Promise<{ slug:
               className="flex items-center gap-2 px-5 py-2.5 rounded-full border border-sage-border bg-white text-xs font-bold text-forest-green hover:bg-forest-green/5 transition shadow-xs"
             >
               <MessageSquare className="w-4 h-4 text-emerald-700" />
-              <span>Direct Host Inquiry</span>
+              <span>{t.stayDetail.directInquiry}</span>
             </button>
           </div>
         </div>
@@ -280,7 +292,7 @@ export default function PropertyDetailPage({ params }: { params: Promise<{ slug:
             />
             <div className="absolute inset-0 bg-gradient-to-t from-forest-deep/40 via-transparent to-transparent pointer-events-none" />
             <div className="absolute bottom-4 left-4 bg-forest-deep/70 backdrop-blur-md px-3.5 py-1.5 rounded-full text-white text-xs font-serif font-bold border border-white/20">
-              Primary Sanctuary View
+              {t.stayDetail.primaryView}
             </div>
           </div>
           <div className="hidden md:grid grid-rows-2 gap-4">
@@ -293,7 +305,7 @@ export default function PropertyDetailPage({ params }: { params: Promise<{ slug:
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-forest-deep/30 via-transparent to-transparent pointer-events-none" />
                 <div className="absolute bottom-3 left-3 bg-forest-deep/70 backdrop-blur-md px-2.5 py-1 rounded-full text-white text-[11px] font-medium border border-white/20">
-                  {img.caption || `View ${idx + 2}`}
+                  {img.caption || t.stayDetail.secondaryView(idx + 2)}
                 </div>
               </div>
             ))}
@@ -309,10 +321,10 @@ export default function PropertyDetailPage({ params }: { params: Promise<{ slug:
             {/* Tagline & Description */}
             <div className="glass-panel p-8 rounded-[32px] space-y-4">
               <span className="text-[10px] font-black uppercase tracking-widest text-emerald-800 bg-forest-green/10 px-3 py-1 rounded-full inline-block">
-                Atmosphere & Heritage
+                {t.stayDetail.atmosphereHeritage}
               </span>
               <h2 className="text-2xl font-serif font-black text-forest-green">
-                About this Sanctuary
+                {t.stayDetail.aboutTitle}
               </h2>
               {property.tagline && (
                 <p className="text-base font-serif italic text-forest-green/90 border-l-2 border-emerald-600 pl-4 py-1">
@@ -327,7 +339,7 @@ export default function PropertyDetailPage({ params }: { params: Promise<{ slug:
             {/* Amenities Grid */}
             <div className="glass-panel p-8 rounded-[32px] space-y-4">
               <h2 className="text-xl font-serif font-bold text-forest-green">
-                Sanctuary Amenities & Forest Experiences
+                {t.stayDetail.amenitiesTitle}
               </h2>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                 {property.amenities.map((amenity) => (
@@ -347,10 +359,10 @@ export default function PropertyDetailPage({ params }: { params: Promise<{ slug:
               <div className="flex items-center justify-between">
                 <div>
                   <h2 className="text-xl font-serif font-bold text-forest-green">
-                    Select Your Accommodation
+                    {t.stayDetail.selectAccommodation}
                   </h2>
                   <p className="text-xs text-slate-muted">
-                    {property.units.length} distinct {property.units.length === 1 ? "cottage/suite" : "cottages/suites"} available
+                    {t.stayDetail.availableUnits(property.units.length)}
                   </p>
                 </div>
               </div>
@@ -373,7 +385,7 @@ export default function PropertyDetailPage({ params }: { params: Promise<{ slug:
                           <h4 className="text-lg font-serif font-black text-forest-green">{unit.name}</h4>
                           {isSelected && (
                             <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-forest-green text-white">
-                              Selected Option
+                              ✓
                             </span>
                           )}
                         </div>
@@ -385,7 +397,7 @@ export default function PropertyDetailPage({ params }: { params: Promise<{ slug:
                           <span>•</span>
                           <span className="flex items-center gap-1">
                             <Users className="w-3.5 h-3.5 text-forest-green" />
-                            Up to {unit.maxGuests} guests
+                            {t.stayDetail.travelerOption(unit.maxGuests)}
                           </span>
                         </div>
                         <div className="flex flex-wrap gap-1.5 pt-1">
@@ -401,7 +413,7 @@ export default function PropertyDetailPage({ params }: { params: Promise<{ slug:
                         <span className="text-2xl font-serif font-black text-forest-green block">
                           {formatPrice(unit.baseNightlyRate)}
                         </span>
-                        <span className="text-[11px] text-slate-muted font-medium">per night + tax</span>
+                        <span className="text-[11px] text-slate-muted font-medium">{t.stayDetail.perNightTax}</span>
                       </div>
                     </div>
                   );
@@ -412,28 +424,28 @@ export default function PropertyDetailPage({ params }: { params: Promise<{ slug:
             {/* House Rules & Policies */}
             <div className="glass-panel p-8 rounded-[32px] space-y-6">
               <h2 className="text-xl font-serif font-bold text-forest-green">
-                Sanctuary Policies & Check-in Advisory
+                {t.stayDetail.policiesTitle}
               </h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                 <div className="p-4 rounded-2xl bg-white/80 border border-sage-border/80 flex items-start gap-3">
                   <Clock className="w-4 h-4 text-forest-green shrink-0 mt-0.5" />
                   <div>
-                    <strong className="text-forest-green block font-serif font-bold text-sm">Arrival & Departure</strong>
-                    <span className="text-slate-muted">Check-in: {property.checkInTime} • Check-out: {property.checkOutTime}</span>
+                    <strong className="text-forest-green block font-serif font-bold text-sm">{t.stayDetail.arrivalDeparture}</strong>
+                    <span className="text-slate-muted">{t.stayDetail.checkInTime}: {property.checkInTime} • {t.stayDetail.checkOutTime}: {property.checkOutTime}</span>
                   </div>
                 </div>
 
                 <div className="p-4 rounded-2xl bg-white/80 border border-sage-border/80 flex items-start gap-3">
                   <ShieldCheck className="w-4 h-4 text-forest-green shrink-0 mt-0.5" />
                   <div>
-                    <strong className="text-forest-green block font-serif font-bold text-sm">Cancellation Protocol</strong>
+                    <strong className="text-forest-green block font-serif font-bold text-sm">{t.stayDetail.cancellationProtocol}</strong>
                     <span className="text-slate-muted">{property.cancellationPolicy}</span>
                   </div>
                 </div>
               </div>
 
               <div className="pt-4 border-t border-sage-border/60 text-xs text-slate-muted">
-                <strong className="text-charcoal block font-bold mb-1">Eco-Zone Guidelines</strong>
+                <strong className="text-charcoal block font-bold mb-1">{t.stayDetail.ecoGuidelines}</strong>
                 <p>{property.houseRules}</p>
               </div>
             </div>
@@ -443,23 +455,23 @@ export default function PropertyDetailPage({ params }: { params: Promise<{ slug:
               <div className="flex items-center justify-between">
                 <div>
                   <h2 className="text-xl font-serif font-bold text-forest-green">
-                    Guest Memories & Reviews
+                    {t.stayDetail.guestReviewsTitle}
                   </h2>
                   <p className="text-xs text-slate-muted">
-                    Verified stays from travelers across Karnataka & India
+                    {t.stayDetail.guestReviewsSubtitle}
                   </p>
                 </div>
                 {property.reviewCount > 0 && (
                   <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 text-xs font-bold text-amber-900">
                     <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
-                    <span>{property.averageRating.toFixed(1)} / 5.0</span>
+                    <span>{formatNumber(property.averageRating.toFixed(1))} / {formatNumber("5.0")}</span>
                   </div>
                 )}
               </div>
 
               {property.reviews.length === 0 ? (
                 <div className="p-6 rounded-2xl bg-white/80 border border-sage-border/80 text-xs text-slate-muted text-center">
-                  No guest reviews recorded yet for this sanctuary. Be one of the first travelers to discover it!
+                  {t.stayDetail.noReviewsYet}
                 </div>
               ) : (
                 <div className="space-y-4">
@@ -469,7 +481,7 @@ export default function PropertyDetailPage({ params }: { params: Promise<{ slug:
                         <span className="text-xs font-bold text-charcoal">{rev.customerName}</span>
                         <div className="flex items-center gap-1 text-xs font-bold text-amber-600">
                           <Star className="w-3.5 h-3.5 fill-current" />
-                          <span>{rev.rating}.0</span>
+                          <span>{formatNumber(rev.rating + ".0")}</span>
                         </div>
                       </div>
                       <p className="text-xs sm:text-sm font-serif italic text-slate-muted leading-relaxed">
@@ -477,7 +489,7 @@ export default function PropertyDetailPage({ params }: { params: Promise<{ slug:
                       </p>
                       {rev.ownerResponse && (
                         <div className="mt-3 p-3 rounded-xl bg-forest-green/5 border-l-2 border-forest-green text-xs text-forest-green">
-                          <strong className="block font-bold">Host Response:</strong>
+                          <strong className="block font-bold">{t.stayDetail.hostResponse}</strong>
                           <span className="text-slate-muted">{rev.ownerResponse}</span>
                         </div>
                       )}
@@ -494,14 +506,21 @@ export default function PropertyDetailPage({ params }: { params: Promise<{ slug:
             <div className="sticky top-28 glass-panel p-7 rounded-[32px] shadow-2xl border border-white/80 space-y-6">
               
               <div className="flex items-baseline justify-between pb-4 border-b border-sage-border/60">
-                <div>
-                  <span className="text-3xl font-serif font-black text-forest-green">
-                    {formatPrice(selectedUnit?.baseNightlyRate || 0)}
-                  </span>
-                  <span className="text-xs text-slate-muted font-medium"> / night</span>
+                <div className="flex flex-col gap-0.5">
+                  <div className="flex items-baseline gap-1.5">
+                    <span className="text-3xl font-serif font-black text-forest-green">
+                      {formatPrice(quote ? quote.basePricePerNight : (selectedUnit?.baseNightlyRate || 0))}
+                    </span>
+                    <span className="text-xs text-slate-muted font-medium">{t.stayDetail.perNight}</span>
+                  </div>
+                  {guests === 1 && (
+                    <span className="text-[10px] font-bold text-emerald-800 bg-emerald-500/15 border border-emerald-500/20 px-2 py-0.5 rounded-full inline-block w-fit">
+                      {language === "kn" ? "ಏಕವ್ಯಕ್ತಿ ರಿಯಾಯಿತಿ -೧೫%" : "15% Single Occupancy Savings"}
+                    </span>
+                  )}
                 </div>
                 <span className="text-[11px] font-bold text-emerald-800 bg-emerald-500/10 border border-emerald-500/20 px-3 py-1 rounded-full">
-                  Direct Rate
+                  {t.stayDetail.directRate}
                 </span>
               </div>
 
@@ -509,7 +528,7 @@ export default function PropertyDetailPage({ params }: { params: Promise<{ slug:
               <div className="grid grid-cols-2 gap-3 p-2 rounded-2xl bg-warm-sand/50 border border-sage-border/70">
                 <div>
                   <label className="block text-[10px] font-black uppercase tracking-wider text-slate-muted mb-1 px-1">
-                    Check-in
+                    {t.stayDetail.checkInLabel}
                   </label>
                   <input
                     type="date"
@@ -521,7 +540,7 @@ export default function PropertyDetailPage({ params }: { params: Promise<{ slug:
 
                 <div>
                   <label className="block text-[10px] font-black uppercase tracking-wider text-slate-muted mb-1 px-1">
-                    Check-out
+                    {t.stayDetail.checkOutLabel}
                   </label>
                   <input
                     type="date"
@@ -535,7 +554,7 @@ export default function PropertyDetailPage({ params }: { params: Promise<{ slug:
               {/* Guests Selector */}
               <div>
                 <label className="block text-[10px] font-black uppercase tracking-wider text-slate-muted mb-1">
-                  Travelers
+                  {t.stayDetail.travelersLabel}
                 </label>
                 <select
                   value={guests}
@@ -544,7 +563,7 @@ export default function PropertyDetailPage({ params }: { params: Promise<{ slug:
                 >
                   {Array.from({ length: selectedUnit?.maxGuests || 4 }, (_, i) => i + 1).map((g) => (
                     <option key={g} value={g}>
-                      {g} {g === 1 ? "Traveler" : "Travelers"}
+                      {t.stayDetail.travelerOption(g)}
                     </option>
                   ))}
                 </select>
@@ -554,20 +573,22 @@ export default function PropertyDetailPage({ params }: { params: Promise<{ slug:
               {isCalculatingQuote ? (
                 <div className="py-4 text-center text-xs text-slate-muted flex items-center justify-center gap-2">
                   <Loader2 className="w-4 h-4 animate-spin text-forest-green" />
-                  <span>Verifying live inventory...</span>
+                  <span>{t.stayDetail.verifyingInventory}</span>
                 </div>
               ) : quote ? (
                 <div className="p-4 rounded-2xl bg-warm-sand/40 border border-sage-border/60 space-y-2.5 text-xs">
                   <div className="flex justify-between text-slate-muted">
-                    <span>{formatPrice(quote.basePricePerNight)} × {quote.totalNights} nights</span>
+                    <span>
+                      {formatPrice(quote.basePricePerNight)} × {formatNumber(quote.totalNights)} {t.booking.nights} ({formatNumber(guests)} {guests === 1 ? (language === "kn" ? "ಅತಿಥಿ" : "Guest") : (language === "kn" ? "ಅತಿಥಿಗಳು" : "Guests")})
+                    </span>
                     <span className="font-semibold text-charcoal">{formatPrice(quote.subtotal)}</span>
                   </div>
                   <div className="flex justify-between text-slate-muted">
-                    <span>Hospitality GST & State Eco-Tax (12%)</span>
+                    <span>{t.stayDetail.taxBreakdown}</span>
                     <span className="font-semibold text-charcoal">{formatPrice(quote.taxAmount)}</span>
                   </div>
                   <div className="pt-2 border-t border-sage-border flex justify-between text-base font-serif font-black text-forest-green">
-                    <span>Total Payable</span>
+                    <span>{t.stayDetail.totalPayable}</span>
                     <span>{formatPrice(quote.totalPayable)}</span>
                   </div>
                 </div>
@@ -583,21 +604,21 @@ export default function PropertyDetailPage({ params }: { params: Promise<{ slug:
                   {isBookingSubmitting ? (
                     <>
                       <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>Locking inventory...</span>
+                      <span>{t.stayDetail.lockingInventory}</span>
                     </>
                   ) : property.isInstantBookable ? (
                     <>
                       <Zap className="w-4 h-4 fill-current text-amber-300" />
-                      <span>Reserve Instantly</span>
+                      <span>{t.stayDetail.reserveInstantly}</span>
                     </>
                   ) : (
-                    <span>Request Reservation</span>
+                    <span>{t.stayDetail.requestReservation}</span>
                   )}
                 </button>
 
                 <p className="text-[10px] text-slate-muted text-center flex items-center justify-center gap-1 font-medium">
                   <ShieldCheck className="w-3.5 h-3.5 text-emerald-700" />
-                  Pessimistic concurrency lock protects against double-booking.
+                  {t.stayDetail.concurrencyNotice}
                 </p>
               </form>
             </div>
@@ -612,7 +633,7 @@ export default function PropertyDetailPage({ params }: { params: Promise<{ slug:
               {formatPrice(quote?.totalPayable || selectedUnit?.baseNightlyRate || 0)}
             </span>
             <span className="text-[10px] text-slate-muted font-medium">
-              {quote ? `${quote.totalNights} nights total` : "per night"}
+              {quote ? t.stayDetail.nightsTotal(quote.totalNights) : t.propertyCard.perNight}
             </span>
           </div>
 
@@ -622,7 +643,7 @@ export default function PropertyDetailPage({ params }: { params: Promise<{ slug:
             disabled={isBookingSubmitting}
             className="px-6 py-2.5 bg-forest-green text-white text-xs font-bold rounded-full shadow-md"
           >
-            {property.isInstantBookable ? "Reserve Now" : "Request Stay"}
+            {property.isInstantBookable ? t.stayDetail.reserveNow : t.stayDetail.requestStay}
           </button>
         </div>
 
@@ -632,7 +653,7 @@ export default function PropertyDetailPage({ params }: { params: Promise<{ slug:
             <div className="glass-panel bg-white/95 rounded-[32px] p-7 max-w-md w-full shadow-2xl border border-white/80 animate-in fade-in zoom-in-95">
               <div className="flex items-center justify-between pb-3 border-b border-sage-border/60">
                 <h3 className="text-lg font-serif font-bold text-forest-green">
-                  Inquire with {property.organizationName}
+                  {t.stayDetail.inquiryModalTitle(property.organizationName)}
                 </h3>
                 <button
                   onClick={() => setIsEnquiryModalOpen(false)}
@@ -642,13 +663,13 @@ export default function PropertyDetailPage({ params }: { params: Promise<{ slug:
                 </button>
               </div>
               <p className="text-xs text-slate-muted mt-2 mb-4">
-                Send a direct note regarding custom dietary preferences, guided treks, or group bookings.
+                {t.stayDetail.inquiryModalDesc}
               </p>
 
               {enquirySuccess ? (
                 <div className="p-4 bg-emerald-500/10 text-emerald-900 rounded-2xl text-xs font-semibold flex items-center gap-2">
                   <Check className="w-4 h-4 text-emerald-600" />
-                  <span>Your inquiry has been relayed to the sanctuary manager!</span>
+                  <span>{t.stayDetail.inquirySuccessMsg}</span>
                 </div>
               ) : (
                 <form onSubmit={handleEnquirySubmit} className="space-y-4">
@@ -657,7 +678,7 @@ export default function PropertyDetailPage({ params }: { params: Promise<{ slug:
                     rows={4}
                     value={enquiryMessage}
                     onChange={(e) => setEnquiryMessage(e.target.value)}
-                    placeholder="Hello, we are planning a 2-night nature escape. Could you advise on river kayaking timings and birdwatching guides?"
+                    placeholder={t.stayDetail.inquiryPlaceholder}
                     className="w-full p-3.5 rounded-2xl border border-sage-border text-xs font-medium bg-white text-charcoal focus:outline-none focus:ring-2 focus:ring-forest-green/20"
                   />
                   <div className="flex gap-2 justify-end pt-2">
@@ -666,13 +687,13 @@ export default function PropertyDetailPage({ params }: { params: Promise<{ slug:
                       onClick={() => setIsEnquiryModalOpen(false)}
                       className="px-4 py-2 text-xs font-bold text-slate-muted hover:bg-forest-green/5 rounded-full"
                     >
-                      Cancel
+                      {t.stayDetail.cancel}
                     </button>
                     <button
                       type="submit"
                       className="px-6 py-2.5 bg-forest-green text-white text-xs font-bold rounded-full shadow-md hover:bg-forest-dark transition"
                     >
-                      Send Inquiry
+                      {t.stayDetail.sendInquiry}
                     </button>
                   </div>
                 </form>

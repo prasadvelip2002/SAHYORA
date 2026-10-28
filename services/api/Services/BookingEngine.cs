@@ -54,7 +54,23 @@ public class BookingEngine : IBookingEngine
             subtotal += nightlyRate;
         }
 
-        decimal avgNightlyRate = subtotal / totalNights;
+        // Dynamic guest occupancy scaling:
+        // Base occupancy is 2 guests.
+        // - 1 guest: 15% single occupancy discount (number decreases when reduced to 1)
+        // - 2 guests: base rate
+        // - >2 guests: +20% extra guest fee per night
+        decimal guestFactor = 1.0m;
+        if (guests == 1)
+        {
+            guestFactor = 0.85m;
+        }
+        else if (guests > 2)
+        {
+            guestFactor = 1.0m + ((guests - 2) * 0.20m);
+        }
+
+        subtotal = Math.Round(subtotal * guestFactor, 2);
+        decimal avgNightlyRate = Math.Round(subtotal / totalNights, 2);
 
         // Hospitality GST Slabs (India):
         // < 1000: 0%, 1000 - 7500: 12%, > 7500: 18%

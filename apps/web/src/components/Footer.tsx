@@ -3,148 +3,159 @@
 import React from "react";
 import Link from "next/link";
 import { useLanguage } from "@/context/LanguageContext";
-import { MapPin, ShieldCheck, Heart, Trees } from "lucide-react";
+import { MapPin, ShieldCheck, Heart, Trees, Compass, Sparkles, Mail, Phone, Lock } from "lucide-react";
+import AavoraLogo from "@/components/AavoraLogo";
 
 export default function Footer() {
   const { t, language, setLanguage } = useLanguage();
 
   return (
-    <footer className="bg-[#12261C] text-[#EBF1ED] border-t border-[#1B3B2B] pt-12 sm:pt-16 pb-28 md:pb-16 mt-16 sm:mt-20">
+    <footer className="bg-[#0A1B14] text-[#E8E1D5] border-t border-[#173D32] pt-14 sm:pt-20 pb-28 md:pb-16 mt-16 sm:mt-24">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-10 pb-12 border-b border-[#2D5A43]/40">
-          {/* Brand Info */}
+        <div className="grid grid-cols-1 md:grid-cols-5 gap-10 pb-14 border-b border-[#244D3E]/50">
+          
+          {/* Brand Info & Mission */}
           <div className="md:col-span-2 space-y-4">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-white text-[#1B3B2B] flex items-center justify-center font-bold text-xl shadow-xs">
-                A
-              </div>
-              <div>
-                <span className="text-2xl font-extrabold tracking-tight text-white block">
-                  AAVORA
-                </span>
-                <span className="text-xs text-[#9BB0A3] font-medium tracking-wider uppercase">
-                  Find your place. Feel at home.
-                </span>
-              </div>
-            </div>
+            <AavoraLogo variant="full" theme="light" size="lg" />
 
-            <p className="text-sm text-[#C2CEC6] leading-relaxed max-w-md">
+            <p className="text-xs sm:text-sm text-[#B5C4BC] leading-relaxed max-w-sm pt-2">
               {t.footer.aboutText}
             </p>
 
-            <div className="flex items-center gap-2 text-xs font-semibold text-emerald-400 bg-[#1B3B2B] px-3.5 py-2 rounded-xl w-fit border border-[#2D5A43]">
-              <Trees className="w-4 h-4" />
-              <span>{t.footer.joidaFocus}</span>
+            <div className="flex flex-wrap items-center gap-2 pt-2">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-[#65E6B5] bg-[#173D32] px-3 py-1.5 rounded-full border border-[#244D3E]">
+                <Trees className="w-3.5 h-3.5" />
+                <span>{t.footer.forestBadge}</span>
+              </div>
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-300 bg-[#173D32] px-3 py-1.5 rounded-full border border-[#244D3E]">
+                <ShieldCheck className="w-3.5 h-3.5" />
+                <span>{t.footer.vettedBadge}</span>
+              </div>
             </div>
           </div>
 
-          {/* Western Ghats Destinations */}
+          {/* Destinations */}
           <div>
-            <h4 className="text-sm font-bold uppercase tracking-wider text-white mb-4">
-              Destinations
+            <h4 className="text-xs font-bold uppercase tracking-widest text-white mb-4">
+              {t.footer.destinationsTitle}
             </h4>
-            <ul className="space-y-2.5 text-sm text-[#C2CEC6]">
+            <ul className="space-y-2.5 text-xs text-[#B5C4BC]">
               <li>
-                <Link href="/explore?destination=joida" className="hover:text-white transition-colors">
-                  Joida Stays (Launch Center)
+                <Link href="/explore?destination=joida" className="hover:text-white transition-colors flex items-center justify-between">
+                  <span>{t.footer.destinationsList.joida}</span>
+                  <span className="text-[10px] text-[#65E6B5] bg-[#173D32] px-1.5 py-0.5 rounded">{t.footer.destinationsList.joidaHub}</span>
                 </Link>
               </li>
               <li>
                 <Link href="/explore?destination=dandeli" className="hover:text-white transition-colors">
-                  Dandeli River Resorts
+                  {t.footer.destinationsList.dandeli}
                 </Link>
               </li>
               <li>
                 <Link href="/explore?destination=gokarna" className="hover:text-white transition-colors">
-                  Gokarna Coastal Cottages
+                  {t.footer.destinationsList.gokarna}
                 </Link>
               </li>
               <li>
                 <Link href="/explore?destination=karwar" className="hover:text-white transition-colors">
-                  Karwar Nature Lodges
+                  {t.footer.destinationsList.karwar}
                 </Link>
               </li>
               <li>
-                <Link href="/explore" className="text-emerald-400 hover:text-emerald-300 font-semibold transition-colors">
-                  All Karnataka Stays →
+                <Link href="/explore" className="text-[#65E6B5] hover:text-[#A3F3D3] font-semibold transition-colors pt-1 block">
+                  {t.footer.allSanctuaries}
                 </Link>
               </li>
             </ul>
           </div>
 
-          {/* Portals & Support */}
+          {/* Accommodations */}
           <div>
-            <h4 className="text-sm font-bold uppercase tracking-wider text-white mb-4">
-              Platform & Hosts
+            <h4 className="text-xs font-bold uppercase tracking-widest text-white mb-4">
+              {t.footer.stayTypesTitle}
             </h4>
-            <ul className="space-y-2.5 text-sm text-[#C2CEC6]">
+            <ul className="space-y-2.5 text-xs text-[#B5C4BC]">
+              <li>
+                <Link href="/explore?category=cottages" className="hover:text-white transition-colors">
+                  {t.footer.stayTypesList.cottages}
+                </Link>
+              </li>
+              <li>
+                <Link href="/explore?category=homestays" className="hover:text-white transition-colors">
+                  {t.footer.stayTypesList.homestays}
+                </Link>
+              </li>
+              <li>
+                <Link href="/explore?category=glamping" className="hover:text-white transition-colors">
+                  {t.footer.stayTypesList.glamping}
+                </Link>
+              </li>
+              <li>
+                <Link href="/explore?instantOnly=true" className="hover:text-white transition-colors">
+                  {t.footer.stayTypesList.instantStays}
+                </Link>
+              </li>
+              <li>
+                <Link href="/#experiences" className="hover:text-white transition-colors">
+                  {t.footer.stayTypesList.experiences}
+                </Link>
+              </li>
+            </ul>
+          </div>
+
+          {/* Hosts & Trust */}
+          <div>
+            <h4 className="text-xs font-bold uppercase tracking-widest text-white mb-4">
+              {t.footer.hostTitle}
+            </h4>
+            <ul className="space-y-2.5 text-xs text-[#B5C4BC]">
+              <li>
+                <Link href="/owner/onboarding" className="hover:text-white transition-colors font-semibold text-[#65E6B5]">
+                  {t.nav.listProperty}
+                </Link>
+              </li>
               <li>
                 <Link href="/owner" className="hover:text-white transition-colors">
-                  Property Host Portal
+                  {t.nav.ownerPortal}
                 </Link>
               </li>
               <li>
                 <Link href="/admin" className="hover:text-white transition-colors">
-                  Platform Administration
+                  {t.nav.adminPortal}
                 </Link>
               </li>
               <li>
                 <Link href="/bookings" className="hover:text-white transition-colors">
-                  Track Reservation
-                </Link>
-              </li>
-              <li>
-                <Link href="/saved" className="hover:text-white transition-colors">
-                  Wishlist & Saved Stays
-                </Link>
-              </li>
-              <li>
-                <Link href="/about" className="hover:text-white transition-colors">
-                  About AAVORA & Joida
-                </Link>
-              </li>
-              <li>
-                <Link href="/contact" className="hover:text-white transition-colors">
-                  Concierge & Support Desk
-                </Link>
-              </li>
-              <li>
-                <Link href="/terms" className="hover:text-white transition-colors">
-                  Terms & Cancellation Rules
+                  {t.nav.myBookings}
                 </Link>
               </li>
               <li>
                 <Link href="/privacy" className="hover:text-white transition-colors">
-                  Privacy & Data Isolation
+                  {t.footer.privacy}
                 </Link>
-              </li>
-              <li className="pt-2">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs text-[#9BB0A3]">Language:</span>
-                  <button
-                    type="button"
-                    onClick={() => setLanguage(language === "en" ? "kn" : "en")}
-                    className="text-xs font-bold text-white underline hover:text-emerald-400"
-                  >
-                    {language === "en" ? "ಕನ್ನಡಕ್ಕೆ ಬದಲಾಯಿಸಿ" : "Switch to English"}
-                  </button>
-                </div>
               </li>
             </ul>
           </div>
         </div>
 
-        {/* Bottom bar */}
-        <div className="pt-8 flex flex-col sm:flex-row items-center justify-between text-xs text-[#9BB0A3] gap-4">
-          <p>{t.footer.copyright}</p>
-          <div className="flex flex-wrap items-center gap-4 sm:gap-6">
-            <Link href="/terms" className="hover:text-white transition">Terms</Link>
-            <Link href="/privacy" className="hover:text-white transition">Privacy</Link>
-            <Link href="/contact" className="hover:text-white transition">Contact</Link>
-            <span className="flex items-center gap-1 text-emerald-400 font-medium">
-              <ShieldCheck className="w-4 h-4" />
-              Verified Inventory & Secure Bookings
-            </span>
+        {/* Bottom Bar */}
+        <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#8A9C92]">
+          <div className="flex flex-wrap items-center gap-4 text-center sm:text-left">
+            <span>{t.footer.copyright}</span>
+            <span className="hidden sm:inline">•</span>
+            <span>{t.footer.joidaFocus}</span>
+          </div>
+
+          <div className="flex items-center gap-4">
+            <Link href="/terms" className="hover:text-white transition-colors">
+              {t.footer.terms}
+            </Link>
+            <Link href="/privacy" className="hover:text-white transition-colors">
+              {t.footer.privacy}
+            </Link>
+            <Link href="/contact" className="hover:text-white transition-colors">
+              {t.footer.support}
+            </Link>
           </div>
         </div>
       </div>
