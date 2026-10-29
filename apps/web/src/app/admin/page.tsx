@@ -59,6 +59,7 @@ import {
   CheckCircle,
 } from "lucide-react";
 import { AavoraMark } from "@/components/AavoraLogo";
+import AdminAnalyticsCharts from "@/components/AdminAnalyticsCharts";
 
 export const dynamic = "force-dynamic";
 
@@ -71,7 +72,7 @@ export default function AdminDashboardPage() {
 
   // Navigation Tabs
   const [activeTab, setActiveTab] = useState<
-    "overview" | "properties" | "destinations" | "users" | "organizations" | "bookings" | "reviews" | "audit"
+    "overview" | "analytics" | "properties" | "destinations" | "users" | "organizations" | "bookings" | "reviews" | "audit"
   >("overview");
 
   // Platform Data
@@ -791,6 +792,13 @@ export default function AdminDashboardPage() {
           {[
             { id: "overview", label: "Overview", icon: Activity, badge: null },
             {
+              id: "analytics",
+              label: "Charts & Analytics",
+              icon: TrendingUp,
+              badge: "Live",
+              badgeColor: "bg-emerald-100 text-emerald-800 font-bold",
+            },
+            {
               id: "properties",
               label: "Stays & Resorts",
               icon: Building2,
@@ -966,10 +974,43 @@ export default function AdminDashboardPage() {
         )}
 
         {/* =========================================
+            TAB: ANALYTICS & CHARTS
+            ========================================= */}
+        {activeTab === "analytics" && (
+          <div className="space-y-8 animate-in fade-in duration-300">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2">
+              <div>
+                <h2 className="text-xl sm:text-2xl font-serif font-black text-[#173D32]">
+                  Super Admin Financial & Ecosystem Analytics
+                </h2>
+                <p className="text-xs text-[#596A61] mt-0.5">
+                  Deep-dive transaction velocity, regional hub contribution, and stay category performance.
+                </p>
+              </div>
+            </div>
+
+            <AdminAnalyticsCharts
+              stats={stats}
+              bookings={bookingsList}
+              properties={properties}
+              formatPrice={formatPrice}
+            />
+          </div>
+        )}
+
+        {/* =========================================
             TAB: OVERVIEW
             ========================================= */}
         {activeTab === "overview" && (
-          <div className="space-y-8">
+          <div className="space-y-8 animate-in fade-in duration-300">
+            {/* Live Interactive Analytics Charts & Graphs */}
+            <AdminAnalyticsCharts
+              stats={stats}
+              bookings={bookingsList}
+              properties={properties}
+              formatPrice={formatPrice}
+            />
+
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
               {/* Properties Needing Moderation */}
               <div className="lg:col-span-2 bg-white rounded-3xl p-8 border border-[#E2E8E4] shadow-xs">
