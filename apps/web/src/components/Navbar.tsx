@@ -75,47 +75,47 @@ export default function Navbar() {
         }`}
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-18 sm:h-20">
+          <div className="flex items-center justify-between h-20 gap-3 xl:gap-8">
             {/* 1. Brand Logo */}
-            <div className="shrink-0">
+            <div className="shrink-0 flex items-center">
               <AavoraLogo variant="full" size="md" />
             </div>
 
-            {/* 2. Desktop Navigation Capsule */}
-            <nav className="hidden lg:flex items-center gap-1 bg-white/80 p-1.5 rounded-full border border-[#D8DFD9] shadow-xs backdrop-blur-md">
+            {/* 2. Desktop Navigation Capsule - Uncongested & Professional */}
+            <nav className="hidden lg:flex items-center gap-0.5 xl:gap-1.5 bg-white/95 p-1.5 rounded-full border border-[#DCE4DF] shadow-[0_2px_12px_rgba(23,61,50,0.04)] backdrop-blur-md shrink-0">
               {navLinks.map((link) => {
                 const isActive = pathname === link.href || (link.href !== "/" && pathname.startsWith(link.href));
                 return (
                   <Link
                     key={link.href}
                     href={link.href}
-                    className={`px-4 py-1.5 rounded-full text-xs font-semibold tracking-wide transition-all duration-200 ${
+                    className={`px-3.5 xl:px-4.5 py-2 rounded-full text-[12.5px] xl:text-[13px] font-semibold whitespace-nowrap tracking-normal transition-all duration-200 select-none ${
                       isActive
                         ? "bg-[#173D32] text-white shadow-xs font-bold"
-                        : "text-[#596A61] hover:text-[#173D32] hover:bg-[#173D32]/5"
+                        : "text-[#415349] hover:text-[#173D32] hover:bg-[#173D32]/6"
                     }`}
                   >
-                    <span suppressHydrationWarning>{link.label}</span>
+                    <span suppressHydrationWarning className="whitespace-nowrap inline-block">{link.label}</span>
                   </Link>
                 );
               })}
             </nav>
 
-            {/* 3. Action Group */}
-            <div className="flex items-center gap-2 sm:gap-3">
+            {/* 3. Action Group - Clean Hierarchy & Spacious Alignment */}
+            <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
               {/* Host Portal / List Property CTA */}
               <Link
                 href={isHost ? "/owner" : "/owner/onboarding"}
-                className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold text-[#173D32] bg-[#E8EFEA] hover:bg-[#D8DFD9] border border-[#244D3E]/20 transition-all btn-spring shimmer-hover shadow-2xs hover:shadow-xs"
+                className="hidden xl:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold text-[#173D32] hover:bg-[#173D32]/8 transition-all btn-spring whitespace-nowrap"
               >
-                <Sparkles className="w-3.5 h-3.5 text-[#173D32]" />
+                <Sparkles className="w-3.5 h-3.5 text-emerald-700" />
                 <span suppressHydrationWarning>{isHost ? t.nav.ownerPortal : t.nav.hostCta}</span>
               </Link>
 
-              {/* Language Switcher */}
+              {/* Language Switcher - Slim & Crisp */}
               <div
                 suppressHydrationWarning
-                className="flex items-center bg-white rounded-full p-0.5 border border-[#D8DFD9] shadow-2xs"
+                className="flex items-center bg-white/90 rounded-full p-0.5 border border-[#DCE4DF] shadow-2xs"
               >
                 <button
                   type="button"
@@ -145,11 +145,14 @@ export default function Navbar() {
                 </button>
               </div>
 
+              {/* Subtle Vertical Divider */}
+              <div className="hidden sm:block h-4 w-[1px] bg-[#DCE4DF] mx-0.5" />
+
               {/* Saved / Wishlist Link */}
               <Link
                 href="/saved"
                 suppressHydrationWarning
-                className="p-2 text-[#596A61] hover:text-[#173D32] hover:bg-white rounded-full border border-transparent hover:border-[#D8DFD9] transition-all hidden sm:flex items-center justify-center"
+                className="w-8 h-8 text-[#596A61] hover:text-[#173D32] hover:bg-white rounded-full border border-transparent hover:border-[#DCE4DF] transition-all hidden sm:flex items-center justify-center shadow-none hover:shadow-2xs"
                 title={t.nav.savedStays}
               >
                 <Heart className="w-4 h-4" />
@@ -159,12 +162,12 @@ export default function Navbar() {
               {user && (
                 <Link
                   href="/account/notifications"
-                  className="relative p-2 text-[#596A61] hover:text-[#173D32] hover:bg-white rounded-full border border-transparent hover:border-[#D8DFD9] transition-all hidden sm:flex items-center justify-center"
+                  className="relative w-8 h-8 text-[#596A61] hover:text-[#173D32] hover:bg-white rounded-full border border-transparent hover:border-[#DCE4DF] transition-all hidden sm:flex items-center justify-center shadow-none hover:shadow-2xs"
                   title={t.nav.notifications}
                 >
                   <Bell className="w-4 h-4" />
                   {unreadCount > 0 && (
-                    <span className="absolute top-1 right-1 w-2.5 h-2.5 bg-amber-500 rounded-full ring-2 ring-white" />
+                    <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-amber-500 rounded-full ring-2 ring-white" />
                   )}
                 </Link>
               )}
@@ -174,15 +177,15 @@ export default function Navbar() {
                 <div className="relative group">
                   <button
                     type="button"
-                    className="flex items-center gap-2 pl-2 pr-3.5 py-1.5 rounded-full border border-[#D8DFD9] bg-white hover:border-[#173D32] transition-all text-xs font-bold text-[#173D32] shadow-2xs"
+                    className="flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full border border-[#DCE4DF] bg-white hover:border-[#173D32] transition-all text-xs font-bold text-[#173D32] shadow-2xs cursor-pointer"
                   >
                     <div className="w-7 h-7 rounded-full bg-[#173D32] text-[#65E6B5] flex items-center justify-center text-xs font-serif font-black shadow-inner">
                       {user.fullName.charAt(0).toUpperCase()}
                     </div>
-                    <span className="max-w-[100px] truncate">
+                    <span className="max-w-[90px] xl:max-w-[120px] truncate">
                       {user.fullName.split(" ")[0]}
                     </span>
-                    <ChevronDown className="w-3.5 h-3.5 text-[#596A61]" />
+                    <ChevronDown className="w-3.5 h-3.5 text-[#596A61] group-hover:rotate-180 transition-transform duration-200" />
                   </button>
 
                   {/* Dropdown Menu */}
