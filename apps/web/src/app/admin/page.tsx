@@ -642,7 +642,7 @@ export default function AdminDashboardPage() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
             {/* GMV */}
-            <div className="bg-white rounded-3xl p-6 sm:p-7 border border-[#E2E8E4] shadow-xs hover:shadow-md transition-all flex flex-col justify-between">
+            <div className="bg-white rounded-3xl p-6 sm:p-7 border border-[#E2E8E4] shadow-xs hover:shadow-xl hover:-translate-y-1.5 transition-all duration-400 ease-out flex flex-col justify-between group hover-lift-luxury">
               <div>
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold uppercase tracking-wider text-[#596A61]">
@@ -665,7 +665,7 @@ export default function AdminDashboardPage() {
             </div>
 
             {/* Stays & Sanctuaries */}
-            <div className="bg-white rounded-3xl p-6 sm:p-7 border border-[#E2E8E4] shadow-xs hover:shadow-md transition-all flex flex-col justify-between">
+            <div className="bg-white rounded-3xl p-6 sm:p-7 border border-[#E2E8E4] shadow-xs hover:shadow-xl hover:-translate-y-1.5 transition-all duration-400 ease-out flex flex-col justify-between group hover-lift-luxury">
               <div>
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold uppercase tracking-wider text-[#596A61]">
@@ -694,7 +694,7 @@ export default function AdminDashboardPage() {
             </div>
 
             {/* Total Bookings */}
-            <div className="bg-white rounded-3xl p-6 sm:p-7 border border-[#E2E8E4] shadow-xs hover:shadow-md transition-all flex flex-col justify-between">
+            <div className="bg-white rounded-3xl p-6 sm:p-7 border border-[#E2E8E4] shadow-xs hover:shadow-xl hover:-translate-y-1.5 transition-all duration-400 ease-out flex flex-col justify-between group hover-lift-luxury">
               <div>
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold uppercase tracking-wider text-[#596A61]">
@@ -717,7 +717,7 @@ export default function AdminDashboardPage() {
             </div>
 
             {/* Host Organizations */}
-            <div className="bg-white rounded-3xl p-6 sm:p-7 border border-[#E2E8E4] shadow-xs hover:shadow-md transition-all flex flex-col justify-between">
+            <div className="bg-white rounded-3xl p-6 sm:p-7 border border-[#E2E8E4] shadow-xs hover:shadow-xl hover:-translate-y-1.5 transition-all duration-400 ease-out flex flex-col justify-between group hover-lift-luxury">
               <div>
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold uppercase tracking-wider text-[#596A61]">
@@ -740,7 +740,7 @@ export default function AdminDashboardPage() {
             </div>
 
             {/* Users & Travelers */}
-            <div className="bg-white rounded-3xl p-6 sm:p-7 border border-[#E2E8E4] shadow-xs hover:shadow-md transition-all flex flex-col justify-between">
+            <div className="bg-white rounded-3xl p-6 sm:p-7 border border-[#E2E8E4] shadow-xs hover:shadow-xl hover:-translate-y-1.5 transition-all duration-400 ease-out flex flex-col justify-between group hover-lift-luxury">
               <div>
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold uppercase tracking-wider text-[#596A61]">
@@ -763,7 +763,7 @@ export default function AdminDashboardPage() {
             </div>
 
             {/* Guest Reviews */}
-            <div className="bg-white rounded-3xl p-6 sm:p-7 border border-[#E2E8E4] shadow-xs hover:shadow-md transition-all flex flex-col justify-between">
+            <div className="bg-white rounded-3xl p-6 sm:p-7 border border-[#E2E8E4] shadow-xs hover:shadow-xl hover:-translate-y-1.5 transition-all duration-400 ease-out flex flex-col justify-between group hover-lift-luxury">
               <div>
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold uppercase tracking-wider text-[#596A61]">
@@ -904,7 +904,7 @@ export default function AdminDashboardPage() {
               ].map((dest) => (
                 <div
                   key={dest.slug}
-                  className="rounded-3xl border border-[#E2E8E4] overflow-hidden bg-[#FAFAF8] shadow-xs hover:shadow-lg transition-all duration-300 flex flex-col justify-between group"
+                  className="rounded-3xl border border-[#E2E8E4] overflow-hidden bg-[#FAFAF8] shadow-xs hover:shadow-2xl hover:-translate-y-2 transition-all duration-500 ease-out flex flex-col justify-between group hover-lift-luxury shimmer-hover"
                 >
                   {/* Image container */}
                   <div className="h-52 relative overflow-hidden bg-slate-200">

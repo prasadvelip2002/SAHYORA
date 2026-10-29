@@ -263,7 +263,7 @@ function ExploreContent() {
                 key={hub.name}
                 type="button"
                 onClick={() => handleDestinationChange(hub.slug)}
-                className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+                className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all btn-spring cursor-pointer ${
                   isSelected
                     ? "bg-[#173D32] text-white shadow-sm"
                     : "bg-white text-[#596A61] hover:text-[#173D32] hover:bg-[#EBF1ED] border border-sage-border/50"
@@ -346,7 +346,7 @@ function ExploreContent() {
                         key={h.slug}
                         type="button"
                         onClick={() => handleDestinationChange(active ? "" : h.slug)}
-                        className={`w-full p-2.5 rounded-xl border text-left text-xs transition-all flex items-center justify-between cursor-pointer ${
+                        className={`w-full p-2.5 rounded-xl border text-left text-xs transition-all duration-300 hover:translate-x-1 flex items-center justify-between cursor-pointer ${
                           active
                             ? "bg-[#173D32] text-white border-[#173D32] shadow-xs"
                             : "bg-white hover:bg-[#F2EFE9] border-sage-border/70 text-[#202722]"

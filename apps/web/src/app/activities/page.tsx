@@ -1166,7 +1166,7 @@ export default function ActivitiesPage() {
               return (
                 <div
                   key={act.id}
-                  className="bg-white rounded-[24px] overflow-hidden border border-[#D8DFD9] shadow-xs hover:shadow-lg transition-all duration-300 flex flex-col justify-between group"
+                  className="bg-white rounded-[26px] overflow-hidden border border-[#D8DFD9] shadow-xs hover:shadow-[0_24px_50px_-12px_rgba(23,61,50,0.18)] hover:-translate-y-2 transition-all duration-500 ease-out flex flex-col justify-between group hover-lift-luxury"
                 >
                   {/* Top Half: Compact Sliding Image Box */}
                   <div className="p-3 pb-0">
@@ -1258,7 +1258,7 @@ export default function ActivitiesPage() {
                         <button
                           type="button"
                           onClick={() => setDetailModalActivity(act)}
-                          className="p-2 rounded-xl bg-[#F4F1EA] hover:bg-[#EAE5D9] text-[#173D32] transition-colors cursor-pointer"
+                          className="p-2 rounded-xl bg-[#F4F1EA] hover:bg-[#EAE5D9] text-[#173D32] transition-all hover:scale-110 active:scale-95 cursor-pointer"
                           title={isKn ? "ವಿವರ ವೀಕ್ಷಿಸಿ" : "View Details"}
                         >
                           <Eye className="w-4 h-4" />
@@ -1270,7 +1270,7 @@ export default function ActivitiesPage() {
                             setDetailModalActivity(act);
                             setIsEnquiryDrawerOpen(true);
                           }}
-                          className="px-3.5 py-2 rounded-xl bg-[#173D32] hover:bg-[#244D3E] text-white text-xs font-bold transition-all shadow-xs flex items-center gap-1 cursor-pointer"
+                          className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#173D32] to-[#244D3E] hover:from-[#244D3E] hover:to-[#2d6655] text-white text-xs font-bold transition-all shadow-xs hover:shadow-md btn-spring shimmer-hover flex items-center gap-1 cursor-pointer"
                         >
                           <span>{isKn ? "ಕಾಯ್ದಿರಿಸಿ" : "Book"}</span>
                           <ChevronRight className="w-3.5 h-3.5" />

@@ -106,7 +106,7 @@ export default function Navbar() {
               {/* Host Portal / List Property CTA */}
               <Link
                 href={isHost ? "/owner" : "/owner/onboarding"}
-                className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold text-[#173D32] bg-[#E8EFEA] hover:bg-[#D8DFD9] border border-[#244D3E]/20 transition-all"
+                className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold text-[#173D32] bg-[#E8EFEA] hover:bg-[#D8DFD9] border border-[#244D3E]/20 transition-all btn-spring shimmer-hover shadow-2xs hover:shadow-xs"
               >
                 <Sparkles className="w-3.5 h-3.5 text-[#173D32]" />
                 <span suppressHydrationWarning>{isHost ? t.nav.ownerPortal : t.nav.hostCta}</span>
@@ -266,7 +266,7 @@ export default function Navbar() {
                   type="button"
                   suppressHydrationWarning
                   onClick={() => setIsAuthModalOpen(true)}
-                  className="px-4.5 py-2 rounded-full bg-[#173D32] hover:bg-[#244D3E] text-white text-xs font-bold tracking-wide shadow-sm hover:shadow transition-all"
+                  className="px-4.5 py-2 rounded-full bg-gradient-to-r from-[#173D32] to-[#244D3E] hover:from-[#244D3E] hover:to-[#2d6655] text-white text-xs font-bold tracking-wide shadow-sm hover:shadow-md btn-spring shimmer-hover transition-all"
                 >
                   <span suppressHydrationWarning>{t.nav.signIn}</span>
                 </button>

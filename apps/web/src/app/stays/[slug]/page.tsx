@@ -714,7 +714,7 @@ export default function PropertyDetailPage({ params }: { params: Promise<{ slug:
               ) : (
                 <div className="space-y-4">
                   {property.reviews.map((rev) => (
-                    <div key={rev.id} className="p-5 rounded-2xl bg-white/90 border border-sage-border/80 space-y-2 shadow-2xs">
+                    <div key={rev.id} className="p-5 rounded-2xl bg-white/90 border border-sage-border/80 space-y-2 shadow-2xs hover-lift-luxury transition-all">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-bold text-charcoal">{rev.customerName}</span>
                         <div className="flex items-center gap-1 text-xs font-bold text-amber-600">
@@ -837,7 +837,7 @@ export default function PropertyDetailPage({ params }: { params: Promise<{ slug:
                 <button
                   type="submit"
                   disabled={isBookingSubmitting || !quote?.isAvailable}
-                  className="w-full py-4 px-4 bg-gradient-to-r from-forest-green via-forest-light to-forest-green hover:from-forest-dark hover:to-forest-dark text-white font-serif font-bold text-sm rounded-2xl shadow-lg transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+                  className="w-full py-4 px-4 bg-gradient-to-r from-forest-green via-forest-light to-forest-green hover:from-forest-dark hover:to-forest-dark text-white font-serif font-bold text-sm rounded-2xl shadow-lg hover:shadow-xl transition-all flex items-center justify-center gap-2 disabled:opacity-50 btn-spring shimmer-hover cursor-pointer"
                 >
                   {isBookingSubmitting ? (
                     <>

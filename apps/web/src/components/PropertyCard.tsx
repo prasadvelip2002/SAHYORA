@@ -35,6 +35,7 @@ export default function PropertyCard({ property, isSavedInitial = false, querySt
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [currentImgIndex, setCurrentImgIndex] = useState(0);
   const [isHovered, setIsHovered] = useState(false);
+  const [justToggledHeart, setJustToggledHeart] = useState(false);
 
   const stayUrl = `/stays/${property.slug}${queryString ? `?${queryString}` : ""}`;
 
@@ -103,20 +104,24 @@ export default function PropertyCard({ property, isSavedInitial = false, querySt
       return;
     }
 
+    const previousState = isSaved;
+    setIsSaved(!previousState);
+    setJustToggledHeart(true);
+    setTimeout(() => setJustToggledHeart(false), 500);
+
     try {
-      const res = await toggleSavedProperty(property.id);
-      setIsSaved(res.saved);
+      await toggleSavedProperty(property.id);
     } catch {
-      // Revert if error
+      setIsSaved(previousState);
     }
   };
 
   return (
     <>
       <div
+        className="group relative bg-white rounded-3xl border border-[#E8EFEA] hover:border-[#173D32]/40 shadow-xs hover:shadow-[0_24px_50px_-12px_rgba(23,61,50,0.18)] hover:-translate-y-2 transition-all duration-500 ease-out flex flex-col overflow-hidden"
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
-        className="group relative bg-white rounded-[26px] border border-[#D8DFD9] overflow-hidden shadow-[0_4px_25px_rgba(23,61,50,0.05)] hover:shadow-[0_20px_45px_-10px_rgba(23,61,50,0.14)] transition-all duration-300 flex flex-col luxury-card"
       >
         {/* 1. Automatic Transition Image Deck Container */}
         <div className="relative aspect-[16/10] w-full overflow-hidden block bg-[#E8EFEA]/60 select-none">
@@ -135,7 +140,7 @@ export default function PropertyCard({ property, isSavedInitial = false, querySt
                   <img
                     src={imgSrc}
                     alt={`${property.name} - ${idx + 1}`}
-                    className={`w-full h-full object-cover transition-transform duration-[6000ms] ease-out ${
+                    className={`w-full h-full object-cover transition-transform duration-[6000ms] ease-out group-hover:scale-108 ${
                       isActive ? "scale-105" : "scale-100"
                     }`}
                     loading="lazy"
@@ -150,7 +155,7 @@ export default function PropertyCard({ property, isSavedInitial = false, querySt
           </Link>
 
           {/* Vignette Layer for Text Legibility */}
-          <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-black/25 opacity-80 group-hover:opacity-60 transition-opacity duration-300 pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-black/25 opacity-80 group-hover:opacity-50 transition-opacity duration-500 pointer-events-none" />
 
           {/* Top Floating Badges */}
           <div className="absolute top-3.5 left-3.5 flex flex-wrap gap-1.5 items-center z-10 max-w-[calc(100%-60px)] pointer-events-none">
@@ -159,24 +164,25 @@ export default function PropertyCard({ property, isSavedInitial = false, querySt
             </span>
 
             {property.isInstantBookable && (
-              <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-[#173D32]/90 backdrop-blur-md text-[#65E6B5] shadow-sm flex items-center gap-1">
+              <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-[#173D32]/90 backdrop-blur-md text-[#65E6B5] shadow-sm flex items-center gap-1.5 border border-emerald-500/30">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#65E6B5] animate-pulse" />
                 <Zap className="w-3 h-3 fill-current" />
                 <span>{t.propertyCard.instantLock}</span>
               </span>
             )}
           </div>
 
-          {/* Wishlist Heart Button */}
+          {/* Wishlist Heart Button with bouncy spring animation */}
           <button
             type="button"
             onClick={handleToggleSave}
-            className="absolute top-3.5 right-3.5 p-2 rounded-full bg-white/90 backdrop-blur-md text-[#202722] hover:text-red-500 shadow-sm transition-all duration-200 hover:scale-110 active:scale-95 z-20 cursor-pointer"
+            className="absolute top-3.5 right-3.5 p-2 rounded-full bg-white/90 backdrop-blur-md text-[#202722] hover:text-red-500 shadow-sm transition-all duration-200 hover:scale-115 active:scale-95 z-20 cursor-pointer"
             title={isSaved ? (language === "kn" ? "ಮೆಚ್ಚಿನವುಗಳಿಂದ ತೆಗೆದುಹಾಕಿ" : "Remove from saved") : (language === "kn" ? "ಉಳಿಸಿ" : "Save stay")}
           >
             <Heart
-              className={`w-4 h-4 transition-colors ${
+              className={`w-4 h-4 transition-all duration-300 ${
                 isSaved ? "fill-red-500 text-red-500" : ""
-              }`}
+              } ${justToggledHeart ? "heart-pop-active" : ""}`}
             />
           </button>
 
@@ -187,17 +193,17 @@ export default function PropertyCard({ property, isSavedInitial = false, querySt
                 type="button"
                 onClick={prevSlide}
                 aria-label="Previous Image"
-                className="absolute left-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-black/60 hover:bg-[#173D32] text-white flex items-center justify-center backdrop-blur-md transition-all opacity-0 group-hover:opacity-100 shadow-md cursor-pointer z-20"
+                className="absolute left-2.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-black/60 hover:bg-[#173D32] text-white flex items-center justify-center backdrop-blur-md transition-all duration-300 opacity-0 group-hover:opacity-100 shadow-md cursor-pointer z-20 hover:scale-110 active:scale-95"
               >
-                <ChevronLeft className="w-3.5 h-3.5" />
+                <ChevronLeft className="w-4 h-4" />
               </button>
               <button
                 type="button"
                 onClick={nextSlide}
                 aria-label="Next Image"
-                className="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-black/60 hover:bg-[#173D32] text-white flex items-center justify-center backdrop-blur-md transition-all opacity-0 group-hover:opacity-100 shadow-md cursor-pointer z-20"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-black/60 hover:bg-[#173D32] text-white flex items-center justify-center backdrop-blur-md transition-all duration-300 opacity-0 group-hover:opacity-100 shadow-md cursor-pointer z-20 hover:scale-110 active:scale-95"
               >
-                <ChevronRight className="w-3.5 h-3.5" />
+                <ChevronRight className="w-4 h-4" />
               </button>
             </>
           )}
@@ -211,12 +217,12 @@ export default function PropertyCard({ property, isSavedInitial = false, querySt
 
             {/* Slide Pagination Indicator */}
             {propertyGallery.length > 1 && (
-              <div className="flex items-center gap-1 shrink-0 bg-black/40 backdrop-blur-md px-1.5 py-0.5 rounded-full border border-white/20">
+              <div className="flex items-center gap-1 shrink-0 bg-black/50 backdrop-blur-md px-2 py-0.5 rounded-full border border-white/20">
                 {propertyGallery.map((_, dotIdx) => (
                   <span
                     key={dotIdx}
-                    className={`h-1 rounded-full transition-all duration-300 ${
-                      currentImgIndex === dotIdx ? "w-3 bg-[#65E6B5]" : "w-1 bg-white/60"
+                    className={`h-1 rounded-full transition-all duration-500 ${
+                      currentImgIndex === dotIdx ? "w-3.5 bg-[#65E6B5]" : "w-1 bg-white/60"
                     }`}
                   />
                 ))}
@@ -228,34 +234,27 @@ export default function PropertyCard({ property, isSavedInitial = false, querySt
         {/* 2. Content Body */}
         <div className="p-5 flex-1 flex flex-col justify-between space-y-3.5">
           <div className="space-y-1.5">
-            {/* Title & Arrow */}
-            <div className="flex items-start justify-between gap-2">
-              <Link href={stayUrl} className="group-hover:text-[#173D32] transition-colors">
-                <h3 className="text-base sm:text-lg font-serif font-bold text-[#202722] leading-snug line-clamp-1">
-                  {property.name}
-                </h3>
-              </Link>
-              <div className="p-1 rounded-full text-[#596A61] group-hover:text-[#173D32] group-hover:bg-[#173D32]/5 transition shrink-0">
-                <ArrowUpRight className="w-4 h-4" />
-              </div>
-            </div>
+            <Link href={stayUrl} className="block group/link">
+              <h3 className="font-serif font-bold text-base text-[#173D32] group-hover/link:text-emerald-700 transition-colors line-clamp-1 leading-snug">
+                {property.name}
+              </h3>
+            </Link>
 
             {property.tagline && (
-              <p className="text-xs text-[#596A61] line-clamp-1 font-normal">
+              <p className="text-xs text-[#596A61] line-clamp-2 leading-relaxed font-light">
                 {property.tagline}
               </p>
             )}
 
-            {/* Ratings & Verification */}
+            {/* Rating / Vetted Tag */}
             <div className="flex items-center gap-2 pt-0.5">
-              {property.reviewCount > 0 ? (
+              {property.averageRating && property.averageRating > 0 ? (
                 <>
-                  <div className="flex items-center text-amber-500">
-                    <Star className="w-3.5 h-3.5 fill-current" />
-                    <span className="text-xs font-bold text-[#202722] ml-1">
-                      {formatNumber(property.averageRating.toFixed(1))}
-                    </span>
+                  <div className="flex items-center gap-1 text-xs font-bold text-[#173D32]">
+                    <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
+                    <span>{property.averageRating.toFixed(1)}</span>
                   </div>
+                  <span className="text-xs text-[#596A61]">•</span>
                   <span className="text-xs text-[#596A61]">
                     {t.propertyCard.verifiedReviews(property.reviewCount)}
                   </span>
@@ -275,7 +274,7 @@ export default function PropertyCard({ property, isSavedInitial = false, querySt
               {property.amenities.slice(0, 3).map((amenity, idx) => (
                 <span
                   key={idx}
-                  className="text-[10px] font-medium text-[#596A61] bg-[#F8F6F0] px-2 py-0.5 rounded-md border border-[#D8DFD9]/70"
+                  className="text-[10px] font-medium text-[#596A61] bg-[#F8F6F0] px-2 py-0.5 rounded-md border border-[#D8DFD9]/70 group-hover:border-[#173D32]/20 transition-colors"
                 >
                   {translateAmenity(amenity, language)}
                 </span>
@@ -304,10 +303,10 @@ export default function PropertyCard({ property, isSavedInitial = false, querySt
 
             <Link
               href={stayUrl}
-              className="px-4 py-2 rounded-full bg-[#173D32] hover:bg-[#244D3E] text-white text-xs font-bold transition-all duration-200 shadow-xs hover:shadow-md hover:scale-102 flex items-center gap-1 group/btn"
+              className="btn-spring shimmer-hover px-4 py-2 rounded-full bg-gradient-to-r from-[#173D32] to-[#204e40] hover:from-[#204e40] hover:to-[#2d6655] text-white text-xs font-bold transition-all duration-300 shadow-xs hover:shadow-md flex items-center gap-1 group/btn"
             >
               <span>{t.propertyCard.exploreStay}</span>
-              <ArrowUpRight className="w-3.5 h-3.5 group-hover/btn:translate-x-0.5 group-hover/btn:-translate-y-0.5 transition-transform" />
+              <ArrowUpRight className="w-3.5 h-3.5 group-hover/btn:translate-x-0.5 group-hover/btn:-translate-y-0.5 transition-transform duration-300" />
             </Link>
           </div>
         </div>

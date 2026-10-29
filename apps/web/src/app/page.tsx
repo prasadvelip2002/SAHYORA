@@ -120,7 +120,7 @@ function AutoSlideCategoryCard({
       href={cat.href}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
-      className="group relative rounded-[26px] overflow-hidden aspect-[4/5] flex flex-col justify-between p-4 sm:p-5 border border-[#D8DFD9]/80 shadow-sm hover:shadow-[0_20px_40px_-10px_rgba(23,61,50,0.2)] transition-all duration-300"
+      className="group relative rounded-[28px] overflow-hidden aspect-[4/5] flex flex-col justify-between p-4 sm:p-5 border border-[#D8DFD9]/80 shadow-sm hover:shadow-[0_24px_50px_-10px_rgba(23,61,50,0.25)] hover:-translate-y-2 transition-all duration-500 ease-out shimmer-hover"
     >
       {/* Background Auto-sliding Crossfade Images */}
       {cat.images.map((img, i) => (
@@ -325,7 +325,7 @@ function AutoSlideExperienceCard({
     <div
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
-      className="bg-[#0A1B14]/70 backdrop-blur-md rounded-2xl overflow-hidden border border-white/10 hover:border-[#65E6B5]/60 flex flex-col justify-between group transition-all duration-300 shadow-md"
+      className="bg-[#0A1B14]/80 backdrop-blur-md rounded-3xl overflow-hidden border border-white/10 hover:border-[#65E6B5]/60 hover:shadow-[0_22px_45px_-10px_rgba(101,230,181,0.15)] hover:-translate-y-2 flex flex-col justify-between group transition-all duration-500 shadow-md shimmer-hover"
     >
       <div className="relative aspect-[16/10] overflow-hidden select-none">
         {/* Sliding Images Track */}
@@ -712,7 +712,7 @@ export default function HomePage() {
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full -mt-6 sm:-mt-12 relative z-20">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 p-5 sm:p-7 bg-white/95 backdrop-blur-md rounded-[32px] border border-[#D8DFD9]/80 shadow-[0_20px_45px_rgba(23,61,50,0.08)]">
           
-          <div className="group flex items-start gap-4 p-3.5 rounded-2xl hover:bg-[#F8F6F0] transition-all duration-300">
+          <div className="group flex items-start gap-4 p-4 rounded-2xl hover:bg-[#F8F6F0] hover:-translate-y-1 transition-all duration-300 border border-transparent hover:border-[#173D32]/10">
             <div className="w-11 h-11 rounded-2xl bg-[#E8EFEA] text-[#173D32] flex items-center justify-center shrink-0 border border-[#D8DFD9] group-hover:bg-[#173D32] group-hover:text-[#65E6B5] transition-all duration-300 shadow-2xs">
               <ShieldCheck className="w-5 h-5" />
             </div>
