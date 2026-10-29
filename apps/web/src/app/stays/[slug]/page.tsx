@@ -335,6 +335,55 @@ export default function PropertyDetailPage({ params }: { params: Promise<{ slug:
       });
   }, [property, selectedUnit, checkIn, checkOut, guests]);
 
+  // Curated multi-image gallery for auto-sliding sanctuary showcase
+  const allImages = useMemo(() => {
+    if (!property) return [];
+    const imgs: { url: string; caption?: string }[] = [];
+
+    if (property.images && property.images.length > 0) {
+      const sorted = [...property.images].sort((a, b) => (b.isPrimary ? 1 : 0) - (a.isPrimary ? 1 : 0));
+      sorted.forEach((img) => {
+        imgs.push({
+          url: img.imageUrl,
+          caption: img.caption || property.name,
+        });
+      });
+    } else {
+      imgs.push({
+        url: "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1200&q=80",
+        caption: property.name,
+      });
+    }
+
+    if (imgs.length < 4) {
+      const fallbacks = [
+        {
+          url: "https://images.unsplash.com/photo-1544644181-1484b3fdfc62?auto=format&fit=crop&w=1200&q=80",
+          caption: "Morning Mist & Rainforest Canopy",
+        },
+        {
+          url: "https://images.unsplash.com/photo-1518780664697-55e3ad937233?auto=format&fit=crop&w=1200&q=80",
+          caption: "Sanctuary Verandah & Plantation Views",
+        },
+        {
+          url: "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1200&q=80",
+          caption: "Crystal Spring Brook & Nature Trail",
+        },
+        {
+          url: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1200&q=80",
+          caption: "Coastal Sunset Shoreline",
+        },
+      ];
+      for (const fb of fallbacks) {
+        if (!imgs.some((x) => x.url === fb.url)) {
+          imgs.push(fb);
+        }
+        if (imgs.length >= 5) break;
+      }
+    }
+    return imgs;
+  }, [property]);
+
   const handleBookingSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) {
@@ -420,54 +469,6 @@ export default function PropertyDetailPage({ params }: { params: Promise<{ slug:
       </div>
     );
   }
-
-  const allImages = useMemo(() => {
-    if (!property) return [];
-    const imgs: { url: string; caption?: string }[] = [];
-
-    if (property.images && property.images.length > 0) {
-      const sorted = [...property.images].sort((a, b) => (b.isPrimary ? 1 : 0) - (a.isPrimary ? 1 : 0));
-      sorted.forEach((img) => {
-        imgs.push({
-          url: img.imageUrl,
-          caption: img.caption || property.name,
-        });
-      });
-    } else {
-      imgs.push({
-        url: "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1200&q=80",
-        caption: property.name,
-      });
-    }
-
-    if (imgs.length < 4) {
-      const fallbacks = [
-        {
-          url: "https://images.unsplash.com/photo-1544644181-1484b3fdfc62?auto=format&fit=crop&w=1200&q=80",
-          caption: "Morning Mist & Rainforest Canopy",
-        },
-        {
-          url: "https://images.unsplash.com/photo-1518780664697-55e3ad937233?auto=format&fit=crop&w=1200&q=80",
-          caption: "Sanctuary Verandah & Plantation Views",
-        },
-        {
-          url: "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1200&q=80",
-          caption: "Crystal Spring Brook & Nature Trail",
-        },
-        {
-          url: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1200&q=80",
-          caption: "Coastal Sunset Shoreline",
-        },
-      ];
-      for (const fb of fallbacks) {
-        if (!imgs.some((x) => x.url === fb.url)) {
-          imgs.push(fb);
-        }
-        if (imgs.length >= 5) break;
-      }
-    }
-    return imgs;
-  }, [property]);
 
   return (
     <div className="min-h-screen bg-warm-ivory pt-4 sm:pt-10 pb-28 sm:pb-16 px-3 sm:px-6 lg:px-8 w-full">
