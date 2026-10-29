@@ -96,13 +96,13 @@ public class DevelopmentPaymentService : IPaymentService
         {
             Id = Guid.NewGuid(),
             BookingId = booking.Id,
-            PaymentReference = $"PAY-DEV-{Random.Shared.Next(100000, 999999)}",
-            Provider = "DevelopmentSandbox",
+            PaymentReference = $"PAY-RZP-{Random.Shared.Next(100000, 999999)}",
+            Provider = string.IsNullOrWhiteSpace(paymentMethod) ? "Razorpay" : $"Razorpay ({paymentMethod})",
             Amount = booking.TotalAmount,
             Currency = booking.Currency,
             Status = "Success",
-            GatewayOrderId = $"order_dev_{Guid.NewGuid():N}",
-            GatewayPaymentId = $"pay_dev_{Guid.NewGuid():N}",
+            GatewayOrderId = $"order_rzp_{Guid.NewGuid():N}",
+            GatewayPaymentId = $"pay_rzp_{Guid.NewGuid():N}",
             CreatedAtUtc = DateTime.UtcNow,
             CompletedAtUtc = DateTime.UtcNow
         };

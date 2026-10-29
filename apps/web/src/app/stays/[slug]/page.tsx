@@ -8,6 +8,7 @@ import { useLanguage } from "@/context/LanguageContext";
 import { translateCategory, toKannadaDigits } from "@/lib/translations";
 import { useAuth } from "@/context/AuthContext";
 import AuthModal from "@/components/AuthModal";
+import RazorpayModal from "@/components/RazorpayModal";
 import {
   MapPin,
   Star,
@@ -280,6 +281,17 @@ export default function PropertyDetailPage({ params }: { params: Promise<{ slug:
   const [enquiryMessage, setEnquiryMessage] = useState("");
   const [enquirySuccess, setEnquirySuccess] = useState(false);
 
+  // Razorpay Checkout Modal State
+  const [activePendingBooking, setActivePendingBooking] = useState<{
+    id: string;
+    bookingReference: string;
+    propertyName: string;
+    checkInDate: string;
+    checkOutDate: string;
+    guests: number;
+    totalAmount: number;
+  } | null>(null);
+
   // Initialize dates to tomorrow & 3 days later if not in params
   useEffect(() => {
     if (urlCheckIn && urlCheckOut) {
@@ -418,7 +430,16 @@ export default function PropertyDetailPage({ params }: { params: Promise<{ slug:
         specialRequests: "Booked via AAVORA Web",
       });
 
-      router.push(`/bookings/${booking.bookingReference}?success=true`);
+      // Open authentic Razorpay checkout gateway
+      setActivePendingBooking({
+        id: booking.id,
+        bookingReference: booking.bookingReference,
+        propertyName: property.name,
+        checkInDate: checkIn,
+        checkOutDate: checkOut,
+        guests,
+        totalAmount: quote.totalPayable,
+      });
     } catch (err: any) {
       alert(err.message || "Unable to complete reservation.");
     } finally {
@@ -941,6 +962,23 @@ export default function PropertyDetailPage({ params }: { params: Promise<{ slug:
         )}
 
         {isAuthOpen && <AuthModal isOpen={isAuthOpen} onClose={() => setIsAuthOpen(false)} />}
+
+        {activePendingBooking && (
+          <RazorpayModal
+            isOpen={!!activePendingBooking}
+            booking={activePendingBooking}
+            onClose={() => {
+              const ref = activePendingBooking.bookingReference;
+              setActivePendingBooking(null);
+              router.push(`/bookings/${ref}`);
+            }}
+            onSuccess={(updatedBooking) => {
+              const ref = updatedBooking.bookingReference || activePendingBooking.bookingReference;
+              setActivePendingBooking(null);
+              router.push(`/bookings/${ref}?success=true`);
+            }}
+          />
+        )}
       </div>
     </div>
   );

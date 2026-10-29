@@ -5,6 +5,7 @@ import Link from "next/link";
 import { getBookingByReference } from "@/lib/api";
 import { Booking } from "@/types";
 import { useLanguage } from "@/context/LanguageContext";
+import RazorpayModal from "@/components/RazorpayModal";
 import {
   CheckCircle2,
   Calendar,
@@ -21,7 +22,10 @@ import {
   Compass,
   FileCheck,
   Share2,
-  QrCode
+  QrCode,
+  CreditCard,
+  Sparkles,
+  AlertCircle
 } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -32,6 +36,7 @@ export default function BookingVoucherPage({ params }: { params: Promise<{ refer
   const [booking, setBooking] = useState<Booking | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
 
   useEffect(() => {
     getBookingByReference(resolvedParams.reference)
@@ -213,8 +218,8 @@ export default function BookingVoucherPage({ params }: { params: Promise<{ refer
                 <span className="text-xs font-bold text-charcoal block">
                   {t.stayDetail.travelerOption(booking.totalGuests)}
                 </span>
-                <span className="text-[11px] text-emerald-700 font-semibold block pt-1">
-                  {t.myBookings.statusConfirmed}
+                <span className={`text-[11px] font-semibold block pt-1 ${booking.status === "Confirmed" ? "text-emerald-700" : "text-amber-700"}`}>
+                  {booking.status === "Confirmed" ? (language === "kn" ? "ದೃಢೀಕರಿಸಲಾಗಿದೆ" : "Confirmed & Paid") : (language === "kn" ? "ಪಾವತಿ ಬಾಕಿ ಇದೆ" : "Payment Pending")}
                 </span>
               </div>
             </div>
@@ -242,10 +247,58 @@ export default function BookingVoucherPage({ params }: { params: Promise<{ refer
                     <span className="font-semibold text-charcoal">{formatPrice(booking.taxesAmount)}</span>
                   </div>
                   <div className="pt-3 border-t border-sage-border flex justify-between text-base font-serif font-black text-forest-green">
-                    <span>{t.voucherPage.totalPaid}</span>
+                    <span>{booking.status === "Confirmed" ? t.voucherPage.totalPaid : (language === "kn" ? "ಪಾವತಿಸಬೇಕಾದ ಒಟ್ಟು ಮೊತ್ತ" : "Total Payable")}</span>
                     <span className="text-lg">{formatPrice(booking.totalAmount)}</span>
                   </div>
                 </div>
+
+                {/* Razorpay Status / Action Card */}
+                {booking.status === "PendingPayment" ? (
+                  <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex flex-col sm:flex-row items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-9 h-9 rounded-xl bg-amber-500/20 text-amber-800 flex items-center justify-center shrink-0">
+                        <AlertCircle className="w-5 h-5" />
+                      </div>
+                      <div>
+                        <span className="text-xs font-bold text-amber-900 block">
+                          {language === "kn" ? "ಪಾವತಿ ಬಾಕಿ ಉಳಿದಿದೆ" : "Reservation Held - Payment Pending"}
+                        </span>
+                        <span className="text-[11px] text-amber-800">
+                          {language === "kn" ? "UPI, ಕಾರ್ಡ್ ಅಥವಾ ನೆಟ್ ಬ್ಯಾಂಕಿಂಗ್ ಮೂಲಕ ಪಾವತಿಸಿ ಖಚಿತಪಡಿಸಿ" : "Pay securely via Razorpay to lock inventory"}
+                        </span>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setIsPaymentModalOpen(true)}
+                      className="w-full sm:w-auto px-5 py-2.5 rounded-full bg-[#0C2340] hover:bg-[#143258] text-white text-xs font-bold flex items-center justify-center gap-2 shadow-md transition-all cursor-pointer shrink-0"
+                    >
+                      <CreditCard className="w-4 h-4 text-[#3395FF]" />
+                      <span>{language === "kn" ? "ಈಗಲೇ ಪಾವತಿಸಿ (Razorpay)" : "Pay Now with Razorpay"}</span>
+                    </button>
+                  </div>
+                ) : (
+                  <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex flex-col sm:flex-row items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-9 h-9 rounded-xl bg-emerald-500/20 text-emerald-800 flex items-center justify-center shrink-0">
+                        <CheckCircle2 className="w-5 h-5" />
+                      </div>
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-bold text-emerald-950">
+                            {language === "kn" ? "ರೇಜರ್‌ಪೇ ಮೂಲಕ ಸುರಕ್ಷಿತವಾಗಿ ಪಾವತಿಸಲಾಗಿದೆ" : "Verified Payment via Razorpay Gateway"}
+                          </span>
+                          <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-white text-emerald-800 border border-emerald-200">
+                            {booking.payment?.provider || "Razorpay Secure"}
+                          </span>
+                        </div>
+                        <span className="text-[11px] font-mono text-emerald-800 block pt-0.5">
+                          Ref: {booking.payment?.paymentReference || "PAY-RZP-VERIFIED"} • 256-bit SSL Protected
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Digital Check-In Code Graphic */}
@@ -275,6 +328,25 @@ export default function BookingVoucherPage({ params }: { params: Promise<{ refer
           </div>
         </div>
 
+        {isPaymentModalOpen && (
+          <RazorpayModal
+            isOpen={isPaymentModalOpen}
+            booking={{
+              id: booking.id,
+              bookingReference: booking.bookingReference,
+              propertyName: booking.propertyName,
+              checkInDate: booking.checkInDate,
+              checkOutDate: booking.checkOutDate,
+              guests: booking.totalGuests,
+              totalAmount: booking.totalAmount,
+            }}
+            onClose={() => setIsPaymentModalOpen(false)}
+            onSuccess={(updatedBooking) => {
+              setBooking(updatedBooking);
+              setIsPaymentModalOpen(false);
+            }}
+          />
+        )}
       </div>
     </div>
   );

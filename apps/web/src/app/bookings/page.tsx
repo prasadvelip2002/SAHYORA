@@ -6,8 +6,9 @@ import { useAuth } from "@/context/AuthContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { getCustomerBookings, cancelBooking, submitReview } from "@/lib/api";
 import { Booking } from "@/types";
-import { Calendar, MapPin, CheckCircle2, Clock, XCircle, ChevronRight, Loader2, AlertCircle, Star, X } from "lucide-react";
+import { Calendar, MapPin, CheckCircle2, Clock, XCircle, ChevronRight, Loader2, AlertCircle, Star, X, CreditCard } from "lucide-react";
 import AuthModal from "@/components/AuthModal";
+import RazorpayModal from "@/components/RazorpayModal";
 
 export default function MyBookingsPage() {
   const { user, isLoading: authLoading } = useAuth();
@@ -16,6 +17,7 @@ export default function MyBookingsPage() {
   const [loading, setLoading] = useState(true);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
+  const [payingBooking, setPayingBooking] = useState<any | null>(null);
 
   // Review Modal State
   const [reviewBooking, setReviewBooking] = useState<Booking | null>(null);
@@ -183,6 +185,24 @@ export default function MyBookingsPage() {
                 </div>
 
                 <div className="flex items-center gap-2">
+                  {b.status === "PendingPayment" && (
+                    <button
+                      type="button"
+                      onClick={() => setPayingBooking({
+                        id: b.id,
+                        bookingReference: b.bookingReference,
+                        propertyName: b.propertyName,
+                        checkInDate: b.checkInDate,
+                        checkOutDate: b.checkOutDate,
+                        guests: b.totalGuests,
+                        totalAmount: b.totalAmount,
+                      })}
+                      className="px-3.5 py-2 rounded-full bg-[#0C2340] hover:bg-[#143258] text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition-all"
+                    >
+                      <CreditCard className="w-3.5 h-3.5 text-[#3395FF]" />
+                      <span>{language === "kn" ? "ಪಾವತಿಸಿ (Razorpay)" : "Pay with Razorpay"}</span>
+                    </button>
+                  )}
                   <Link
                     href={`/bookings/${b.bookingReference}`}
                     className="px-4 py-2 rounded-full bg-[#EBF1ED] hover:bg-[#D5E0D8] text-xs font-bold text-[#1B3B2B] transition-colors"
@@ -222,6 +242,18 @@ export default function MyBookingsPage() {
             </div>
           ))}
         </div>
+      )}
+
+      {payingBooking && (
+        <RazorpayModal
+          isOpen={!!payingBooking}
+          booking={payingBooking}
+          onClose={() => setPayingBooking(null)}
+          onSuccess={() => {
+            setPayingBooking(null);
+            loadBookings();
+          }}
+        />
       )}
 
       {/* Write Review Modal */}

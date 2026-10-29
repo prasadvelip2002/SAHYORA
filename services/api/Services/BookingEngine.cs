@@ -193,9 +193,9 @@ public class BookingEngine : IBookingEngine
             FeesAmount = quote.FeesAmount,
             TotalAmount = quote.TotalPayable,
             Currency = "INR",
-            Status = property.IsInstantBookable ? "Confirmed" : "PendingPayment",
+            Status = "PendingPayment",
             BookingType = property.IsInstantBookable ? "Instant" : "RequestToBook",
-            HoldExpiresAtUtc = property.IsInstantBookable ? null : DateTime.UtcNow.AddMinutes(30),
+            HoldExpiresAtUtc = DateTime.UtcNow.AddMinutes(30),
             CreatedAtUtc = DateTime.UtcNow
         };
 
@@ -207,26 +207,6 @@ public class BookingEngine : IBookingEngine
             UnitsBooked = 1,
             RatePerNight = quote.BasePricePerNight
         };
-
-        // If instant booking, record sandbox payment confirmation
-        if (property.IsInstantBookable)
-        {
-            var payment = new Payment
-            {
-                Id = Guid.NewGuid(),
-                BookingId = booking.Id,
-                PaymentReference = $"PAY-DEV-{Random.Shared.Next(100000, 999999)}",
-                Provider = "DevelopmentSandbox",
-                Amount = quote.TotalPayable,
-                Currency = "INR",
-                Status = "Success",
-                GatewayOrderId = $"order_{Guid.NewGuid():N}",
-                GatewayPaymentId = $"pay_{Guid.NewGuid():N}",
-                CreatedAtUtc = DateTime.UtcNow,
-                CompletedAtUtc = DateTime.UtcNow
-            };
-            await _db.Payments.AddAsync(payment);
-        }
 
         await _db.Bookings.AddAsync(booking);
         await _db.BookingItems.AddAsync(bookingItem);
