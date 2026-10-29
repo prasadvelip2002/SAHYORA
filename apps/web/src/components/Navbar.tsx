@@ -113,9 +113,13 @@ export default function Navbar() {
               </Link>
 
               {/* Language Switcher */}
-              <div className="flex items-center bg-white rounded-full p-0.5 border border-[#D8DFD9] shadow-2xs">
+              <div
+                suppressHydrationWarning
+                className="flex items-center bg-white rounded-full p-0.5 border border-[#D8DFD9] shadow-2xs"
+              >
                 <button
                   type="button"
+                  suppressHydrationWarning
                   onClick={() => setLanguage("en")}
                   className={`px-2.5 py-1 text-[11px] font-bold rounded-full transition-all ${
                     language === "en"
@@ -128,6 +132,7 @@ export default function Navbar() {
                 </button>
                 <button
                   type="button"
+                  suppressHydrationWarning
                   onClick={() => setLanguage("kn")}
                   className={`px-2.5 py-1 text-[11px] font-bold rounded-full transition-all ${
                     language === "kn"
@@ -143,6 +148,7 @@ export default function Navbar() {
               {/* Saved / Wishlist Link */}
               <Link
                 href="/saved"
+                suppressHydrationWarning
                 className="p-2 text-[#596A61] hover:text-[#173D32] hover:bg-white rounded-full border border-transparent hover:border-[#D8DFD9] transition-all hidden sm:flex items-center justify-center"
                 title={t.nav.savedStays}
               >
@@ -253,10 +259,11 @@ export default function Navbar() {
               ) : (
                 <button
                   type="button"
+                  suppressHydrationWarning
                   onClick={() => setIsAuthModalOpen(true)}
                   className="px-4.5 py-2 rounded-full bg-[#173D32] hover:bg-[#244D3E] text-white text-xs font-bold tracking-wide shadow-sm hover:shadow transition-all"
                 >
-                  {t.nav.signIn}
+                  <span suppressHydrationWarning>{t.nav.signIn}</span>
                 </button>
               )}
 

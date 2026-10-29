@@ -16,8 +16,14 @@ interface LanguageContextType {
 
 const LanguageContext = createContext<LanguageContextType | undefined>(undefined);
 
-export function LanguageProvider({ children }: { children: React.ReactNode }) {
-  const [language, setLanguageState] = useState<Language>("en");
+export function LanguageProvider({
+  children,
+  initialLanguage = "en",
+}: {
+  children: React.ReactNode;
+  initialLanguage?: Language;
+}) {
+  const [language, setLanguageState] = useState<Language>(initialLanguage);
   const [showOnboarding, setShowOnboarding] = useState(false);
 
   useEffect(() => {
@@ -25,6 +31,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     const storedLang = localStorage.getItem("aavora_language") as Language | null;
     if (storedLang === "en" || storedLang === "kn") {
       setLanguageState(storedLang);
+      document.cookie = `aavora_language=${storedLang}; path=/; max-age=31536000; SameSite=Lax`;
     }
 
     // Check if onboarding was previously completed

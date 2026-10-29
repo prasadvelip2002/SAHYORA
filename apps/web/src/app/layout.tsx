@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { cookies } from "next/headers";
 import { Outfit, Cormorant_Garamond } from "next/font/google";
 import "./globals.css";
 import { AuthProvider } from "@/context/AuthContext";
@@ -58,13 +59,20 @@ export const metadata: Metadata = {
 
 export const dynamic = "force-dynamic";
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const cookieStore = await cookies();
+  const initialLang = (cookieStore.get("aavora_language")?.value as "en" | "kn") || "en";
+
   return (
-    <html lang="en" className={`${sans.variable} ${serif.variable}`} suppressHydrationWarning>
+    <html
+      lang={initialLang}
+      className={`${sans.variable} ${serif.variable} ${initialLang === "kn" ? "lang-kn" : ""}`}
+      suppressHydrationWarning
+    >
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
@@ -73,9 +81,14 @@ export default function RootLayout({
           rel="stylesheet"
         />
       </head>
-      <body suppressHydrationWarning className="min-h-screen flex flex-col bg-[#F8F6F0] text-[#202722] font-sans antialiased selection:bg-[#173D32] selection:text-[#65E6B5]">
+      <body
+        suppressHydrationWarning
+        className={`min-h-screen flex flex-col bg-[#F8F6F0] text-[#202722] font-sans antialiased selection:bg-[#173D32] selection:text-[#65E6B5] ${
+          initialLang === "kn" ? "lang-kn" : ""
+        }`}
+      >
         <AuthProvider>
-          <LanguageProvider>
+          <LanguageProvider initialLanguage={initialLang}>
             <Suspense fallback={null}>
               <Navbar />
             </Suspense>
