@@ -357,7 +357,7 @@ export default function SearchWidget({
             {/* Interactive Guest Dropdown */}
             {showGuestPicker && (
               <div
-                className="absolute right-0 top-full mt-3 w-76 bg-white rounded-2xl shadow-[0_25px_60px_-15px_rgba(23,61,50,0.22)] border border-[#D8DFD9] p-4 z-50 animate-in fade-in zoom-in-95 space-y-3.5"
+                className="absolute right-0 top-full mt-3 w-76 max-w-[92vw] bg-white rounded-2xl shadow-[0_25px_60px_-15px_rgba(23,61,50,0.22)] border border-[#D8DFD9] p-4 z-50 animate-in fade-in zoom-in-95 space-y-3.5"
                 onClick={(e) => e.stopPropagation()}
               >
                 <div className="flex items-center justify-between border-b border-[#E8EFEA] pb-2">

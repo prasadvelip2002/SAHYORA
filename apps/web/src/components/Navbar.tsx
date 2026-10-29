@@ -74,8 +74,8 @@ export default function Navbar() {
             : "bg-[#F8F6F0]/90 backdrop-blur-sm border-b border-[#D8DFD9]/60"
         }`}
       >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-20 gap-3 xl:gap-8">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between h-16 sm:h-20 gap-2 sm:gap-4 xl:gap-8">
             {/* 1. Brand Logo */}
             <div className="shrink-0 flex items-center">
               <AavoraLogo variant="full" size="md" />
@@ -101,7 +101,7 @@ export default function Navbar() {
               })}
             </nav>
 
-            {/* 3. Action Group - Clean Hierarchy & Spacious Alignment */}
+            {/* 3. Action Group - 100% Mobile Responsive */}
             <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
               {/* Host Portal / List Property CTA */}
               <Link
@@ -112,7 +112,7 @@ export default function Navbar() {
                 <span suppressHydrationWarning>{isHost ? t.nav.ownerPortal : t.nav.hostCta}</span>
               </Link>
 
-              {/* Language Switcher - Slim & Crisp */}
+              {/* Language Switcher - Slim & Crisp (Fits perfectly on all screens) */}
               <div
                 suppressHydrationWarning
                 className="flex items-center bg-white/90 rounded-full p-0.5 border border-[#DCE4DF] shadow-2xs"
@@ -121,7 +121,7 @@ export default function Navbar() {
                   type="button"
                   suppressHydrationWarning
                   onClick={() => setLanguage("en")}
-                  className={`px-2.5 py-1 text-[11px] font-bold rounded-full transition-all ${
+                  className={`px-2 sm:px-2.5 py-0.5 sm:py-1 text-[10px] sm:text-[11px] font-bold rounded-full transition-all ${
                     language === "en"
                       ? "bg-[#173D32] text-white shadow-2xs"
                       : "text-[#596A61] hover:text-[#173D32]"
@@ -134,7 +134,7 @@ export default function Navbar() {
                   type="button"
                   suppressHydrationWarning
                   onClick={() => setLanguage("kn")}
-                  className={`px-2.5 py-1 text-[11px] font-bold rounded-full transition-all ${
+                  className={`px-2 sm:px-2.5 py-0.5 sm:py-1 text-[10px] sm:text-[11px] font-bold rounded-full transition-all ${
                     language === "kn"
                       ? "bg-[#173D32] text-white shadow-2xs"
                       : "text-[#596A61] hover:text-[#173D32]"
@@ -158,7 +158,7 @@ export default function Navbar() {
                 <Heart className="w-4 h-4" />
               </Link>
 
-              {/* Notifications Icon (When signed in) */}
+              {/* Notifications Icon (When signed in on desktop) */}
               {user && (
                 <Link
                   href="/account/notifications"
@@ -172,9 +172,9 @@ export default function Navbar() {
                 </Link>
               )}
 
-              {/* User Account / Sign In */}
+              {/* Desktop User Account Pill (Hidden on mobile to preserve layout) */}
               {user ? (
-                <div className="relative group">
+                <div className="relative group hidden lg:block">
                   <button
                     type="button"
                     className="flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full border border-[#DCE4DF] bg-white hover:border-[#173D32] transition-all text-xs font-bold text-[#173D32] shadow-2xs cursor-pointer"
@@ -269,17 +269,28 @@ export default function Navbar() {
                   type="button"
                   suppressHydrationWarning
                   onClick={() => setIsAuthModalOpen(true)}
-                  className="px-4.5 py-2 rounded-full bg-gradient-to-r from-[#173D32] to-[#244D3E] hover:from-[#244D3E] hover:to-[#2d6655] text-white text-xs font-bold tracking-wide shadow-sm hover:shadow-md btn-spring shimmer-hover transition-all"
+                  className="hidden sm:inline-flex px-4.5 py-2 rounded-full bg-gradient-to-r from-[#173D32] to-[#244D3E] hover:from-[#244D3E] hover:to-[#2d6655] text-white text-xs font-bold tracking-wide shadow-sm hover:shadow-md btn-spring shimmer-hover transition-all"
                 >
                   <span suppressHydrationWarning>{t.nav.signIn}</span>
                 </button>
+              )}
+
+              {/* Mobile User Avatar (When logged in on mobile) */}
+              {user && (
+                <Link
+                  href="/account/profile"
+                  className="lg:hidden w-7 h-7 rounded-full bg-[#173D32] text-[#65E6B5] flex items-center justify-center text-xs font-serif font-black shadow-inner shrink-0"
+                  title="My Profile"
+                >
+                  {user.fullName.charAt(0).toUpperCase()}
+                </Link>
               )}
 
               {/* Mobile Menu Trigger */}
               <button
                 type="button"
                 onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-                className="lg:hidden p-2 rounded-xl text-[#173D32] hover:bg-[#E8EFEA] transition-colors"
+                className="lg:hidden p-1.5 sm:p-2 rounded-xl text-[#173D32] hover:bg-[#E8EFEA] transition-colors shrink-0"
                 aria-label="Toggle Navigation Menu"
               >
                 {isMobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -290,48 +301,98 @@ export default function Navbar() {
 
         {/* Mobile Navigation Drawer */}
         {isMobileMenuOpen && (
-          <div className="lg:hidden bg-[#F8F6F0] border-b border-[#D8DFD9] px-4 pt-3 pb-6 space-y-2.5 shadow-xl animate-in slide-in-from-top-2">
-            {navLinks.map((link) => (
-              <Link
-                key={link.href}
-                href={link.href}
-                onClick={() => setIsMobileMenuOpen(false)}
-                className="block px-3 py-2.5 rounded-xl text-sm font-semibold text-[#202722] hover:bg-white hover:text-[#173D32] transition-colors"
-              >
-                {link.label}
-              </Link>
-            ))}
+          <div className="lg:hidden bg-[#F8F6F0] border-b border-[#D8DFD9] px-4 pt-3 pb-6 space-y-3 shadow-xl animate-in slide-in-from-top-2">
+            {/* If user logged in: display user card */}
+            {user ? (
+              <div className="p-3 bg-white rounded-2xl border border-[#DCE4DF] shadow-2xs flex items-center justify-between">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-full bg-[#173D32] text-[#65E6B5] flex items-center justify-center text-sm font-serif font-black shadow-inner">
+                    {user.fullName.charAt(0).toUpperCase()}
+                  </div>
+                  <div>
+                    <p className="text-xs font-bold text-[#173D32]">{user.fullName}</p>
+                    <p className="text-[10px] text-[#596A61] truncate max-w-[180px]">{user.email}</p>
+                  </div>
+                </div>
+                {isAdmin && (
+                  <Link
+                    href="/admin"
+                    onClick={() => setIsMobileMenuOpen(false)}
+                    className="px-2.5 py-1 rounded-full bg-[#0F2921] text-[#65E6B5] text-[10px] font-bold border border-emerald-700/50"
+                  >
+                    Admin
+                  </Link>
+                )}
+              </div>
+            ) : null}
 
+            {/* Navigation Links */}
+            <div className="space-y-1">
+              {navLinks.map((link) => (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className="block px-3 py-2 rounded-xl text-sm font-semibold text-[#202722] hover:bg-white hover:text-[#173D32] transition-colors"
+                >
+                  {link.label}
+                </Link>
+              ))}
+            </div>
+
+            {/* List Your Stay / Host Portal */}
             <Link
               href={isHost ? "/owner" : "/owner/onboarding"}
               onClick={() => setIsMobileMenuOpen(false)}
-              className="flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-bold text-[#173D32] bg-[#E8EFEA]"
+              className="flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-bold text-[#173D32] bg-[#E8EFEA] hover:bg-[#DCE4DF] transition-colors"
             >
-              <span>{isHost ? t.nav.ownerPortal : t.nav.hostCta}</span>
+              <span className="flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-emerald-700" />
+                {isHost ? t.nav.ownerPortal : t.nav.hostCta}
+              </span>
               <ArrowUpRight className="w-4 h-4" />
             </Link>
 
-            {user && (
-              <>
-                <div className="border-t border-[#D8DFD9] pt-2" />
+            {/* Authenticated Links */}
+            {user ? (
+              <div className="pt-2 border-t border-[#D8DFD9] space-y-1">
                 <Link
                   href="/bookings"
                   onClick={() => setIsMobileMenuOpen(false)}
-                  className="block px-3 py-2 text-xs font-medium text-[#596A61]"
+                  className="flex items-center gap-2 px-3 py-2 text-xs font-semibold text-[#415349] hover:text-[#173D32] rounded-lg hover:bg-white"
                 >
+                  <Calendar className="w-4 h-4" />
                   {t.nav.myBookings}
                 </Link>
                 <Link
                   href="/saved"
                   onClick={() => setIsMobileMenuOpen(false)}
-                  className="block px-3 py-2 text-xs font-medium text-[#596A61]"
+                  className="flex items-center gap-2 px-3 py-2 text-xs font-semibold text-[#415349] hover:text-[#173D32] rounded-lg hover:bg-white"
                 >
+                  <Heart className="w-4 h-4" />
                   {t.nav.savedStays}
                 </Link>
-              </>
-            )}
-
-            {!user && (
+                <Link
+                  href="/account/profile"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className="flex items-center gap-2 px-3 py-2 text-xs font-semibold text-[#415349] hover:text-[#173D32] rounded-lg hover:bg-white"
+                >
+                  <UserIcon className="w-4 h-4" />
+                  {t.nav.profile}
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMobileMenuOpen(false);
+                    logout();
+                  }}
+                  className="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 rounded-lg text-left transition-colors"
+                >
+                  <LogOut className="w-4 h-4" />
+                  {t.nav.signOut}
+                </button>
+              </div>
+            ) : (
               <div className="pt-2 border-t border-[#D8DFD9]">
                 <button
                   type="button"
@@ -339,7 +400,7 @@ export default function Navbar() {
                     setIsMobileMenuOpen(false);
                     setIsAuthModalOpen(true);
                   }}
-                  className="w-full py-3 px-4 rounded-xl bg-[#173D32] text-white font-bold text-sm text-center shadow-xs"
+                  className="w-full py-2.5 px-4 rounded-xl bg-[#173D32] text-white font-bold text-sm text-center shadow-xs hover:bg-[#244D3E] transition-colors"
                 >
                   {t.nav.signIn}
                 </button>

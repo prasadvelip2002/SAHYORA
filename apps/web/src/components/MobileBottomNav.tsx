@@ -50,8 +50,8 @@ export default function MobileBottomNav() {
 
   return (
     <>
-      <div className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#F8F6F0]/95 backdrop-blur-md border-t border-[#D8DFD9] shadow-lg pb-safe">
-        <nav className="flex items-center justify-around h-16 px-1">
+      <div className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#F8F6F0]/95 backdrop-blur-md border-t border-[#D8DFD9] shadow-lg pb-safe w-full max-w-full overflow-hidden">
+        <nav className="flex items-center justify-around h-16 px-1 w-full max-w-full">
           {navItems.map((item) => {
             const Icon = item.icon;
             const handleClick = (e: React.MouseEvent) => {
