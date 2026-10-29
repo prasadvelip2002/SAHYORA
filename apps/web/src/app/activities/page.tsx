@@ -25,6 +25,7 @@ import {
   Check,
   ChevronRight,
   ChevronLeft,
+  ChevronDown,
   Backpack,
   Zap,
   ArrowRight,
