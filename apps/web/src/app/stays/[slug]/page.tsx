@@ -87,27 +87,36 @@ function AutoSlidingSanctuaryGallery({
       onMouseLeave={() => setIsHovered(false)}
       className="grid grid-cols-1 md:grid-cols-3 gap-4 rounded-[32px] overflow-hidden shadow-xl bg-warm-sand/50 p-2.5 border border-white/60 select-none"
     >
-      {/* 1. Primary Full-Featured Auto-Sliding Frame */}
-      <div className="md:col-span-2 aspect-[16/10] relative overflow-hidden rounded-[26px] bg-stone-900 group/gallery">
+      {/* 1. Primary Full-Featured Auto-Transitioning Frame */}
+      <div className="md:col-span-2 aspect-[16/10] relative overflow-hidden rounded-[26px] bg-stone-950 group/gallery">
         
-        {/* Sliding Track */}
-        <div
-          className="flex w-full h-full transition-transform duration-700 ease-in-out"
-          style={{ transform: `translateX(-${currentIndex * 100}%)` }}
-        >
-          {images.map((img, idx) => (
-            <div key={idx} className="min-w-full h-full relative shrink-0">
-              <img
-                src={img.url}
-                alt={img.caption || `${propertyName} - View ${idx + 1}`}
-                className="w-full h-full object-cover group-hover/gallery:scale-103 transition-transform duration-700"
-                onError={(e) => {
-                  (e.target as HTMLImageElement).src =
-                    "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1200&q=80";
-                }}
-              />
-            </div>
-          ))}
+        {/* Cinematic Crossfade Transition Stack (No Sliding) */}
+        <div className="relative w-full h-full overflow-hidden">
+          {images.map((img, idx) => {
+            const isActive = currentIndex === idx;
+            return (
+              <div
+                key={idx}
+                className={`absolute inset-0 transition-opacity duration-1000 ease-in-out ${
+                  isActive
+                    ? "opacity-100 z-[1] pointer-events-auto"
+                    : "opacity-0 z-0 pointer-events-none"
+                }`}
+              >
+                <img
+                  src={img.url}
+                  alt={img.caption || `${propertyName} - View ${idx + 1}`}
+                  className={`w-full h-full object-cover transition-transform duration-[6000ms] ease-out ${
+                    isActive ? "scale-105" : "scale-100"
+                  }`}
+                  onError={(e) => {
+                    (e.target as HTMLImageElement).src =
+                      "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1200&q=80";
+                  }}
+                />
+              </div>
+            );
+          })}
         </div>
 
         {/* Ambient Gradient Vignette */}
@@ -186,9 +195,10 @@ function AutoSlidingSanctuaryGallery({
           className="relative aspect-[16/10] overflow-hidden rounded-[26px] bg-stone-900 group/sec cursor-pointer border border-white/30 shadow-sm"
         >
           <img
+            key={nextItem1.url}
             src={nextItem1.url}
             alt={nextItem1.caption || `${propertyName} Preview`}
-            className="w-full h-full object-cover group-hover/sec:scale-106 transition-transform duration-700"
+            className="w-full h-full object-cover group-hover/sec:scale-106 transition-all duration-1000 ease-in-out animate-in fade-in"
             onError={(e) => {
               (e.target as HTMLImageElement).src =
                 "https://images.unsplash.com/photo-1544644181-1484b3fdfc62?auto=format&fit=crop&w=800&q=80";
@@ -213,9 +223,10 @@ function AutoSlidingSanctuaryGallery({
           className="relative aspect-[16/10] overflow-hidden rounded-[26px] bg-stone-900 group/sec cursor-pointer border border-white/30 shadow-sm"
         >
           <img
+            key={nextItem2.url}
             src={nextItem2.url}
             alt={nextItem2.caption || `${propertyName} Preview`}
-            className="w-full h-full object-cover group-hover/sec:scale-106 transition-transform duration-700"
+            className="w-full h-full object-cover group-hover/sec:scale-106 transition-all duration-1000 ease-in-out animate-in fade-in"
             onError={(e) => {
               (e.target as HTMLImageElement).src =
                 "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=800&q=80";

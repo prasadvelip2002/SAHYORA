@@ -638,24 +638,31 @@ function CompactActivitySlider({
       onMouseLeave={() => setIsHovered(false)}
       className="relative w-full aspect-[16/10] overflow-hidden rounded-2xl bg-stone-900 group/slider select-none"
     >
-      {/* Sliding Image Track with Smooth Motion */}
-      <div
-        className="flex w-full h-full transition-transform duration-700 ease-in-out"
-        style={{ transform: `translateX(-${currentIndex * 100}%)` }}
-      >
-        {images.map((imgUrl, i) => (
-          <div key={i} className="min-w-full h-full relative shrink-0">
-            <img
-              src={imgUrl}
-              alt={`${title} - ${i + 1}`}
-              className="w-full h-full object-cover group-hover/slider:scale-105 transition-transform duration-700"
-              onError={(e) => {
-                (e.target as HTMLImageElement).src =
-                  "https://images.unsplash.com/photo-1544551763-46a013bb70d5?auto=format&fit=crop&w=800&q=80";
-              }}
-            />
-          </div>
-        ))}
+      {/* Cinematic Crossfade Transition Stack (No Sliding) */}
+      <div className="relative w-full h-full overflow-hidden">
+        {images.map((imgUrl, i) => {
+          const isActive = currentIndex === i;
+          return (
+            <div
+              key={i}
+              className={`absolute inset-0 transition-opacity duration-1000 ease-in-out ${
+                isActive ? "opacity-100 z-[1]" : "opacity-0 z-0 pointer-events-none"
+              }`}
+            >
+              <img
+                src={imgUrl}
+                alt={`${title} - ${i + 1}`}
+                className={`w-full h-full object-cover transition-transform duration-[6000ms] ease-out ${
+                  isActive ? "scale-105" : "scale-100"
+                }`}
+                onError={(e) => {
+                  (e.target as HTMLImageElement).src =
+                    "https://images.unsplash.com/photo-1544551763-46a013bb70d5?auto=format&fit=crop&w=800&q=80";
+                }}
+              />
+            </div>
+          );
+        })}
       </div>
 
       {/* Cinematic Vignette */}

@@ -118,29 +118,35 @@ export default function PropertyCard({ property, isSavedInitial = false, querySt
         onMouseLeave={() => setIsHovered(false)}
         className="group relative bg-white rounded-[26px] border border-[#D8DFD9] overflow-hidden shadow-[0_4px_25px_rgba(23,61,50,0.05)] hover:shadow-[0_20px_45px_-10px_rgba(23,61,50,0.14)] transition-all duration-300 flex flex-col luxury-card"
       >
-        {/* 1. Automatic Sliding Image Deck Container */}
+        {/* 1. Automatic Transition Image Deck Container */}
         <div className="relative aspect-[16/10] w-full overflow-hidden block bg-[#E8EFEA]/60 select-none">
           
-          {/* Sliding Track */}
-          <Link
-            href={stayUrl}
-            className="flex w-full h-full transition-transform duration-700 ease-in-out"
-            style={{ transform: `translateX(-${currentImgIndex * 100}%)` }}
-          >
-            {propertyGallery.map((imgSrc, idx) => (
-              <div key={idx} className="min-w-full h-full relative shrink-0">
-                <img
-                  src={imgSrc}
-                  alt={`${property.name} - ${idx + 1}`}
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out"
-                  loading="lazy"
-                  onError={(e) => {
-                    (e.target as HTMLImageElement).src =
-                      "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80";
-                  }}
-                />
-              </div>
-            ))}
+          {/* Cinematic Crossfade Transition Stack (No Sliding) */}
+          <Link href={stayUrl} className="relative w-full h-full block overflow-hidden bg-stone-900">
+            {propertyGallery.map((imgSrc, idx) => {
+              const isActive = currentImgIndex === idx;
+              return (
+                <div
+                  key={idx}
+                  className={`absolute inset-0 transition-opacity duration-1000 ease-in-out ${
+                    isActive ? "opacity-100 z-[1]" : "opacity-0 z-0 pointer-events-none"
+                  }`}
+                >
+                  <img
+                    src={imgSrc}
+                    alt={`${property.name} - ${idx + 1}`}
+                    className={`w-full h-full object-cover transition-transform duration-[6000ms] ease-out ${
+                      isActive ? "scale-105" : "scale-100"
+                    }`}
+                    loading="lazy"
+                    onError={(e) => {
+                      (e.target as HTMLImageElement).src =
+                        "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80";
+                    }}
+                  />
+                </div>
+              );
+            })}
           </Link>
 
           {/* Vignette Layer for Text Legibility */}
