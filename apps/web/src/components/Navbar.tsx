@@ -80,21 +80,21 @@ export default function Navbar() {
         }`}
       >
         <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16 sm:h-20 gap-2 sm:gap-4 xl:gap-8">
+          <div className="flex items-center justify-between h-16 sm:h-20 gap-2 sm:gap-3 lg:gap-4">
             {/* 1. Brand Logo */}
             <div className="shrink-0 flex items-center">
               <AavoraLogo variant="full" size="md" />
             </div>
 
             {/* 2. Desktop Navigation Capsule - Uncongested & Professional */}
-            <nav className="hidden lg:flex items-center gap-0.5 xl:gap-1.5 bg-white/95 p-1.5 rounded-full border border-[#DCE4DF] shadow-[0_2px_12px_rgba(23,61,50,0.04)] backdrop-blur-md shrink-0">
+            <nav className="hidden lg:flex items-center gap-0.5 xl:gap-1 bg-white/95 p-1 rounded-full border border-[#DCE4DF] shadow-[0_2px_12px_rgba(23,61,50,0.04)] backdrop-blur-md shrink-0">
               {navLinks.map((link) => {
                 const isActive = pathname === link.href || (link.href !== "/" && pathname.startsWith(link.href));
                 return (
                   <Link
                     key={link.href}
                     href={link.href}
-                    className={`px-3.5 xl:px-4.5 py-2 rounded-full text-[12.5px] xl:text-[13px] font-semibold whitespace-nowrap tracking-normal transition-all duration-200 select-none ${
+                    className={`px-3 xl:px-3.5 py-1.5 rounded-full text-[12px] xl:text-[12.5px] font-semibold whitespace-nowrap tracking-normal transition-all duration-200 select-none ${
                       isActive
                         ? "bg-[#173D32] text-white shadow-xs font-bold"
                         : "text-[#415349] hover:text-[#173D32] hover:bg-[#173D32]/6"
@@ -107,11 +107,11 @@ export default function Navbar() {
             </nav>
 
             {/* 3. Action Group - 100% Mobile Responsive */}
-            <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+            <div className="flex items-center gap-1 sm:gap-2 shrink-0">
               {/* Host Portal / List Property CTA */}
               <Link
                 href={isHost ? "/owner" : "/owner/onboarding"}
-                className="hidden xl:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold text-[#173D32] hover:bg-[#173D32]/8 transition-all btn-spring whitespace-nowrap"
+                className="hidden 2xl:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-[#173D32] hover:bg-[#173D32]/8 transition-all btn-spring whitespace-nowrap"
               >
                 <Sparkles className="w-3.5 h-3.5 text-emerald-700" />
                 <span suppressHydrationWarning>{isHost ? t.nav.ownerPortal : t.nav.hostCta}</span>
@@ -188,20 +188,20 @@ export default function Navbar() {
                 </Link>
               )}
 
-              {/* User Account Pill (Visible on sm and desktop) */}
+              {/* User Account Pill (Always neatly aligned and visible) */}
               {user ? (
-                <div className="relative group hidden sm:block shrink-0">
+                <div className="relative group shrink-0">
                   <button
                     type="button"
-                    className="flex items-center gap-1.5 sm:gap-2 pl-1.5 pr-2.5 sm:pr-3 py-1 rounded-full border border-[#DCE4DF] bg-white hover:border-[#173D32] transition-all text-xs font-bold text-[#173D32] shadow-2xs cursor-pointer shrink-0"
+                    className="flex items-center gap-1.5 sm:gap-2 pl-1.5 pr-2.5 sm:pr-3 py-1 rounded-full border border-[#DCE4DF] bg-white hover:border-[#173D32] transition-all text-xs font-bold text-[#173D32] shadow-2xs hover:shadow-xs cursor-pointer shrink-0"
                   >
-                    <div className="w-7 h-7 rounded-full bg-[#173D32] text-[#65E6B5] flex items-center justify-center text-xs font-serif font-black shadow-inner">
+                    <div className="w-7 h-7 rounded-full bg-[#173D32] text-[#65E6B5] flex items-center justify-center text-xs font-serif font-black shadow-inner shrink-0">
                       {user.fullName.charAt(0).toUpperCase()}
                     </div>
-                    <span className="whitespace-nowrap font-bold text-[#173D32]">
+                    <span className="font-bold text-[#173D32] text-xs max-w-[75px] sm:max-w-[100px] truncate">
                       {user.fullName.split(" ")[0]}
                     </span>
-                    <ChevronDown className="w-3.5 h-3.5 text-[#596A61] group-hover:rotate-180 transition-transform duration-200" />
+                    <ChevronDown className="w-3.5 h-3.5 text-[#596A61] group-hover:rotate-180 transition-transform duration-200 shrink-0" />
                   </button>
 
                   {/* Dropdown Menu */}
@@ -305,17 +305,6 @@ export default function Navbar() {
                 >
                   <span suppressHydrationWarning>{t.nav.signIn}</span>
                 </button>
-              )}
-
-              {/* Mobile User Avatar (When logged in on mobile < sm) */}
-              {user && (
-                <Link
-                  href="/account/profile"
-                  className="sm:hidden w-7 h-7 rounded-full bg-[#173D32] text-[#65E6B5] flex items-center justify-center text-xs font-serif font-black shadow-inner shrink-0"
-                  title="My Profile"
-                >
-                  {user.fullName.charAt(0).toUpperCase()}
-                </Link>
               )}
 
               {/* Mobile Menu Trigger */}
