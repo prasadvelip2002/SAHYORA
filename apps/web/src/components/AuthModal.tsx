@@ -1,9 +1,10 @@
 "use client";
 
 import React, { useState } from "react";
+import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { useLanguage } from "@/context/LanguageContext";
-import { X, Sparkles, AlertCircle, Loader2 } from "lucide-react";
+import { X, Sparkles, AlertCircle, Loader2, ShieldCheck } from "lucide-react";
 import { AavoraMark } from "@/components/AavoraLogo";
 
 interface AuthModalProps {
@@ -13,6 +14,7 @@ interface AuthModalProps {
 }
 
 export default function AuthModal({ isOpen, onClose, initialMode = "login" }: AuthModalProps) {
+  const router = useRouter();
   const { login, register } = useAuth();
   const { language, t } = useLanguage();
   const [tab, setTab] = useState<"login" | "register">(initialMode);
@@ -33,9 +35,13 @@ export default function AuthModal({ isOpen, onClose, initialMode = "login" }: Au
 
     try {
       if (tab === "login") {
-        await login(email, password);
+        const loggedInUser = await login(email, password);
+        onClose();
+        if (loggedInUser && (loggedInUser.role === "PlatformAdmin" || (loggedInUser as any).role === "Admin")) {
+          router.push("/admin");
+        }
       } else {
-        await register({
+        const loggedInUser = await register({
           email,
           password,
           fullName,
@@ -43,8 +49,11 @@ export default function AuthModal({ isOpen, onClose, initialMode = "login" }: Au
           role,
           preferredLanguage: language,
         });
+        onClose();
+        if (loggedInUser && (loggedInUser.role === "PlatformAdmin" || (loggedInUser as any).role === "Admin")) {
+          router.push("/admin");
+        }
       }
-      onClose();
     } catch (err: any) {
       setError(err.message || "Authentication failed. Please verify your details.");
     } finally {
@@ -53,6 +62,7 @@ export default function AuthModal({ isOpen, onClose, initialMode = "login" }: Au
   };
 
   const fillDemoAccount = (demoEmail: string, demoPass: string) => {
+    setTab("login");
     setEmail(demoEmail);
     setPassword(demoPass);
     setError(null);
@@ -83,13 +93,29 @@ export default function AuthModal({ isOpen, onClose, initialMode = "login" }: Au
           </p>
         </div>
 
-        {/* Demo Fast-Fill Selector (For Quick Pair Testing) */}
+        {/* Demo Fast-Fill Selector */}
         <div className="mb-6 p-3.5 bg-[#EBF1ED]/80 rounded-2xl border border-[#D5E0D8]">
-          <div className="flex items-center gap-1.5 text-xs font-bold text-[#1B3B2B] mb-2">
-            <Sparkles className="w-4 h-4 text-amber-600" />
-            {t.auth.quickDemo}
+          <div className="flex items-center justify-between text-xs font-bold text-[#1B3B2B] mb-2">
+            <span className="flex items-center gap-1.5">
+              <Sparkles className="w-4 h-4 text-amber-600" />
+              {t.auth.quickDemo}
+            </span>
+            <span className="text-[10px] uppercase font-bold tracking-wider text-[#173D32] bg-emerald-100/80 px-2 py-0.5 rounded-full">
+              Instant Access
+            </span>
           </div>
           <div className="grid grid-cols-2 gap-2 text-xs">
+            <button
+              type="button"
+              onClick={() => fillDemoAccount("superadmin@aavora.in", "Admin@123456")}
+              className="col-span-2 px-3 py-2 bg-gradient-to-r from-[#0F2921] to-[#173D32] text-white hover:from-[#173D32] hover:to-[#235344] rounded-xl font-bold text-left border border-emerald-800 shadow-sm transition-all flex items-center justify-between"
+            >
+              <span className="flex items-center gap-1.5">
+                <ShieldCheck className="w-4 h-4 text-[#65E6B5]" />
+                🛡️ Super Admin (Full Control)
+              </span>
+              <span className="text-[10px] text-emerald-300 font-mono font-medium">PlatformAdmin</span>
+            </button>
             <button
               type="button"
               onClick={() => fillDemoAccount("customer@aavora.in", "Customer@123456")}
@@ -109,14 +135,14 @@ export default function AuthModal({ isOpen, onClose, initialMode = "login" }: Au
               onClick={() => fillDemoAccount("kaliwilderness@aavora.in", "Owner@123456")}
               className="px-2.5 py-1.5 bg-white hover:bg-[#D5E0D8] rounded-xl font-medium text-left text-[#1A201C] border border-[#D5E0D8]/80 transition-colors"
             >
-              🌿 Host (Pooja - Retreat)
+              🌿 Host (Pooja - Kali)
             </button>
             <button
               type="button"
               onClick={() => fillDemoAccount("admin@aavora.in", "Admin@123456")}
               className="px-2.5 py-1.5 bg-white hover:bg-[#D5E0D8] rounded-xl font-medium text-left text-[#1A201C] border border-[#D5E0D8]/80 transition-colors"
             >
-              🛡️ Platform Admin
+              ⚙️ Platform Admin
             </button>
           </div>
         </div>
@@ -239,7 +265,7 @@ export default function AuthModal({ isOpen, onClose, initialMode = "login" }: Au
           <button
             type="submit"
             disabled={isSubmitting}
-            className="w-full mt-2 py-3 px-4 bg-[#1B3B2B] hover:bg-[#12261C] text-white font-bold rounded-2xl shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-70"
+            className="w-full mt-2 py-3 px-4 bg-[#1B3B2B] hover:bg-[#12261C] text-white font-bold rounded-2xl shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-70 cursor-pointer"
           >
             {isSubmitting ? (
               <>
@@ -259,4 +285,3 @@ export default function AuthModal({ isOpen, onClose, initialMode = "login" }: Au
 }
 
 export { AuthModal };
-

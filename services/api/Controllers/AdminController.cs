@@ -277,6 +277,30 @@ public class AdminController : ControllerBase
         return Ok(reviews);
     }
 
+    [HttpPut("properties/{id}/featured")]
+    public async Task<ActionResult> TogglePropertyFeatured(Guid id)
+    {
+        var property = await _db.Properties.FindAsync(id);
+        if (property == null) return NotFound();
+
+        property.IsFeatured = !property.IsFeatured;
+        await _db.SaveChangesAsync();
+
+        return Ok(new { isFeatured = property.IsFeatured, message = $"Property featured status updated to {property.IsFeatured}." });
+    }
+
+    [HttpPut("bookings/{id}/status")]
+    public async Task<ActionResult> UpdateBookingStatus(Guid id, [FromBody] UpdateBookingStatusRequest req)
+    {
+        var booking = await _db.Bookings.FindAsync(id);
+        if (booking == null) return NotFound();
+
+        booking.Status = req.Status;
+        await _db.SaveChangesAsync();
+
+        return Ok(new { message = $"Booking status updated to {req.Status}." });
+    }
+
     [HttpPut("reviews/{id}/moderation")]
     public async Task<ActionResult> ModerateReview(Guid id, [FromBody] ModerationRequest req)
     {
@@ -292,3 +316,5 @@ public class AdminController : ControllerBase
 
 public record UpdateUserRoleRequest(string Role);
 
+
+public record UpdateBookingStatusRequest(string Status);

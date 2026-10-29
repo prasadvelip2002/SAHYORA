@@ -229,10 +229,15 @@ export default function Navbar() {
                     {isAdmin && (
                       <Link
                         href="/admin"
-                        className="flex items-center gap-2.5 px-3 py-2 text-xs text-purple-900 bg-purple-50 hover:bg-purple-100 rounded-xl font-bold mt-1"
+                        className="flex items-center justify-between px-3 py-2 text-xs text-white bg-gradient-to-r from-[#0F2921] to-[#173D32] hover:from-[#173D32] hover:to-[#225546] rounded-xl font-bold mt-1 shadow-xs border border-emerald-800/40"
                       >
-                        <ShieldAlert className="w-4 h-4 text-purple-700" />
-                        {t.nav.adminPortal}
+                        <span className="flex items-center gap-2">
+                          <ShieldAlert className="w-4 h-4 text-[#65E6B5]" />
+                          Super Admin Portal
+                        </span>
+                        <span className="text-[9px] bg-emerald-400/20 text-[#65E6B5] px-1.5 py-0.5 rounded font-mono">
+                          LIVE
+                        </span>
                       </Link>
                     )}
 

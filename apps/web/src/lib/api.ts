@@ -430,3 +430,15 @@ export async function moderateAdminReview(id: string, status: string): Promise<{
   });
 }
 
+export async function toggleAdminPropertyFeatured(id: string): Promise<{ isFeatured: boolean; message: string }> {
+  return request<{ isFeatured: boolean; message: string }>(`/admin/properties/${id}/featured`, {
+    method: "PUT",
+  });
+}
+
+export async function updateAdminBookingStatus(id: string, status: string): Promise<{ message: string }> {
+  return request<{ message: string }>(`/admin/bookings/${id}/status`, {
+    method: "PUT",
+    body: JSON.stringify({ status }),
+  });
+}
