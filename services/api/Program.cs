@@ -165,6 +165,7 @@ var healthResult = () => Results.Ok(new
     version = "1.0.0"
 });
 
+app.MapGet("/", () => Results.Redirect("/swagger"));
 app.MapGet("/health", healthResult);
 app.MapGet("/api/v1/health", healthResult);
 
