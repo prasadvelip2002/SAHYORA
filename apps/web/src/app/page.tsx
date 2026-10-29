@@ -37,6 +37,7 @@ import {
   PhoneCall,
   SlidersHorizontal,
   ChevronDown,
+  ChevronLeft,
   ArrowUpRight,
   Volume2,
   VolumeX,
@@ -395,6 +396,372 @@ function AutoSlideExperienceCard({
   );
 }
 
+// -------------------------------------------------------------
+// BESPOKE ADVENTURE ARCUATE / FANNED DECK COMPONENT
+// Inspired by @uiuxikbal modern travel landing design
+// -------------------------------------------------------------
+function FannedCategoryDeck({
+  categories,
+  title,
+  subtitle,
+  badge,
+  viewAllText,
+  isKn,
+}: {
+  categories: {
+    title: string;
+    subtitle: string;
+    badge: string;
+    href: string;
+    images: string[];
+    icon: any;
+  }[];
+  title: string;
+  subtitle: string;
+  badge: string;
+  viewAllText: string;
+  isKn: boolean;
+}) {
+  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+
+  // Arched fan angles and vertical shifts (5 cards: -6°, -3°, 0°, 3°, 6°)
+  const cardTransforms = [
+    { rotate: "-rotate-6 md:-rotate-4", translateY: "md:translate-y-4", scale: "scale-95" },
+    { rotate: "-rotate-3 md:-rotate-2", translateY: "md:translate-y-1", scale: "scale-100" },
+    { rotate: "rotate-0", translateY: "md:-translate-y-2", scale: "scale-105 z-10 shadow-2xl" },
+    { rotate: "rotate-3 md:rotate-2", translateY: "md:translate-y-1", scale: "scale-100" },
+    { rotate: "rotate-6 md:rotate-4", translateY: "md:translate-y-4", scale: "scale-95" },
+  ];
+
+  return (
+    <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full py-4">
+      {/* Header with script cursive badge like @uiuxikbal */}
+      <div className="text-center max-w-xl mx-auto mb-8 sm:mb-12 space-y-1.5">
+        <span className="font-serif italic text-base sm:text-xl text-emerald-800 tracking-wide font-normal block">
+          {isKn ? "ನಿಮಗಾಗಿ ಆಯ್ದ ಅದ್ಭುತ ನಿಸರ್ಗ ತಾಣಗಳು" : "Wonderful Place For You"}
+        </span>
+        <h2 className="text-2xl sm:text-4xl lg:text-5xl font-serif font-black tracking-tight text-[#202722]">
+          {isKn ? "ನಿಸರ್ಗಧಾಮಗಳ ವಿಭಾಗಗಳು" : "Tour Categories"}
+        </h2>
+        <div className="w-16 h-0.5 bg-gradient-to-r from-transparent via-[#173D32] to-transparent mx-auto mt-2" />
+      </div>
+
+      {/* Fanned Arc Card Deck */}
+      <div className="relative">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:flex lg:items-center lg:justify-center gap-4 lg:gap-5 py-4">
+          {categories.slice(0, 5).map((cat, idx) => {
+            const transform = cardTransforms[idx % cardTransforms.length];
+            const Icon = cat.icon;
+            const isHovered = hoveredIdx === idx;
+
+            return (
+              <Link
+                key={cat.title}
+                href={cat.href}
+                onMouseEnter={() => setHoveredIdx(idx)}
+                onMouseLeave={() => setHoveredIdx(null)}
+                className={`group relative rounded-[28px] overflow-hidden aspect-[4/5] sm:aspect-[4/5] lg:w-56 lg:h-72 p-5 border border-[#D8DFD9]/80 transition-all duration-500 ease-out cursor-pointer flex flex-col justify-between ${
+                  transform.rotate
+                } ${transform.translateY} ${
+                  isHovered
+                    ? "!rotate-0 !scale-110 !-translate-y-4 !z-30 shadow-[0_30px_60px_-15px_rgba(23,61,50,0.3)] border-[#173D32]"
+                    : transform.scale + " shadow-md hover:shadow-xl"
+                }`}
+              >
+                {/* Image */}
+                <div className="absolute inset-0 z-0">
+                  <img
+                    src={cat.images[0]}
+                    alt={cat.title}
+                    className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700 ease-out"
+                    onError={(e) => {
+                      (e.target as HTMLImageElement).src =
+                        "https://images.unsplash.com/photo-1544644181-1484b3fdfc62?auto=format&fit=crop&w=600&q=80";
+                    }}
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#0A1B14]/95 via-[#0A1B14]/35 to-black/20 group-hover:from-[#0A1B14]/98 transition-colors duration-300" />
+                </div>
+
+                {/* Top Badge & Icon */}
+                <div className="relative z-10 flex items-center justify-between">
+                  <span className="text-[9px] font-extrabold uppercase tracking-widest px-2.5 py-0.5 rounded-full bg-white/20 backdrop-blur-md text-white border border-white/25 shadow-xs">
+                    {cat.badge}
+                  </span>
+                  <div className="w-8 h-8 rounded-full bg-white/20 backdrop-blur-md text-white flex items-center justify-center group-hover:bg-[#65E6B5] group-hover:text-[#173D32] transition-all duration-300 shadow-sm">
+                    <Icon className="w-4 h-4" />
+                  </div>
+                </div>
+
+                {/* Bottom Content */}
+                <div className="relative z-10 space-y-1">
+                  <h3 className="text-sm sm:text-base font-serif font-bold text-white group-hover:text-[#65E6B5] transition-colors leading-snug">
+                    {cat.title}
+                  </h3>
+                  <p className="text-[11px] text-white/80 line-clamp-1 font-light">
+                    {cat.subtitle}
+                  </p>
+                  <div className="pt-1 flex items-center gap-1 text-[11px] font-bold text-[#65E6B5] group-hover:text-white transition-colors">
+                    <span>{isKn ? "ವಿವರ ನೋಡಿ" : "Read More"}</span>
+                    <ArrowRight className="w-3 h-3 group-hover:translate-x-1 transition-transform" />
+                  </div>
+                </div>
+              </Link>
+            );
+          })}
+        </div>
+
+        {/* Carousel indicator dots */}
+        <div className="flex items-center justify-center gap-1.5 pt-6">
+          {[0, 1, 2, 3, 4].map((i) => (
+            <span
+              key={i}
+              className={`h-1.5 rounded-full transition-all duration-300 ${
+                i === 2 ? "w-6 bg-[#173D32]" : "w-1.5 bg-[#D8DFD9]"
+              }`}
+            />
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+// -------------------------------------------------------------
+// BESPOKE 3D COVER FLOW DESTINATION SHOWCASE COMPONENT
+// Inspired by @uiuxikbal "Top Destination" 3D Cover Flow layout
+// -------------------------------------------------------------
+function CoverFlowDestinationShowcase({
+  destinations,
+  title,
+  subtitle,
+  badge,
+  exploreLabel,
+  isKn,
+}: {
+  destinations: {
+    slug: string;
+    name: string;
+    district: string;
+    description: string;
+    propertiesCount: string;
+    images: string[];
+    isLaunchHub?: boolean;
+  }[];
+  title: string;
+  subtitle: string;
+  badge: string;
+  exploreLabel: string;
+  isKn: boolean;
+}) {
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [selectedFilter, setSelectedFilter] = useState("all");
+
+  const filterTabs = [
+    { id: "all", label: isKn ? "ಎಲ್ಲ" : "All" },
+    { id: "joida", label: isKn ? "ಜೋಯಿಡಾ" : "Joida" },
+    { id: "dandeli", label: isKn ? "ದಾಂಡೇಲಿ" : "Dandeli" },
+    { id: "gokarna", label: isKn ? "ಗೋಕರ್ಣ" : "Gokarna" },
+    { id: "karwar", label: isKn ? "ಕಾರವಾರ" : "Karwar" },
+  ];
+
+  const handleFilterClick = (filterId: string) => {
+    setSelectedFilter(filterId);
+    if (filterId === "all") {
+      setActiveIndex(0);
+    } else {
+      const foundIdx = destinations.findIndex(
+        (d) => d.slug.toLowerCase() === filterId.toLowerCase()
+      );
+      if (foundIdx !== -1) setActiveIndex(foundIdx);
+    }
+  };
+
+  const handlePrev = () => {
+    setActiveIndex((prev) => (prev === 0 ? destinations.length - 1 : prev - 1));
+  };
+
+  const handleNext = () => {
+    setActiveIndex((prev) => (prev === destinations.length - 1 ? 0 : prev + 1));
+  };
+
+  return (
+    <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full py-6">
+      {/* Header matching @uiuxikbal design: Cursive subtitle + Title on left, filter pills on right */}
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10 pb-4 border-b border-[#D8DFD9]/60">
+        <div>
+          <span className="font-serif italic text-base sm:text-xl text-emerald-800 tracking-wide font-normal block mb-0.5">
+            {isKn ? "ಪ್ರಮುಖ ತಾಣಗಳು" : "Top Destination"}
+          </span>
+          <h2 className="text-2xl sm:text-4xl lg:text-5xl font-serif font-black tracking-tight text-[#202722]">
+            {isKn ? "ಉತ್ತಮ ಪ್ರಾದೇಶಿಕ ನಿಸರ್ಗಧಾಮಗಳು" : "Top Regional Sanctuaries"}
+          </h2>
+        </div>
+
+        {/* Destination Filter Tabs */}
+        <div className="flex flex-wrap items-center gap-1.5 bg-white p-1 rounded-full border border-[#D8DFD9] shadow-2xs">
+          {filterTabs.map((tab) => {
+            const isActive =
+              selectedFilter === tab.id ||
+              (selectedFilter === "all" && destinations[activeIndex]?.slug === tab.id);
+
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => handleFilterClick(tab.id)}
+                className={`px-4 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
+                  isActive
+                    ? "bg-[#173D32] text-[#65E6B5] shadow-xs"
+                    : "text-[#596A61] hover:text-[#173D32] hover:bg-[#F8F6F0]"
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* 3D COVER FLOW SLIDER CONTAINER */}
+      <div className="relative py-8 overflow-hidden">
+        {/* Navigation Arrow Left */}
+        <button
+          type="button"
+          onClick={handlePrev}
+          aria-label="Previous Destination"
+          className="absolute left-2 sm:left-4 top-1/2 -translate-y-1/2 z-30 w-11 h-11 rounded-full bg-white/95 text-[#173D32] hover:bg-[#173D32] hover:text-[#65E6B5] shadow-xl border border-[#D8DFD9] flex items-center justify-center transition-all hover:scale-110 active:scale-95 cursor-pointer"
+        >
+          <ChevronLeft className="w-5 h-5" />
+        </button>
+
+        {/* Navigation Arrow Right */}
+        <button
+          type="button"
+          onClick={handleNext}
+          aria-label="Next Destination"
+          className="absolute right-2 sm:right-4 top-1/2 -translate-y-1/2 z-30 w-11 h-11 rounded-full bg-white/95 text-[#173D32] hover:bg-[#173D32] hover:text-[#65E6B5] shadow-xl border border-[#D8DFD9] flex items-center justify-center transition-all hover:scale-110 active:scale-95 cursor-pointer"
+        >
+          <ChevronRight className="w-5 h-5" />
+        </button>
+
+        {/* Cover Flow Deck Track */}
+        <div className="flex items-center justify-center min-h-[460px] sm:min-h-[520px] relative px-4">
+          {destinations.map((dest, idx) => {
+            const count = destinations.length;
+            // Calculate distance from activeIndex with circular wrap
+            let diff = idx - activeIndex;
+            if (diff > count / 2) diff -= count;
+            if (diff < -count / 2) diff += count;
+
+            const isCenter = diff === 0;
+            const isImmediateNeighbor = Math.abs(diff) === 1;
+            const isVisible = Math.abs(diff) <= 2;
+
+            if (!isVisible) return null;
+
+            // Compute 3D translation & scale
+            const translateX = diff * 220; // 220px offset
+            const scale = isCenter ? 1.08 : isImmediateNeighbor ? 0.88 : 0.76;
+            const opacity = isCenter ? 1 : isImmediateNeighbor ? 0.65 : 0.35;
+            const zIndex = isCenter ? 25 : 20 - Math.abs(diff);
+
+            return (
+              <div
+                key={dest.slug}
+                onClick={() => setActiveIndex(idx)}
+                style={{
+                  transform: `translateX(${translateX}px) scale(${scale})`,
+                  opacity,
+                  zIndex,
+                }}
+                className={`absolute transition-all duration-700 ease-out cursor-pointer ${
+                  isCenter ? "pointer-events-auto" : "hover:opacity-85"
+                }`}
+              >
+                <div
+                  className={`relative w-[270px] sm:w-[320px] md:w-[360px] aspect-[9/13.5] rounded-[36px] overflow-hidden bg-stone-900 border transition-all duration-500 flex flex-col justify-between p-6 sm:p-7 ${
+                    isCenter
+                      ? "shadow-[0_30px_70px_-15px_rgba(23,61,50,0.45)] border-white/60 ring-4 ring-[#173D32]/10"
+                      : "shadow-lg border-white/20"
+                  }`}
+                >
+                  {/* Photo */}
+                  <img
+                    src={dest.images[0]}
+                    alt={dest.name}
+                    className={`absolute inset-0 w-full h-full object-cover transition-transform duration-1000 ${
+                      isCenter ? "scale-105" : "scale-100"
+                    }`}
+                    onError={(e) => {
+                      (e.target as HTMLImageElement).src =
+                        "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=800&q=80";
+                    }}
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#0A1B14]/98 via-[#0A1B14]/40 to-black/25" />
+
+                  {/* Top Bar: District & Stays Count */}
+                  <div className="relative z-10 flex items-center justify-between">
+                    <span className="text-[10px] font-black uppercase tracking-widest px-3 py-1 rounded-full bg-white/20 backdrop-blur-md text-white border border-white/20">
+                      {dest.district}
+                    </span>
+                    <span className="text-[10px] font-mono font-bold px-3 py-1 rounded-full bg-[#173D32] text-[#65E6B5] border border-[#65E6B5]/30">
+                      {dest.propertiesCount}
+                    </span>
+                  </div>
+
+                  {/* Middle: Floating Interactive Pill on Center Card */}
+                  {isCenter && (
+                    <div className="relative z-10 flex items-center justify-center my-auto pointer-events-none">
+                      <div className="px-4 py-1.5 rounded-full bg-black/50 backdrop-blur-md border border-white/30 text-[10px] font-mono font-bold uppercase tracking-widest text-[#65E6B5] shadow-xl flex items-center gap-2 animate-pulse">
+                        <span>&lt;</span>
+                        <span>{isKn ? "ಸ್ವೈಪ್ / ಆಯ್ಕೆ" : "SWIPE / DRAG"}</span>
+                        <span>&gt;</span>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Bottom Content */}
+                  <div className="relative z-10 space-y-2">
+                    <h3 className="text-2xl sm:text-3xl font-serif font-black text-white leading-tight">
+                      {dest.name}
+                    </h3>
+                    <p className="text-xs text-stone-300 line-clamp-2 leading-relaxed font-light">
+                      {dest.description}
+                    </p>
+
+                    <Link
+                      href={`/destinations/${dest.slug}`}
+                      className="mt-3 inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#65E6B5] hover:bg-white text-[#0A1B14] text-xs font-bold shadow-md transition-all hover:scale-105 active:scale-95"
+                    >
+                      <span>{exploreLabel}</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </Link>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Carousel Progress Indicators */}
+        <div className="flex items-center justify-center gap-2 pt-6">
+          {destinations.map((_, i) => (
+            <button
+              key={i}
+              type="button"
+              onClick={() => setActiveIndex(i)}
+              aria-label={`Go to slide ${i + 1}`}
+              className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
+                i === activeIndex ? "w-8 bg-[#173D32]" : "w-2 bg-[#D8DFD9] hover:bg-[#596A61]"
+              }`}
+            />
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export default function HomePage() {
   const { t, formatPrice, language } = useLanguage();
   const [destinations, setDestinations] = useState<Destination[]>([]);
@@ -686,6 +1053,24 @@ export default function HomePage() {
               {t.home.heroSubtitle}
             </p>
 
+            {/* Twin Action CTA Pills (Inspired by @uiuxikbal adventure landing) */}
+            <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+              <Link
+                href="/explore"
+                className="px-6 py-2.5 sm:py-3 rounded-full bg-[#65E6B5] hover:bg-white text-[#0A1B14] font-bold text-xs sm:text-sm flex items-center gap-2 shadow-xl hover:shadow-[0_10px_25px_rgba(101,230,181,0.4)] transition-all hover:scale-105 active:scale-95 group/heroBtn"
+              >
+                <span>{language === "kn" ? "ವಾಸ್ತವ್ಯಗಳನ್ನು ಅನ್ವೇಷಿಸಿ" : "Explore Sanctuaries"}</span>
+                <ArrowRight className="w-4 h-4 group-hover/heroBtn:translate-x-1 transition-transform" />
+              </Link>
+              <Link
+                href="/activities"
+                className="px-6 py-2.5 sm:py-3 rounded-full bg-black/40 hover:bg-white/20 text-white font-bold text-xs sm:text-sm flex items-center gap-2 border border-white/30 backdrop-blur-md shadow-lg transition-all hover:scale-105 active:scale-95"
+              >
+                <span>{language === "kn" ? "ನಿಸರ್ಗ ಸಾಹಸ ಚಟುವಟಿಕೆಗಳು" : "Sanctuary Activities"}</span>
+                <ArrowUpRight className="w-4 h-4 text-[#65E6B5]" />
+              </Link>
+            </div>
+
             {/* Quick Trending Tags (Placed cleanly above SearchWidget so dropdowns never overlap) */}
             <div className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 pt-1 pb-1 text-xs text-white/90">
               <span className="font-bold text-white text-[11px] sm:text-xs">{t.home.quickSearch}</span>
@@ -762,37 +1147,15 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* 3. POPULAR DISCOVERY CATEGORIES */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-8">
-          <div>
-            <span className="text-xs font-bold uppercase tracking-widest text-[#173D32] block mb-1">
-              {t.home.curatedCategories.badge}
-            </span>
-            <h2 className="text-2xl sm:text-4xl font-serif font-black tracking-tight text-[#202722]">
-              {t.home.curatedCategories.title}
-            </h2>
-          </div>
-          <Link
-            href="/explore"
-            className="text-xs font-bold text-[#173D32] hover:text-[#244D3E] flex items-center gap-1 group self-start sm:self-auto"
-          >
-            <span>{t.home.curatedCategories.viewAll}</span>
-            <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
-          </Link>
-        </div>
-
-        {/* Visual Category Cards Grid with Automatic Image Transitions */}
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3.5 sm:gap-4">
-          {discoveryCategories.map((cat, idx) => (
-            <AutoSlideCategoryCard
-              key={cat.title}
-              cat={cat}
-              interval={3800 + (idx % 3) * 500}
-            />
-          ))}
-        </div>
-      </section>
+      {/* 3. POPULAR DISCOVERY CATEGORIES (FANNED ARC DECK INSPIRED BY @uiuxikbal) */}
+      <FannedCategoryDeck
+        categories={discoveryCategories}
+        title={t.home.curatedCategories.title}
+        subtitle={t.home.curatedCategories.badge}
+        badge={t.home.curatedCategories.badge}
+        viewAllText={t.home.curatedCategories.viewAll}
+        isKn={language === "kn"}
+      />
 
       {/* 4. FEATURED & RECOMMENDED STAYS (AUTHENTIC SEEDED DATA) */}
       <section id="stays-section" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full scroll-mt-24">
@@ -876,35 +1239,15 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* 5. EXPLORE DESTINATIONS AROUND UTTARA KANNADA */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-8">
-          <div>
-            <span className="text-xs font-bold uppercase tracking-widest text-[#173D32] block mb-1">
-              {t.home.destinationsSection.badge}
-            </span>
-            <h2 className="text-2xl sm:text-4xl font-serif font-black tracking-tight text-[#202722]">
-              {t.home.destinationsSection.title}
-            </h2>
-          </div>
-          
-          <p className="text-xs text-[#596A61] max-w-sm">
-            {t.home.destinationsSection.subtitle}
-          </p>
-        </div>
-
-        {/* Destination Grid with Automatic Smooth Sliding */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          {destinationsShowcase.map((dest, idx) => (
-            <AutoSlideDestinationCard
-              key={dest.slug}
-              dest={dest}
-              interval={4000 + (idx % 4) * 400}
-              exploreLabel={t.home.destinationsSection.exploreBtn}
-            />
-          ))}
-        </div>
-      </section>
+      {/* 5. TOP REGIONAL SANCTUARIES (3D COVER FLOW SHOWCASE INSPIRED BY @uiuxikbal) */}
+      <CoverFlowDestinationShowcase
+        destinations={destinationsShowcase}
+        title={t.home.destinationsSection.title}
+        subtitle={t.home.destinationsSection.badge}
+        badge={t.home.destinationsSection.badge}
+        exploreLabel={t.home.destinationsSection.exploreBtn}
+        isKn={language === "kn"}
+      />
 
       {/* 6. UNIQUE LOCAL EXPERIENCES (KALI RIVER & RAINFOREST) */}
       <section id="experiences" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full scroll-mt-24">
