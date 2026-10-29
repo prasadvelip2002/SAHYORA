@@ -96,8 +96,13 @@ export default function Footer() {
                 </Link>
               </li>
               <li>
-                <Link href="/#experiences" className="hover:text-white transition-colors">
+                <Link href="/experiences" className="hover:text-white transition-colors">
                   {t.footer.stayTypesList.experiences}
+                </Link>
+              </li>
+              <li>
+                <Link href="/activities" className="text-[#65E6B5] hover:text-[#A3F3D3] transition-colors font-medium">
+                  {language === "kn" ? "ಚಟುವಟಿಕೆಗಳು (ಏಕಾಂಗಿ, ಗುಂಪು & ಕುಟುಂಬ)" : "Activities (Solo, Group & Family)"}
                 </Link>
               </li>
             </ul>

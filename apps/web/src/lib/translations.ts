@@ -17,6 +17,7 @@ export interface Translations {
     explore: string;
     destinations: string;
     experiences: string;
+    activities: string;
     listProperty: string;
     about: string;
     signIn: string;
@@ -277,6 +278,7 @@ export interface Translations {
       glamping: string;
       instantStays: string;
       experiences: string;
+    activities: string;
     };
   };
   auth: {
@@ -506,6 +508,7 @@ export const translations: Record<Language, Translations> = {
       explore: "Explore Stays",
       destinations: "Destinations",
       experiences: "Experiences",
+      activities: "Activities",
       listProperty: "List Your Property",
       about: "About",
       signIn: "Sign In",
@@ -1131,6 +1134,7 @@ export const translations: Record<Language, Translations> = {
       explore: "ವಾಸ್ತವ್ಯಗಳನ್ನು ಹುಡುಕಿ",
       destinations: "ತಾಣಗಳು",
       experiences: "ಅನುಭವಗಳು",
+      activities: "ಚಟುವಟಿಕೆಗಳು",
       listProperty: "ನಿಮ್ಮ ವಾಸ್ತವ್ಯವನ್ನು ಸೇರಿಸಿ",
       about: "ನಮ್ಮ ಬಗ್ಗೆ",
       signIn: "ಸೈನ್ ಇನ್",

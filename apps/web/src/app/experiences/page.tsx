@@ -683,6 +683,14 @@ export default function ExperiencesPage() {
               <PlusCircle className="w-4 h-4 text-[#65E6B5]" />
               <span>{isKn ? "ನಿಮ್ಮ ಅನುಭವ ಹಂಚಿಕೊಳ್ಳಿ" : "Record Your Field Journal"}</span>
             </button>
+
+            <Link
+              href="/activities"
+              className="px-6 py-3.5 rounded-full bg-[#E8EFEA] hover:bg-[#D8DFD9] text-[#173D32] border border-[#173D32]/20 text-xs sm:text-sm font-extrabold tracking-wide transition-all shadow-xs flex items-center gap-2"
+            >
+              <Compass className="w-4 h-4 text-[#173D32]" />
+              <span>{isKn ? "ಚಟುವಟಿಕೆಗಳು (ಏಕಾಂಗಿ, ಜೋಡಿ, ಗುಂಪು, ಕುಟುಂಬ)" : "Browse Activities (Solo, Group & Family)"}</span>
+            </Link>
             
             <a
               href="#scrapbook-section"

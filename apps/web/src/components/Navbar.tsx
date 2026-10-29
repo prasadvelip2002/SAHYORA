@@ -59,6 +59,7 @@ export default function Navbar() {
 
   const navLinks = [
     { href: "/explore", label: t.nav.explore },
+    { href: "/activities", label: t.nav.activities },
     { href: "/experiences", label: t.nav.experiences },
     { href: "/destinations/joida", label: t.nav.destinations },
     { href: "/about", label: t.nav.about },

@@ -677,13 +677,21 @@ export default function HomePage() {
             ))}
           </div>
 
-          {/* Direct link to dedicated Experiences & Traveler Stories page */}
-          <div className="mt-8 text-center relative z-10">
+          {/* Direct link to dedicated Activities & Experiences */}
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-3 relative z-10">
+            <Link
+              href="/activities"
+              className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#65E6B5] hover:bg-[#85f3ca] text-[#0A1B14] text-xs sm:text-sm font-extrabold tracking-wide transition-all duration-300 hover:scale-102 shadow-lg"
+            >
+              <span>{language === "kn" ? "ಚಟುವಟಿಕೆಗಳು (ಏಕಾಂಗಿ, ಜೋಡಿ, ಗುಂಪು, ಕುಟುಂಬ)" : "Browse Activities (Solo, Couples, Squads & Family)"}</span>
+              <ArrowUpRight className="w-4 h-4 text-[#0A1B14]" />
+            </Link>
+
             <Link
               href="/experiences"
               className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-white/10 hover:bg-white/20 text-white border border-white/20 text-xs sm:text-sm font-bold tracking-wide transition-all duration-300 hover:scale-102"
             >
-              <span>Explore All Adventures & Read Traveler Stories</span>
+              <span>{language === "kn" ? "ಪ್ರವಾಸಿಗರ ನೈಜ ಕಥೆಗಳು & ದಿನಚರಿಗಳು" : "Read Traveler Stories & Journals"}</span>
               <ArrowUpRight className="w-4 h-4 text-[#65E6B5]" />
             </Link>
           </div>
