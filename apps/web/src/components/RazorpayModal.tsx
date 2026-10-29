@@ -5,6 +5,7 @@ import { useLanguage } from "@/context/LanguageContext";
 import { translatePropertyName } from "@/lib/translations";
 import { payBooking } from "@/lib/api";
 import { Booking } from "@/types";
+import { useWallet } from "@/context/WalletContext";
 import {
   Check,
   X,
@@ -49,6 +50,7 @@ export default function RazorpayModal({
   onSuccess,
 }: RazorpayModalProps) {
   const { formatPrice, language } = useLanguage();
+  const { totalBalance, deductFunds } = useWallet();
 
   // Active Category: upi | card | netbanking | wallet | cash
   const [activeTab, setActiveTab] = useState<"upi" | "card" | "netbanking" | "wallet" | "cash">("upi");
@@ -68,8 +70,8 @@ export default function RazorpayModal({
   // Net Banking State
   const [selectedBank, setSelectedBank] = useState("HDFC");
 
-  // Wallet State
-  const [selectedWallet, setSelectedWallet] = useState("paytm");
+  // Wallet State (Defaults to Official Aavora Sanctuary Wallet)
+  const [selectedWallet, setSelectedWallet] = useState("aavora");
 
   // Cash / Pay on Arrival Mode: token (15%) | fullCash (100% on arrival)
   const [cashMode, setCashMode] = useState<"token" | "fullCash">("token");
@@ -130,6 +132,15 @@ export default function RazorpayModal({
     setIsProcessing(true);
 
     try {
+      // Step 0: Check Aavora Wallet balance if chosen
+      if (selectedWallet === "aavora") {
+        if (totalBalance < booking.totalAmount) {
+          throw new Error(
+            `Insufficient Sanctuary Wallet balance (${formatPrice(totalBalance)}). Please top up your wallet or select UPI/Card.`
+          );
+        }
+      }
+
       // Step 1: Gateway Handshake
       setProcessingStep("Connecting to Razorpay Secure Gateway (TLS 1.3)...");
       await new Promise((r) => setTimeout(r, 900));
@@ -137,6 +148,11 @@ export default function RazorpayModal({
       // Step 2: 2FA / Bank Authorization
       setProcessingStep(`Authorizing with ${methodLabel}...`);
       await new Promise((r) => setTimeout(r, 1200));
+
+      // Deduct from wallet if Aavora wallet was chosen
+      if (selectedWallet === "aavora") {
+        await deductFunds(booking.totalAmount, `Booking for ${booking.propertyName}`);
+      }
 
       // Step 3: Server Settlement
       setProcessingStep("Verifying escrow settlement with AAVORA...");
@@ -717,49 +733,103 @@ export default function RazorpayModal({
             {/* -------------------------------------------------- */}
             {activeTab === "wallet" && (
               <div className="space-y-3.5">
-                <span className="text-xs font-bold text-slate-700 block">Digital Wallets</span>
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-slate-700 block">Digital & Sanctuary Wallets</span>
+                  <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                    0% Gateway Convenience Fee
+                  </span>
+                </div>
 
                 <div className="space-y-2">
                   {[
+                    {
+                      id: "aavora",
+                      name: "Aavora Sanctuary Pass (Official)",
+                      balance: formatPrice(totalBalance),
+                      icon: "🍃",
+                      isFeatured: true,
+                    },
                     { id: "paytm", name: "Paytm Wallet", balance: "₹4,850", icon: "👛" },
                     { id: "phonepe", name: "PhonePe Wallet", balance: "₹1,200", icon: "🟣" },
                     { id: "amazon", name: "Amazon Pay Balance", balance: "₹7,400", icon: "📦" },
                     { id: "mobikwik", name: "MobiKwik", balance: "₹500", icon: "⚡" },
-                  ].map((w) => (
-                    <button
-                      key={w.id}
-                      type="button"
-                      onClick={() => setSelectedWallet(w.id)}
-                      className={`w-full p-3 rounded-xl border text-left transition-all flex items-center justify-between cursor-pointer ${
-                        selectedWallet === w.id
-                          ? "border-[#3395FF] bg-blue-50/50 shadow-xs font-bold"
-                          : "border-slate-200 hover:border-slate-300 bg-white"
-                      }`}
-                    >
-                      <div className="flex items-center gap-2.5">
-                        <span className="text-lg">{w.icon}</span>
-                        <div>
-                          <div className="text-xs text-slate-800">{w.name}</div>
-                          <div className="text-[10px] text-slate-400">Available Balance: {w.balance}</div>
-                        </div>
-                      </div>
-                      <div
-                        className={`w-4 h-4 rounded-full border flex items-center justify-center ${
-                          selectedWallet === w.id ? "border-[#3395FF] bg-[#3395FF] text-white" : "border-slate-300"
+                  ].map((w) => {
+                    const isSelected = selectedWallet === w.id;
+                    const isAavora = w.id === "aavora";
+
+                    return (
+                      <button
+                        key={w.id}
+                        type="button"
+                        onClick={() => setSelectedWallet(w.id)}
+                        className={`w-full p-3 rounded-xl border text-left transition-all flex items-center justify-between cursor-pointer ${
+                          isSelected
+                            ? isAavora
+                              ? "border-[#173D32] bg-[#E8EFEA]/70 shadow-xs ring-1 ring-[#173D32]"
+                              : "border-[#3395FF] bg-blue-50/50 shadow-xs font-bold"
+                            : "border-slate-200 hover:border-slate-300 bg-white"
                         }`}
                       >
-                        {selectedWallet === w.id && <Check className="w-3 h-3 stroke-[3]" />}
-                      </div>
-                    </button>
-                  ))}
+                        <div className="flex items-center gap-2.5">
+                          <span className="text-lg">{w.icon}</span>
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <span
+                                className={`text-xs ${
+                                  isAavora ? "font-bold text-[#173D32]" : "text-slate-800"
+                                }`}
+                              >
+                                {w.name}
+                              </span>
+                              {w.isFeatured && (
+                                <span className="text-[9px] font-extrabold uppercase px-1.5 py-0.2 rounded bg-[#173D32] text-[#65E6B5]">
+                                  RECOMMENDED
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-[10px] text-slate-500 font-mono">
+                              Available Balance: <strong className="text-slate-700">{w.balance}</strong>
+                            </div>
+                          </div>
+                        </div>
+                        <div
+                          className={`w-4 h-4 rounded-full border flex items-center justify-center ${
+                            isSelected
+                              ? isAavora
+                                ? "border-[#173D32] bg-[#173D32] text-[#65E6B5]"
+                                : "border-[#3395FF] bg-[#3395FF] text-white"
+                              : "border-slate-300"
+                          }`}
+                        >
+                          {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
 
                 <button
                   type="button"
-                  onClick={() => executePayment(`Wallet (${selectedWallet.toUpperCase()})`)}
-                  className="w-full mt-3 py-3 rounded-xl bg-[#3395FF] hover:bg-[#2582e6] text-white text-xs font-bold tracking-wide shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
+                  onClick={() =>
+                    executePayment(
+                      selectedWallet === "aavora"
+                        ? "AAVORA Sanctuary Pass"
+                        : `Wallet (${selectedWallet.toUpperCase()})`
+                    )
+                  }
+                  className={`w-full mt-3 py-3 rounded-xl text-white text-xs font-bold tracking-wide shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer ${
+                    selectedWallet === "aavora"
+                      ? "bg-[#173D32] hover:bg-[#204E40] text-[#65E6B5]"
+                      : "bg-[#3395FF] hover:bg-[#2582e6]"
+                  }`}
                 >
-                  <span>Pay from {selectedWallet.toUpperCase()} ({formatPrice(booking.totalAmount)})</span>
+                  <span>
+                    Pay from{" "}
+                    {selectedWallet === "aavora"
+                      ? "Sanctuary Wallet"
+                      : selectedWallet.toUpperCase()}{" "}
+                    ({formatPrice(booking.totalAmount)})
+                  </span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </div>

@@ -4,10 +4,12 @@ import { Outfit, Cormorant_Garamond } from "next/font/google";
 import "./globals.css";
 import { AuthProvider } from "@/context/AuthContext";
 import { LanguageProvider } from "@/context/LanguageContext";
+import { WalletProvider } from "@/context/WalletContext";
 import Navbar from "@/components/Navbar";
 import MobileBottomNav from "@/components/MobileBottomNav";
 import Footer from "@/components/Footer";
 import OnboardingModal from "@/components/OnboardingModal";
+import WalletModal from "@/components/WalletModal";
 import { Suspense } from "react";
 
 export const viewport: Viewport = {
@@ -89,19 +91,22 @@ export default async function RootLayout({
       >
         <AuthProvider>
           <LanguageProvider initialLanguage={initialLang}>
-            <Suspense fallback={null}>
-              <Navbar />
-            </Suspense>
-            <main className="flex-1">
-              <Suspense fallback={<div className="p-12 text-center text-sm text-[#596A60]">Loading...</div>}>
-                {children}
+            <WalletProvider>
+              <Suspense fallback={null}>
+                <Navbar />
               </Suspense>
-            </main>
-            <Footer />
-            <Suspense fallback={null}>
-              <MobileBottomNav />
-            </Suspense>
-            <OnboardingModal />
+              <main className="flex-1">
+                <Suspense fallback={<div className="p-12 text-center text-sm text-[#596A60]">Loading...</div>}>
+                  {children}
+                </Suspense>
+              </main>
+              <Footer />
+              <Suspense fallback={null}>
+                <MobileBottomNav />
+              </Suspense>
+              <OnboardingModal />
+              <WalletModal />
+            </WalletProvider>
           </LanguageProvider>
         </AuthProvider>
       </body>

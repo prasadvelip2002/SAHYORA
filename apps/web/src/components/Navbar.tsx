@@ -15,6 +15,7 @@ import {
   Menu,
   X,
   Heart,
+  Wallet,
   MessageSquare,
   ShieldAlert,
   Building2,
@@ -27,11 +28,15 @@ import {
 } from "lucide-react";
 import AuthModal from "@/components/AuthModal";
 import AavoraLogo from "@/components/AavoraLogo";
+import { useWallet } from "@/context/WalletContext";
+import { toKannadaDigits } from "@/lib/translations";
 
 export default function Navbar() {
   const pathname = usePathname();
   const { user, logout, isHost, isAdmin } = useAuth();
   const { language, setLanguage, t } = useLanguage();
+  const { totalBalance, openWallet } = useWallet();
+  const isKn = language === "kn";
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -158,6 +163,24 @@ export default function Navbar() {
                 <Heart className="w-4 h-4" />
               </Link>
 
+              {/* Sanctuary Wallet Button (Live Balance & One-Click Drawer) */}
+              <button
+                type="button"
+                onClick={openWallet}
+                className="flex items-center gap-1.5 px-2.5 py-1 sm:px-3 sm:py-1 rounded-full bg-white hover:bg-[#173D32] text-[#173D32] hover:text-[#65E6B5] border border-[#DCE4DF] hover:border-[#173D32] shadow-2xs hover:shadow-xs transition-all duration-200 cursor-pointer group"
+                title={isKn ? "ಆವೋರ ನಿಸರ್ಗ ವಾಲೆಟ್" : "Aavora Sanctuary Wallet"}
+              >
+                <div className="relative">
+                  <Wallet className="w-3.5 h-3.5 text-emerald-700 group-hover:text-[#65E6B5] transition-colors" />
+                  <span className="absolute -top-1 -right-1 w-1.5 h-1.5 bg-emerald-500 rounded-full ring-1 ring-white" />
+                </div>
+                <span className="text-[11px] sm:text-xs font-bold font-mono tracking-tight whitespace-nowrap">
+                  {isKn
+                    ? toKannadaDigits(`₹${totalBalance.toLocaleString("en-IN")}`)
+                    : `₹${totalBalance.toLocaleString("en-IN")}`}
+                </span>
+              </button>
+
               {/* Notifications Icon (When signed in on desktop) */}
               {user && (
                 <Link
@@ -210,6 +233,22 @@ export default function Navbar() {
                       <Heart className="w-4 h-4 text-[#596A61]" />
                       {t.nav.savedStays}
                     </Link>
+
+                    <button
+                      type="button"
+                      onClick={openWallet}
+                      className="w-full flex items-center justify-between px-3 py-2 text-xs text-[#202722] hover:bg-[#F8F6F0] rounded-xl font-medium cursor-pointer"
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <Wallet className="w-4 h-4 text-emerald-700" />
+                        <span>{isKn ? "ನಿಸರ್ಗ ವಾಲೆಟ್" : "Sanctuary Wallet"}</span>
+                      </div>
+                      <span className="text-[11px] font-mono font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
+                        {isKn
+                          ? toKannadaDigits(`₹${totalBalance.toLocaleString("en-IN")}`)
+                          : `₹${totalBalance.toLocaleString("en-IN")}`}
+                      </span>
+                    </button>
 
                     <Link
                       href="/enquiries"
@@ -372,6 +411,24 @@ export default function Navbar() {
                   <Heart className="w-4 h-4" />
                   {t.nav.savedStays}
                 </Link>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMobileMenuOpen(false);
+                    openWallet();
+                  }}
+                  className="w-full flex items-center justify-between px-3 py-2 text-xs font-semibold text-[#173D32] rounded-lg hover:bg-white"
+                >
+                  <span className="flex items-center gap-2">
+                    <Wallet className="w-4 h-4 text-emerald-700" />
+                    <span>{isKn ? "ನಿಸರ್ಗ ವಾಲೆಟ್" : "Sanctuary Wallet"}</span>
+                  </span>
+                  <span className="font-mono font-bold bg-[#E8EFEA] px-2 py-0.5 rounded text-[11px]">
+                    {isKn
+                      ? toKannadaDigits(`₹${totalBalance.toLocaleString("en-IN")}`)
+                      : `₹${totalBalance.toLocaleString("en-IN")}`}
+                  </span>
+                </button>
                 <Link
                   href="/account/profile"
                   onClick={() => setIsMobileMenuOpen(false)}
