@@ -1,8 +1,9 @@
+@import url('https://fonts.googleapis.com/css2?family=Anek+Kannada:wght@300;400;500;600;700;800&family=Noto+Serif+Kannada:wght@400;500;600;700&display=swap');
 @import "tailwindcss";
 
 @theme {
-  --font-sans: var(--font-sans), "Outfit", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif, "Noto Sans Kannada";
-  --font-serif: var(--font-serif), "Cormorant Garamond", Georgia, serif, "Noto Serif Kannada";
+  --font-sans: var(--font-sans), "Outfit", "Anek Kannada", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif, "Noto Sans Kannada";
+  --font-serif: var(--font-serif), "Cormorant Garamond", "Noto Serif Kannada", Georgia, serif;
 
   /* Primary Brand Palette */
   --color-forest-deep: #173D32;
@@ -29,8 +30,8 @@
 }
 
 :root {
-  --font-sans: "Outfit", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif, "Noto Sans Kannada";
-  --font-serif: "Cormorant Garamond", Georgia, serif, "Noto Serif Kannada";
+  --font-sans: "Outfit", "Anek Kannada", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif, "Noto Sans Kannada";
+  --font-serif: "Cormorant Garamond", "Noto Serif Kannada", Georgia, serif;
 
   --color-forest-deep: #173D32;
   --color-forest-evergreen: #244D3E;
@@ -230,4 +231,178 @@ body {
   z-index: 5;
   mix-blend-mode: overlay;
   border-radius: inherit;
+}
+
+/* ==========================================================================
+   BESPOKE KANNADA EDITORIAL TYPOGRAPHY SYSTEM
+   Transforms Kannada typography into a balanced, professional, luxury publication feel:
+   - Uses Anek Kannada (modern geometric screen sans) and Noto Serif Kannada
+   - Automatically rebalances heading sizes to prevent oversized/clunky characters
+   - Removes destructive letter-spacing (tracking) so syllables & conjuncts don't break
+   - Neutralizes artificial slanted italics into graceful upright curves
+   - Provides safe line heights so upper vowel signs and lower ottu don't clip
+   ========================================================================== */
+
+html[lang="kn"],
+.lang-kn,
+[data-lang="kn"] {
+  --font-sans: "Anek Kannada", "Noto Sans Kannada", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-serif: "Noto Serif Kannada", "Tiro Kannada", Georgia, serif;
+}
+
+.lang-kn body,
+[data-lang="kn"] body,
+html[lang="kn"] body {
+  font-family: var(--font-sans) !important;
+  letter-spacing: normal !important;
+}
+
+.lang-kn .font-sans,
+[data-lang="kn"] .font-sans {
+  font-family: "Anek Kannada", "Noto Sans Kannada", sans-serif !important;
+}
+
+.lang-kn .font-serif,
+[data-lang="kn"] .font-serif {
+  font-family: "Noto Serif Kannada", "Tiro Kannada", Georgia, serif !important;
+}
+
+/* Indic scripts have no italic style; oblique distortion warps glyph geometry */
+.lang-kn .italic,
+[data-lang="kn"] .italic {
+  font-style: normal !important;
+}
+
+/* Reset letter-spacing in Kannada (crucial: tracking breaks syllable conjuncts and matras) */
+.lang-kn [class*="tracking-"],
+.lang-kn .tracking-tighter,
+.lang-kn .tracking-tight,
+.lang-kn .tracking-normal,
+.lang-kn .tracking-wide,
+.lang-kn .tracking-wider,
+.lang-kn .tracking-widest,
+.lang-kn .tracking-\[0\.22em\],
+.lang-kn .tracking-\[0\.2em\],
+.lang-kn .tracking-\[0\.16em\],
+.lang-kn .tracking-\[0\.15em\],
+.lang-kn .tracking-\[0\.14em\],
+.lang-kn .tracking-\[0\.12em\],
+.lang-kn .tracking-\[0\.08em\],
+[data-lang="kn"] [class*="tracking-"] {
+  letter-spacing: 0 !important;
+}
+
+/* Uppercase has no equivalent in Kannada script */
+.lang-kn .uppercase,
+[data-lang="kn"] .uppercase {
+  text-transform: none !important;
+}
+
+/* Proportional Heading Hierarchy Balancing */
+.lang-kn h1,
+[data-lang="kn"] h1,
+.lang-kn .text-7xl,
+.lang-kn .text-6xl {
+  font-size: clamp(1.85rem, 4.2vw, 2.85rem) !important;
+  line-height: 1.32 !important;
+  font-weight: 700 !important;
+  letter-spacing: normal !important;
+}
+
+.lang-kn .text-5xl,
+[data-lang="kn"] .text-5xl {
+  font-size: clamp(1.6rem, 3.6vw, 2.25rem) !important;
+  line-height: 1.34 !important;
+  font-weight: 700 !important;
+  letter-spacing: normal !important;
+}
+
+.lang-kn h2,
+[data-lang="kn"] h2,
+.lang-kn .text-4xl,
+[data-lang="kn"] .text-4xl {
+  font-size: clamp(1.35rem, 2.8vw, 1.85rem) !important;
+  line-height: 1.36 !important;
+  font-weight: 700 !important;
+  letter-spacing: normal !important;
+}
+
+.lang-kn h3,
+[data-lang="kn"] h3,
+.lang-kn .text-3xl,
+[data-lang="kn"] .text-3xl {
+  font-size: clamp(1.125rem, 2.2vw, 1.45rem) !important;
+  line-height: 1.38 !important;
+  font-weight: 600 !important;
+  letter-spacing: normal !important;
+}
+
+.lang-kn h4,
+[data-lang="kn"] h4,
+.lang-kn .text-2xl,
+[data-lang="kn"] .text-2xl {
+  font-size: clamp(1.025rem, 1.8vw, 1.25rem) !important;
+  line-height: 1.4 !important;
+  letter-spacing: normal !important;
+}
+
+.lang-kn .text-xl,
+[data-lang="kn"] .text-xl {
+  font-size: clamp(0.975rem, 1.5vw, 1.125rem) !important;
+  line-height: 1.45 !important;
+}
+
+.lang-kn .text-lg,
+[data-lang="kn"] .text-lg {
+  font-size: clamp(0.925rem, 1.25vw, 1.025rem) !important;
+  line-height: 1.55 !important;
+}
+
+.lang-kn .text-base,
+[data-lang="kn"] .text-base {
+  font-size: 0.9rem !important;
+  line-height: 1.62 !important;
+}
+
+.lang-kn .text-sm,
+[data-lang="kn"] .text-sm {
+  font-size: 0.8125rem !important;
+  line-height: 1.55 !important;
+}
+
+.lang-kn .text-xs,
+[data-lang="kn"] .text-xs {
+  font-size: 0.725rem !important;
+  line-height: 1.48 !important;
+}
+
+.lang-kn .text-\[10px\],
+[data-lang="kn"] .text-\[10px\],
+.lang-kn .text-\[11px\],
+[data-lang="kn"] .text-\[11px\] {
+  font-size: 0.7rem !important;
+  line-height: 1.42 !important;
+}
+
+/* Ensure no vertical clipping of matras and ottu */
+.lang-kn [class*="leading-none"],
+.lang-kn [class*="leading-tight"],
+.lang-kn [class*="leading-[1.1]"],
+.lang-kn [class*="leading-[1.14]"],
+[data-lang="kn"] [class*="leading-tight"] {
+  line-height: 1.34 !important;
+}
+
+.lang-kn p,
+[data-lang="kn"] p {
+  line-height: 1.68 !important;
+}
+
+/* Input elements in Kannada */
+.lang-kn input,
+.lang-kn select,
+.lang-kn textarea,
+.lang-kn input::placeholder {
+  font-family: var(--font-sans) !important;
+  letter-spacing: normal !important;
 }

@@ -474,20 +474,33 @@ export default function ExperiencesPage() {
           {/* Passport / Expedition Seal Badge */}
           <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#E8EFEA] border border-[#173D32]/15 text-[10px] sm:text-xs font-extrabold uppercase tracking-[0.2em] text-[#173D32] shadow-xs">
             <Sparkles className="w-3.5 h-3.5 text-amber-600 animate-pulse" />
-            <span>AAVORA EXPEDITIONS & FIELD JOURNALS</span>
+            <span>{language === "kn" ? "ಆವೋರಾ ಸಾಹಸಗಳು ಮತ್ತು ಪ್ರವಾಸಿ ದಿನಚರಿ" : "AAVORA EXPEDITIONS & FIELD JOURNALS"}</span>
           </div>
 
           {/* Grand Editorial Headline */}
           <h1 className="text-4xl sm:text-6xl lg:text-7xl font-serif font-black tracking-tight text-[#173D32] leading-[1.08]">
-            Where Memory Echoes. <br />
-            <span className="italic font-normal text-transparent bg-clip-text bg-gradient-to-r from-[#173D32] via-[#2F6B58] to-[#173D32]">
-              The Unwritten Western Ghats.
-            </span>
+            {language === "kn" ? (
+              <>
+                ನೆನಪುಗಳು ಶಾಶ್ವತವಾಗುವ ತಾಣ. <br />
+                <span className="italic font-normal text-transparent bg-clip-text bg-gradient-to-r from-[#173D32] via-[#2F6B58] to-[#173D32]">
+                  ಪಶ್ಚಿಮ ಘಟ್ಟಗಳ ಅಪೂರ್ವ ಅನುಭವಗಳು.
+                </span>
+              </>
+            ) : (
+              <>
+                Where Memory Echoes. <br />
+                <span className="italic font-normal text-transparent bg-clip-text bg-gradient-to-r from-[#173D32] via-[#2F6B58] to-[#173D32]">
+                  The Unwritten Western Ghats.
+                </span>
+              </>
+            )}
           </h1>
 
           {/* Subtitle */}
           <p className="text-sm sm:text-base lg:text-lg text-[#52645B] max-w-2xl mx-auto font-sans leading-relaxed">
-            Raw river rapids, silent island trails, and unvarnished field notes from travelers who stepped off the commercial road.
+            {language === "kn"
+              ? "ನದಿಯ ರಭಸದ ಅಲೆಗಳು, ಗುಪ್ತ ದ್ವೀಪಗಳ ಜಾಡು ಮತ್ತು ಪ್ರವಾಸಿಗರ ನೈಜ ಅನುಭವ ಬರಹಗಳು."
+              : "Raw river rapids, silent island trails, and unvarnished field notes from travelers who stepped off the commercial road."}
           </p>
 
           {/* Action CTA Pills */}
@@ -498,14 +511,14 @@ export default function ExperiencesPage() {
               className="px-6 py-3.5 rounded-full bg-[#173D32] hover:bg-[#244D3E] text-white text-xs sm:text-sm font-extrabold tracking-wider uppercase flex items-center gap-2 shadow-[0_10px_25px_-5px_rgba(23,61,50,0.3)] hover:scale-102 active:scale-98 transition-all"
             >
               <PlusCircle className="w-4 h-4 text-[#65E6B5]" />
-              <span>Record Your Field Journal</span>
+              <span>{language === "kn" ? "ನಿಮ್ಮ ಅನುಭವ ಹಂಚಿಕೊಳ್ಳಿ" : "Record Your Field Journal"}</span>
             </button>
             
             <a
               href="#scrapbook-section"
               className="px-6 py-3.5 rounded-full bg-white hover:bg-[#F2EFE8] text-[#173D32] border border-[#D8DFD9] text-xs sm:text-sm font-bold tracking-wide transition-all shadow-xs"
             >
-              <span>Explore Traveler Journals ↓</span>
+              <span>{language === "kn" ? "ಪ್ರವಾಸಿಗರ ದಿನಚರಿ ವೀಕ್ಷಿಸಿ ↓" : "Explore Traveler Journals ↓"}</span>
             </a>
           </div>
         </div>
@@ -616,11 +629,11 @@ export default function ExperiencesPage() {
           {/* Row 1: Destination Selector */}
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
             {[
-              { id: "all", label: "All Regions" },
-              { id: "joida", label: "Joida (Rainforest & Supa Basin)" },
-              { id: "dandeli", label: "Dandeli (River Rapids & Teak)" },
-              { id: "gokarna", label: "Gokarna (Sea Cliffs & Sacred Coves)" },
-              { id: "karwar", label: "Karwar (Archipelago & Estuary)" },
+              { id: "all", label: language === "kn" ? "ಎಲ್ಲಾ ಪ್ರದೇಶಗಳು" : "All Regions" },
+              { id: "joida", label: language === "kn" ? "ಜೋಯಿಡಾ (ದಟ್ಟ ಮಳೆಕಾಡು & ಸೂಪಾ)" : "Joida (Rainforest & Supa Basin)" },
+              { id: "dandeli", label: language === "kn" ? "ದಾಂಡೇಲಿ (ನದಿ ರಾಫ್ಟಿಂಗ್ & ತೇಗದ ವನ)" : "Dandeli (River Rapids & Teak)" },
+              { id: "gokarna", label: language === "kn" ? "ಗೋಕರ್ಣ (ಕಡಲತೀರ & ಪವಿತ್ರ ಬಂಡೆಗಳು)" : "Gokarna (Sea Cliffs & Sacred Coves)" },
+              { id: "karwar", label: language === "kn" ? "ಕಾರವಾರ (ದ್ವೀಪ ಸಮೂಹ & ಅಳಿವೆ)" : "Karwar (Archipelago & Estuary)" },
             ].map((d) => {
               const active = selectedDestination === d.id;
               return (
@@ -642,12 +655,12 @@ export default function ExperiencesPage() {
           {/* Row 2: Tactile Mood Compass Pills */}
           <div className="flex items-center gap-2 overflow-x-auto pt-1 scrollbar-none">
             {[
-              { id: "all", label: "All Vibes", icon: Sparkles },
-              { id: "water", label: "River Rapids & Kayaks", icon: Waves },
-              { id: "wildlife", label: "Canopy & Hornbill Trails", icon: Trees },
-              { id: "coastal", label: "Clifftops & Sunset Shores", icon: Sun },
-              { id: "island", label: "Secluded Islands & Corals", icon: Anchor },
-              { id: "plantation", label: "Spice Groves & Woodfire Meals", icon: Coffee },
+              { id: "all", label: language === "kn" ? "ಎಲ್ಲಾ ಅನುಭವಗಳು" : "All Vibes", icon: Sparkles },
+              { id: "water", label: language === "kn" ? "ನದಿ ರಾಫ್ಟಿಂಗ್ & ಕಯಾಕ್" : "River Rapids & Kayaks", icon: Waves },
+              { id: "wildlife", label: language === "kn" ? "ವನ್ಯಜೀವಿ & ಹಾರ್ನ್‌ಬಿಲ್ ವೀಕ್ಷಣೆ" : "Canopy & Hornbill Trails", icon: Trees },
+              { id: "coastal", label: language === "kn" ? "ಕಡಲತೀರ & ಸೂರ್ಯಾಸ್ತ" : "Clifftops & Sunset Shores", icon: Sun },
+              { id: "island", label: language === "kn" ? "ಏಕಾಂತ ದ್ವೀಪ & ಹವಳ ತೀರ" : "Secluded Islands & Corals", icon: Anchor },
+              { id: "plantation", label: language === "kn" ? "ತೋಟದ ನಡಿಗೆ & ಮನೆಯೂಟ" : "Spice Groves & Woodfire Meals", icon: Coffee },
             ].map((m) => {
               const active = selectedMood === m.id;
               const Icon = m.icon;
@@ -735,7 +748,7 @@ export default function ExperiencesPage() {
                   </div>
 
                   <h3 className="text-lg font-serif font-black text-[#173D32] group-hover:text-emerald-800 transition-colors leading-snug">
-                    {exp.title}
+                    {language === "kn" ? (exp.titleKn || exp.title) : exp.title}
                   </h3>
 
                   <p className="text-xs text-[#52645B] leading-relaxed line-clamp-3">
@@ -755,7 +768,7 @@ export default function ExperiencesPage() {
                   href={`/explore?destination=${exp.destination}`}
                   className="w-full py-3 px-4 rounded-2xl bg-[#F6F4ED] hover:bg-[#173D32] text-[#173D32] hover:text-white text-xs font-extrabold uppercase tracking-wider transition-all flex items-center justify-between group/link"
                 >
-                  <span>Sanctuaries with this Experience</span>
+                  <span>{language === "kn" ? "ಈ ಅನುಭವವಿರುವ ವಾಸ್ತವ್ಯಗಳು" : "Sanctuaries with this Experience"}</span>
                   <ChevronRight className="w-4 h-4 group-hover/link:translate-x-1 transition-transform" />
                 </Link>
               </div>

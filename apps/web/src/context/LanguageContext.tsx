@@ -35,6 +35,21 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  useEffect(() => {
+    // Synchronize HTML lang attribute and .lang-kn class for professional typography
+    if (typeof document !== "undefined") {
+      document.documentElement.lang = language;
+      document.documentElement.setAttribute("data-lang", language);
+      if (language === "kn") {
+        document.documentElement.classList.add("lang-kn");
+        document.body.classList.add("lang-kn");
+      } else {
+        document.documentElement.classList.remove("lang-kn");
+        document.body.classList.remove("lang-kn");
+      }
+    }
+  }, [language]);
+
   const setLanguage = (lang: Language) => {
     setLanguageState(lang);
     localStorage.setItem("aavora_language", lang);

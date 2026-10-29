@@ -7,6 +7,7 @@ import Navbar from "@/components/Navbar";
 import MobileBottomNav from "@/components/MobileBottomNav";
 import Footer from "@/components/Footer";
 import OnboardingModal from "@/components/OnboardingModal";
+import { Suspense } from "react";
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -55,8 +56,6 @@ export const metadata: Metadata = {
   },
 };
 
-import { Suspense } from "react";
-
 export const dynamic = "force-dynamic";
 
 export default function RootLayout({
@@ -66,6 +65,14 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" className={`${sans.variable} ${serif.variable}`}>
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          href="https://fonts.googleapis.com/css2?family=Anek+Kannada:wght@300;400;500;600;700;800&family=Noto+Serif+Kannada:wght@400;500;600;700&display=swap"
+          rel="stylesheet"
+        />
+      </head>
       <body className="min-h-screen flex flex-col bg-[#F8F6F0] text-[#202722] font-sans antialiased selection:bg-[#173D32] selection:text-[#65E6B5]">
         <AuthProvider>
           <LanguageProvider>
