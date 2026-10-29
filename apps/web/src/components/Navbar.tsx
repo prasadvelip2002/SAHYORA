@@ -236,10 +236,10 @@ export default function Navbar() {
                       >
                         <span className="flex items-center gap-2">
                           <ShieldAlert className="w-4 h-4 text-[#65E6B5]" />
-                          Super Admin Portal
+                          {language === "kn" ? "ಅಡ್ಮಿನ್ ಪೋರ್ಟಲ್" : "Super Admin Portal"}
                         </span>
                         <span className="text-[9px] bg-emerald-400/20 text-[#65E6B5] px-1.5 py-0.5 rounded font-mono">
-                          LIVE
+                          {language === "kn" ? "ಲೈವ್" : "LIVE"}
                         </span>
                       </Link>
                     )}
@@ -320,7 +320,7 @@ export default function Navbar() {
                     onClick={() => setIsMobileMenuOpen(false)}
                     className="px-2.5 py-1 rounded-full bg-[#0F2921] text-[#65E6B5] text-[10px] font-bold border border-emerald-700/50"
                   >
-                    Admin
+                    {language === "kn" ? "ಅಡ್ಮಿನ್" : "Admin"}
                   </Link>
                 )}
               </div>

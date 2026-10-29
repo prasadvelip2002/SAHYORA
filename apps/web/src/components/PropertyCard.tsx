@@ -4,7 +4,7 @@ import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { PropertySummary } from "@/types";
 import { useLanguage } from "@/context/LanguageContext";
-import { translateCategory, translateDestination, translateAmenity } from "@/lib/translations";
+import { translateCategory, translateDestination, translateAmenity, translatePropertyName, translatePropertyTagline } from "@/lib/translations";
 import { useAuth } from "@/context/AuthContext";
 import { toggleSavedProperty } from "@/lib/api";
 import {
@@ -236,13 +236,13 @@ export default function PropertyCard({ property, isSavedInitial = false, querySt
           <div className="space-y-1.5">
             <Link href={stayUrl} className="block group/link">
               <h3 className="font-serif font-bold text-base text-[#173D32] group-hover/link:text-emerald-700 transition-colors line-clamp-1 leading-snug">
-                {property.name}
+                {translatePropertyName(property.name, language)}
               </h3>
             </Link>
 
             {property.tagline && (
               <p className="text-xs text-[#596A61] line-clamp-2 leading-relaxed font-light">
-                {property.tagline}
+                {translatePropertyTagline(property.tagline, language)}
               </p>
             )}
 

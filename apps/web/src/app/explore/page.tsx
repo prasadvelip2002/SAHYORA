@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { searchProperties, getDestinations, getCategories } from "@/lib/api";
 import { PropertySummary, Destination, Category } from "@/types";
 import { useLanguage } from "@/context/LanguageContext";
-import { translateCategory, translateDestination, translateAmenity } from "@/lib/translations";
+import { translateCategory, translateDestination, translateAmenity, toKannadaDigits } from "@/lib/translations";
 import PropertyCard from "@/components/PropertyCard";
 import {
   Filter,
@@ -207,7 +207,7 @@ function ExploreContent() {
                 title="Sidebar with 3 Columns"
               >
                 <Columns className="w-3.5 h-3.5" />
-                <span>Split View</span>
+                <span>{language === "kn" ? "ವಿಭಜಿತ ನೋಟ" : "Split View"}</span>
               </button>
               <button
                 type="button"
@@ -220,7 +220,7 @@ function ExploreContent() {
                 title="Full-Width 4 Columns"
               >
                 <LayoutGrid className="w-3.5 h-3.5" />
-                <span>Wide Grid (4 Cols)</span>
+                <span>{language === "kn" ? "ವಿಸ್ತಾರ ಗ್ರಿಡ್ (೪ ಕಾಲಮ್)" : "Wide Grid (4 Cols)"}</span>
               </button>
             </div>
 
@@ -254,10 +254,17 @@ function ExploreContent() {
         {/* TOP QUICK DESTINATION CAROUSEL RIBBON */}
         <div className="bg-white/80 backdrop-blur-xs p-2 rounded-2xl border border-sage-border/60 shadow-xs flex items-center gap-2 overflow-x-auto scrollbar-none">
           <span className="text-[11px] font-bold text-slate-muted uppercase tracking-wider px-3 whitespace-nowrap hidden sm:inline">
-            Quick Hubs:
+            {language === "kn" ? "ಮುಖ್ಯ ಕೇಂದ್ರಗಳು:" : "Quick Hubs:"}
           </span>
           {DESTINATION_HUBS.map((hub) => {
             const isSelected = destination.toLowerCase() === hub.slug.toLowerCase();
+            const hubLabel = hub.slug
+              ? translateDestination(hub.slug, language)
+              : language === "kn"
+              ? "ಎಲ್ಲ ಕರ್ನಾಟಕ"
+              : "All Karnataka";
+            const displayCount = language === "kn" ? toKannadaDigits(hub.count) : hub.count;
+
             return (
               <button
                 key={hub.name}
@@ -270,7 +277,7 @@ function ExploreContent() {
                 }`}
               >
                 <span>{hub.icon}</span>
-                <span>{hub.name}</span>
+                <span>{hubLabel}</span>
                 <span
                   className={`text-[10px] px-2 py-0.5 rounded-full font-mono ${
                     isSelected
@@ -278,7 +285,7 @@ function ExploreContent() {
                       : "bg-[#EBF1ED] text-[#173D32]"
                   }`}
                 >
-                  {hub.count}
+                  {displayCount}
                 </span>
               </button>
             );
@@ -331,16 +338,38 @@ function ExploreContent() {
               {/* Quick Regional Destination Cards inside Sidebar */}
               <div>
                 <label className="block text-[10px] font-black uppercase tracking-wider text-slate-muted mb-2">
-                  Karnataka Launch Hubs
+                  {language === "kn" ? "ಕರ್ನಾಟಕ ಮುಖ್ಯ ಕೇಂದ್ರಗಳು" : "Karnataka Launch Hubs"}
                 </label>
                 <div className="space-y-1.5">
                   {[
-                    { slug: "joida", name: "Joida", desc: "Supa Evergreen Canopy", count: 13 },
-                    { slug: "dandeli", name: "Dandeli", desc: "Kali Rapids & Teak Forest", count: 12 },
-                    { slug: "gokarna", name: "Gokarna", desc: "Om Beach Cliffside", count: 10 },
-                    { slug: "karwar", name: "Karwar", desc: "Kurumgad Island & Bay", count: 8 },
+                    {
+                      slug: "joida",
+                      name: language === "kn" ? "ಜೋಯಿಡಾ" : "Joida",
+                      desc: language === "kn" ? "ಸೂಪಾ ನಿತ್ಯಹರಿದ್ವರ್ಣ ಅರಣ್ಯ" : "Supa Evergreen Canopy",
+                      count: 13,
+                    },
+                    {
+                      slug: "dandeli",
+                      name: language === "kn" ? "ದಾಂಡೇಲಿ" : "Dandeli",
+                      desc: language === "kn" ? "ಕಾಳಿ ರ‍್ಯಾಪಿಡ್ಸ್ & ತೇಗದ ಕಾಡು" : "Kali Rapids & Teak Forest",
+                      count: 12,
+                    },
+                    {
+                      slug: "gokarna",
+                      name: language === "kn" ? "ಗೋಕರ್ಣ" : "Gokarna",
+                      desc: language === "kn" ? "ಓಂ ಬೀಚ್ ಕಡಿದಾದ ಬೆಟ್ಟ" : "Om Beach Cliffside",
+                      count: 10,
+                    },
+                    {
+                      slug: "karwar",
+                      name: language === "kn" ? "ಕಾರವಾರ" : "Karwar",
+                      desc: language === "kn" ? "ಕೂರ್ಮಗಡ ದ್ವೀಪ & ಸಾಗರ ಕೊಲ್ಲಿ" : "Kurumgad Island & Bay",
+                      count: 8,
+                    },
                   ].map((h) => {
                     const active = destination.toLowerCase() === h.slug.toLowerCase();
+                    const displayCount = language === "kn" ? toKannadaDigits(h.count) : h.count;
+
                     return (
                       <button
                         key={h.slug}
@@ -363,7 +392,7 @@ function ExploreContent() {
                             active ? "bg-emerald-950 text-[#65E6B5]" : "bg-[#EBF1ED] text-forest-green"
                           }`}
                         >
-                          {h.count}
+                          {displayCount}
                         </span>
                       </button>
                     );
@@ -443,21 +472,21 @@ function ExploreContent() {
                     onClick={() => { setMinPrice(undefined); setMaxPrice(3000); }}
                     className="flex-1 py-1 px-1.5 rounded-lg border border-sage-border bg-white hover:bg-forest-green/10 text-slate-muted font-bold text-center"
                   >
-                    &lt; ₹3k
+                    {language === "kn" ? "< ₹೩,೦೦೦" : "< ₹3k"}
                   </button>
                   <button
                     type="button"
                     onClick={() => { setMinPrice(3000); setMaxPrice(6000); }}
                     className="flex-1 py-1 px-1.5 rounded-lg border border-sage-border bg-white hover:bg-forest-green/10 text-slate-muted font-bold text-center"
                   >
-                    ₹3k - ₹6k
+                    {language === "kn" ? "₹೩,೦೦೦ - ₹೬,೦೦೦" : "₹3k - ₹6k"}
                   </button>
                   <button
                     type="button"
                     onClick={() => { setMinPrice(6000); setMaxPrice(undefined); }}
                     className="flex-1 py-1 px-1.5 rounded-lg border border-sage-border bg-white hover:bg-forest-green/10 text-slate-muted font-bold text-center"
                   >
-                    ₹6k+ Luxury
+                    {language === "kn" ? "₹೬,೦೦೦+ ಐಷಾರಾಮಿ" : "₹6k+ Luxury"}
                   </button>
                 </div>
               </div>
@@ -497,20 +526,20 @@ function ExploreContent() {
               <div className="p-4 rounded-2xl bg-gradient-to-br from-[#173D32] to-[#0F2921] text-white space-y-2.5 shadow-sm">
                 <div className="flex items-center gap-2 text-xs font-bold text-[#65E6B5]">
                   <ShieldCheck className="w-4 h-4 shrink-0" />
-                  <span>AAVORA Sanctuary Guarantee</span>
+                  <span>{language === "kn" ? "ಆವೋರಾ ನಿಸರ್ಗಧಾಮ ಭರವಸೆ" : "AAVORA Sanctuary Guarantee"}</span>
                 </div>
                 <ul className="text-[11px] text-emerald-100/80 space-y-1.5 font-light">
                   <li className="flex items-center gap-1.5">
                     <Check className="w-3 h-3 text-[#65E6B5]" />
-                    <span>100% In-Person Vetted Hosts</span>
+                    <span>{language === "kn" ? "೧೦೦% ಸ್ಥಳದಲ್ಲೇ ಪರಿಶೀಲಿಸಿದ ಆತಿಥೇಯರು" : "100% In-Person Vetted Hosts"}</span>
                   </li>
                   <li className="flex items-center gap-1.5">
                     <Check className="w-3 h-3 text-[#65E6B5]" />
-                    <span>Zero Hidden Fees or Service Markups</span>
+                    <span>{language === "kn" ? "ಯಾವುದೇ ಗುಪ್ತ ಶುಲ್ಕಗಳಿಲ್ಲ ಅಥವಾ ಹೆಚ್ಚುವರಿ ದರವಿಲ್ಲ" : "Zero Hidden Fees or Service Markups"}</span>
                   </li>
                   <li className="flex items-center gap-1.5">
                     <Check className="w-3 h-3 text-[#65E6B5]" />
-                    <span>Direct Eco-Conservation Pledged</span>
+                    <span>{language === "kn" ? "ನೇರ ಪರಿಸರ ಸಂರಕ್ಷಣಾ ಕೊಡುಗೆ" : "Direct Eco-Conservation Pledged"}</span>
                   </li>
                 </ul>
               </div>
@@ -519,17 +548,19 @@ function ExploreContent() {
               <div className="p-4 rounded-2xl bg-[#EBF1ED]/80 border border-[#D5E0D8] text-xs">
                 <div className="flex items-center gap-2 font-bold text-[#173D32] mb-1">
                   <Compass className="w-4 h-4 text-emerald-700" />
-                  <span>Need Custom Guidance?</span>
+                  <span>{language === "kn" ? "ವಿಶೇಷ ಮಾರ್ಗದರ್ಶನ ಬೇಕೇ?" : "Need Custom Guidance?"}</span>
                 </div>
                 <p className="text-[11px] text-[#596A61] leading-relaxed">
-                  Connect with our Uttara Kannada local curator for bespoke plantation villas or river hideaways.
+                  {language === "kn"
+                    ? "ನದಿತೀರದ ಕಾಟೇಜ್‌ಗಳು ಅಥವಾ ತೋಟದ ವಿಲ್ಲಾಗಳಿಗಾಗಿ ನಮ್ಮ ಉತ್ತರ ಕನ್ನಡ ಸ್ಥಳೀಯ ಮಾರ್ಗದರ್ಶಕರನ್ನು ಸಂಪರ್ಕಿಸಿ."
+                    : "Connect with our Uttara Kannada local curator for bespoke plantation villas or river hideaways."}
                 </p>
                 <a
                   href="tel:+919876543210"
                   className="mt-2.5 inline-flex items-center gap-1.5 text-xs font-bold text-[#173D32] hover:underline"
                 >
                   <PhoneCall className="w-3 h-3" />
-                  <span>Call Resident Concierge</span>
+                  <span>{language === "kn" ? "ಸ್ಥಳೀಯ ಸಹಾಯಕರನ್ನು ಸಂಪರ್ಕಿಸಿ" : "Call Resident Concierge"}</span>
                 </a>
               </div>
             </aside>

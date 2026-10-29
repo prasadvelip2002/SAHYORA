@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { useLanguage } from "@/context/LanguageContext";
+import { translatePropertyName } from "@/lib/translations";
 import { payBooking } from "@/lib/api";
 import { Booking } from "@/types";
 import {
@@ -198,18 +199,18 @@ export default function RazorpayModal({
           <div className="flex items-end justify-between pt-3 relative z-10">
             <div>
               <span className="text-[10px] uppercase font-mono tracking-wider text-slate-300">
-                Booking #{booking.bookingReference}
+                {language === "kn" ? "ಬುಕಿಂಗ್ ಉಲ್ಲೇಖ #" : "Booking #"}{booking.bookingReference}
               </span>
               <h3 className="text-sm sm:text-base font-serif font-bold text-white line-clamp-1 mt-0.5">
-                {booking.propertyName}
+                {translatePropertyName(booking.propertyName, language)}
               </h3>
               <p className="text-[11px] text-slate-300">
-                {booking.guests} {booking.guests === 1 ? "Traveler" : "Travelers"} • In-Person Vetted
+                {booking.guests} {booking.guests === 1 ? (language === "kn" ? "ಪ್ರವಾಸಿ" : "Traveler") : (language === "kn" ? "ಪ್ರವಾಸಿಗರು" : "Travelers")} • {language === "kn" ? "ಸ್ಥಳದಲ್ಲೇ ಪರಿಶೀಲಿಸಿದ ವಾಸ್ತವ್ಯ" : "In-Person Vetted"}
               </p>
             </div>
 
             <div className="text-right shrink-0">
-              <span className="text-[10px] text-slate-300 uppercase block">Total Payable</span>
+              <span className="text-[10px] text-slate-300 uppercase block">{language === "kn" ? "ಒಟ್ಟು ಪಾವತಿ ಮೊತ್ತ" : "Total Payable"}</span>
               <div className="text-2xl sm:text-3xl font-serif font-extrabold text-[#65E6B5] tracking-tight">
                 {formatPrice(booking.totalAmount)}
               </div>
@@ -284,21 +285,21 @@ export default function RazorpayModal({
           {/* LEFT 4 COLS: PAYMENT METHODS LIST */}
           <div className="sm:col-span-5 bg-slate-50/80 p-3 sm:p-4 space-y-1.5">
             <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 px-2 block mb-1">
-              Select Payment Method
+              {language === "kn" ? "ಪಾವತಿ ವಿಧಾನವನ್ನು ಆಯ್ಕೆಮಾಡಿ" : "Select Payment Method"}
             </span>
 
             {[
               {
                 id: "upi",
-                label: "UPI / QR Code",
+                label: language === "kn" ? "ಯುಪಿಐ / ಕ್ಯೂಆರ್ ಕೋಡ್" : "UPI / QR Code",
                 sub: "GPay, PhonePe, Paytm, BHIM",
                 icon: Smartphone,
-                badge: "FASTEST",
+                badge: language === "kn" ? "ವೇಗವಾಗಿ" : "FASTEST",
                 badgeColor: "bg-emerald-100 text-emerald-800",
               },
               {
                 id: "card",
-                label: "Cards (Credit / Debit)",
+                label: language === "kn" ? "ಕಾರ್ಡ್‌ಗಳು (ಕ್ರೆಡಿಟ್ / ಡೆಬಿಟ್)" : "Cards (Credit / Debit)",
                 sub: "Visa, Mastercard, RuPay, Amex",
                 icon: CreditCard,
                 badge: null,
@@ -306,7 +307,7 @@ export default function RazorpayModal({
               },
               {
                 id: "netbanking",
-                label: "Net Banking",
+                label: language === "kn" ? "ನೆಟ್ ಬ್ಯಾಂಕಿಂಗ್" : "Net Banking",
                 sub: "HDFC, ICICI, SBI, Axis +40",
                 icon: Landmark,
                 badge: null,
@@ -314,7 +315,7 @@ export default function RazorpayModal({
               },
               {
                 id: "wallet",
-                label: "Wallets",
+                label: language === "kn" ? "ವಾಲೆಟ್‌ಗಳು" : "Wallets",
                 sub: "Paytm, PhonePe, Amazon Pay",
                 icon: Wallet,
                 badge: null,
@@ -322,10 +323,10 @@ export default function RazorpayModal({
               },
               {
                 id: "cash",
-                label: "Pay on Arrival / Cash",
-                sub: "Token advance or 100% Cash",
+                label: language === "kn" ? "ತಲುಪಿದ ನಂತರ ಪಾವತಿ / ನಗದು" : "Pay on Arrival / Cash",
+                sub: language === "kn" ? "ಅಡ್ವಾನ್ಸ್ ಟೋಕನ್ ಅಥವಾ ೧೦೦% ನಗದು" : "Token advance or 100% Cash",
                 icon: Banknote,
-                badge: "FLEXIBLE",
+                badge: language === "kn" ? "ಹೊಂದಿಕೊಳ್ಳುವ" : "FLEXIBLE",
                 badgeColor: "bg-amber-100 text-amber-900",
               },
             ].map((method) => {

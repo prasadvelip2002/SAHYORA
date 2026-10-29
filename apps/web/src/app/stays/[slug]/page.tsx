@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { getPropertyBySlug, calculateQuote, createBooking, submitEnquiry, toggleSavedProperty } from "@/lib/api";
 import { PropertyDetail, AccommodationUnit, QuoteResponse } from "@/types";
 import { useLanguage } from "@/context/LanguageContext";
-import { translateCategory, toKannadaDigits } from "@/lib/translations";
+import { translateCategory, toKannadaDigits, translatePropertyName, translatePropertyTagline, translateAmenity, translateUnitName } from "@/lib/translations";
 import { useAuth } from "@/context/AuthContext";
 import AuthModal from "@/components/AuthModal";
 import RazorpayModal from "@/components/RazorpayModal";
@@ -525,7 +525,7 @@ export default function PropertyDetailPage({ params }: { params: Promise<{ slug:
             </div>
 
             <h1 className="text-3xl sm:text-5xl font-serif font-black text-forest-green tracking-tight leading-tight">
-              {property.name}
+              {translatePropertyName(property.name, language)}
             </h1>
 
             <div className="flex flex-wrap items-center gap-4 text-xs sm:text-sm text-slate-muted font-medium">
@@ -566,7 +566,7 @@ export default function PropertyDetailPage({ params }: { params: Promise<{ slug:
         {/* 2. Photo Gallery Showcase with Automatic Sliding Transitions */}
         <AutoSlidingSanctuaryGallery
           images={allImages}
-          propertyName={property.name}
+          propertyName={translatePropertyName(property.name, language)}
           primaryViewLabel={t.stayDetail.primaryView}
           isKn={language === "kn"}
         />
@@ -587,7 +587,7 @@ export default function PropertyDetailPage({ params }: { params: Promise<{ slug:
               </h2>
               {property.tagline && (
                 <p className="text-base font-serif italic text-forest-green/90 border-l-2 border-emerald-600 pl-4 py-1">
-                  "{property.tagline}"
+                  "{translatePropertyTagline(property.tagline, language)}"
                 </p>
               )}
               <p className="text-xs sm:text-sm text-slate-muted leading-relaxed whitespace-pre-line font-light">
@@ -607,7 +607,7 @@ export default function PropertyDetailPage({ params }: { params: Promise<{ slug:
                     className="flex items-center gap-2.5 p-3 rounded-2xl bg-white/80 border border-sage-border/80 text-xs font-semibold text-charcoal shadow-2xs"
                   >
                     <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
-                    <span>{amenity}</span>
+                    <span>{translateAmenity(amenity, language)}</span>
                   </div>
                 ))}
               </div>
@@ -641,7 +641,7 @@ export default function PropertyDetailPage({ params }: { params: Promise<{ slug:
                     >
                       <div className="space-y-1.5">
                         <div className="flex items-center gap-2.5">
-                          <h4 className="text-lg font-serif font-black text-forest-green">{unit.name}</h4>
+                          <h4 className="text-lg font-serif font-black text-forest-green">{translateUnitName(unit.name, language)}</h4>
                           {isSelected && (
                             <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-forest-green text-white">
                               ✓

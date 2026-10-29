@@ -1,3 +1,4 @@
+
 "use client";
 
 import React, { useEffect, useState, useMemo } from "react";
@@ -239,8 +240,8 @@ export default function AdminDashboardPage() {
         targetStatus === "Approved"
           ? "Approved for immediate traveler booking after verifying property documentation."
           : targetStatus === "Suspended"
-          ? "Temporarily suspended pending safety inspection and permit verification."
-          : "Moved to Under Review for quality assurance.",
+            ? "Temporarily suspended pending safety inspection and permit verification."
+            : "Moved to Under Review for quality assurance.",
     });
   };
 
@@ -536,11 +537,10 @@ export default function AdminDashboardPage() {
       {toast && (
         <div className="fixed top-24 right-8 z-50 animate-in slide-in-from-top-4 duration-300">
           <div
-            className={`px-5 py-3.5 rounded-2xl text-xs font-bold flex items-center gap-3 shadow-2xl border ${
-              toast.type === "success"
+            className={`px-5 py-3.5 rounded-2xl text-xs font-bold flex items-center gap-3 shadow-2xl border ${toast.type === "success"
                 ? "bg-[#0F2921] text-emerald-100 border-emerald-500/40"
                 : "bg-red-950 text-red-100 border-red-500/40"
-            }`}
+              }`}
           >
             {toast.type === "success" ? (
               <CheckCircle2 className="w-4 h-4 text-[#65E6B5]" />
@@ -682,11 +682,10 @@ export default function AdminDashboardPage() {
               <div className="mt-5 pt-4 border-t border-[#F0EFEB] flex items-center justify-between text-xs">
                 <span className="text-[#596A61]">Moderation Health</span>
                 <span
-                  className={`font-semibold px-2 py-0.5 rounded ${
-                    (stats?.pendingModeration ?? 0) > 0
+                  className={`font-semibold px-2 py-0.5 rounded ${(stats?.pendingModeration ?? 0) > 0
                       ? "bg-amber-100 text-amber-900"
                       : "bg-emerald-50 text-emerald-800"
-                  }`}
+                    }`}
                 >
                   {stats?.pendingModeration ?? 0} Pending Review
                 </span>
@@ -812,21 +811,19 @@ export default function AdminDashboardPage() {
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id as any)}
-                className={`flex items-center gap-2.5 px-4.5 py-3 rounded-xl text-xs font-bold tracking-wide whitespace-nowrap transition-all cursor-pointer ${
-                  isActive
+                className={`flex items-center gap-2.5 px-4.5 py-3 rounded-xl text-xs font-bold tracking-wide whitespace-nowrap transition-all cursor-pointer ${isActive
                     ? "bg-[#173D32] text-white shadow-sm"
                     : "text-[#596A61] hover:text-[#173D32] hover:bg-white/70"
-                }`}
+                  }`}
               >
                 <Icon className={`w-4 h-4 ${isActive ? "text-[#65E6B5]" : "text-[#596A61]"}`} />
                 <span>{tab.label}</span>
                 {tab.badge && (
                   <span
-                    className={`text-[10px] px-2 py-0.5 rounded-full font-mono ${
-                      isActive
+                    className={`text-[10px] px-2 py-0.5 rounded-full font-mono ${isActive
                         ? "bg-emerald-950 text-[#65E6B5]"
                         : tab.badgeColor || "bg-white text-[#173D32] shadow-xs"
-                    }`}
+                      }`}
                   >
                     {tab.badge}
                   </span>
@@ -921,7 +918,7 @@ export default function AdminDashboardPage() {
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/20" />
-                    
+
                     <span className="absolute top-3 left-3 bg-white/90 backdrop-blur-md text-[#173D32] text-[10px] font-bold px-2.5 py-1 rounded-full shadow-xs">
                       {dest.district}
                     </span>
@@ -1200,13 +1197,12 @@ export default function AdminDashboardPage() {
                       <td className="py-4 px-4 text-[#596A61]">{p.destinationName}</td>
                       <td className="py-4 px-4">
                         <span
-                          className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
-                            p.status === "Approved"
+                          className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${p.status === "Approved"
                               ? "bg-emerald-100 text-emerald-800"
                               : p.status === "UnderReview"
-                              ? "bg-amber-100 text-amber-900"
-                              : "bg-red-100 text-red-800"
-                          }`}
+                                ? "bg-amber-100 text-amber-900"
+                                : "bg-red-100 text-red-800"
+                            }`}
                         >
                           {p.status}
                         </span>
@@ -1215,11 +1211,10 @@ export default function AdminDashboardPage() {
                         <button
                           type="button"
                           onClick={() => handleToggleFeatured(p.id, p.isFeatured)}
-                          className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold transition-all ${
-                            p.isFeatured
+                          className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold transition-all ${p.isFeatured
                               ? "bg-amber-100 text-amber-900 border border-amber-300"
                               : "bg-gray-100 text-gray-500 hover:bg-gray-200"
-                          }`}
+                            }`}
                         >
                           {p.isFeatured ? "★ Featured" : "Standard"}
                         </button>
@@ -1297,11 +1292,10 @@ export default function AdminDashboardPage() {
                     <div className="flex items-start justify-between gap-3">
                       <h3 className="font-serif font-bold text-base text-[#173D32]">{org.name}</h3>
                       <span
-                        className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
-                          org.isVerified
+                        className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${org.isVerified
                             ? "bg-emerald-100 text-emerald-800"
                             : "bg-amber-100 text-amber-800"
-                        }`}
+                          }`}
                       >
                         {org.isVerified ? "KYC Verified" : "Pending KYC"}
                       </span>
@@ -1331,11 +1325,10 @@ export default function AdminDashboardPage() {
                     <button
                       type="button"
                       onClick={() => handleToggleOrgVerification(org.id, org.name)}
-                      className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
-                        org.isVerified
+                      className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${org.isVerified
                           ? "bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200"
                           : "bg-[#173D32] text-white hover:bg-[#204e40]"
-                      }`}
+                        }`}
                     >
                       {org.isVerified ? "Revoke Verification" : "Mark Verified"}
                     </button>
@@ -1425,13 +1418,12 @@ export default function AdminDashboardPage() {
                       </td>
                       <td className="py-4 px-4">
                         <span
-                          className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
-                            b.status === "Confirmed"
+                          className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${b.status === "Confirmed"
                               ? "bg-emerald-100 text-emerald-800"
                               : b.status === "Completed"
-                              ? "bg-blue-100 text-blue-800"
-                              : "bg-red-100 text-red-800"
-                          }`}
+                                ? "bg-blue-100 text-blue-800"
+                                : "bg-red-100 text-red-800"
+                            }`}
                         >
                           {b.status}
                         </span>
@@ -1518,19 +1510,18 @@ export default function AdminDashboardPage() {
                       <td className="py-4 px-4 text-[#596A61]">{u.phoneNumber || "No phone"}</td>
                       <td className="py-4 px-4">
                         <span
-                          className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
-                            u.role === "PlatformAdmin"
+                          className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${u.role === "PlatformAdmin"
                               ? "bg-purple-100 text-purple-900 border border-purple-300"
                               : u.role === "OrgMember"
-                              ? "bg-emerald-100 text-emerald-800"
-                              : "bg-gray-100 text-gray-700"
-                          }`}
+                                ? "bg-emerald-100 text-emerald-800"
+                                : "bg-gray-100 text-gray-700"
+                            }`}
                         >
                           {u.role === "PlatformAdmin"
                             ? "🛡️ PlatformAdmin"
                             : u.role === "OrgMember"
-                            ? "🏡 Host (OrgMember)"
-                            : "👤 Customer"}
+                              ? "🏡 Host (OrgMember)"
+                              : "👤 Customer"}
                         </span>
                       </td>
                       <td className="py-4 px-4 font-semibold text-[#173D32]">
@@ -1609,11 +1600,10 @@ export default function AdminDashboardPage() {
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                       <span
-                        className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
-                          r.status === "Approved"
+                        className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${r.status === "Approved"
                             ? "bg-emerald-100 text-emerald-800"
                             : "bg-amber-100 text-amber-800"
-                        }`}
+                          }`}
                       >
                         {r.status}
                       </span>
