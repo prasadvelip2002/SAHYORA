@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { useLanguage } from "@/context/LanguageContext";
 import { toKannadaDigits } from "@/lib/translations";
@@ -105,7 +105,7 @@ const ACTIVITIES_DATA: Activity[] = [
     whatToBring: ["Earth-tone clothing", "Walking shoes", "Journal / sketchbook"],
     whatToBringKn: ["ಸರಳ ಉಡುಪು", "ನಡಿಗೆ ಬೂಟುಗಳು", "ದಿನಚರಿ ಪುಸ್ತಕ"],
     images: [
-      "https://images.unsplash.com/photo-1511497584788-87676104235f?auto=format&fit=crop&w=800&q=80",
+      "https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=800&q=80",
       "https://images.unsplash.com/photo-1441974231531-c6227db76b6e?auto=format&fit=crop&w=800&q=80",
       "https://images.unsplash.com/photo-1473448912268-2022ce9509d8?auto=format&fit=crop&w=800&q=80"
     ],
@@ -144,9 +144,9 @@ const ACTIVITIES_DATA: Activity[] = [
     whatToBring: ["Quick-dry t-shirt", "Strap sandals", "Sun hat & shades"],
     whatToBringKn: ["ಬೇಗ ಒಣಗುವ ಉಡುಪು", "ಸ್ಟ್ರಾಪ್ ಚಪ್ಪಲಿ", "ಬಿಸಿಲಿನ ಟೋಪಿ"],
     images: [
-      "https://images.unsplash.com/photo-1508873696983-2df5293cb395?auto=format&fit=crop&w=800&q=80",
-      "https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=800&q=80",
-      "https://images.unsplash.com/photo-1544551763-46a013bb70d5?auto=format&fit=crop&w=800&q=80"
+      "https://images.unsplash.com/photo-1544551763-46a013bb70d5?auto=format&fit=crop&w=800&q=80",
+      "https://images.unsplash.com/photo-1476514525535-07fb3b4ae5f1?auto=format&fit=crop&w=800&q=80",
+      "https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=800&q=80"
     ],
     bestTime: "6:30 AM Sunrise",
     bestTimeKn: "ಸೂರ್ಯೋದಯ ಬೆಳಿಗ್ಗೆ ೬:೩೦"
@@ -594,9 +594,33 @@ const ACTIVITIES_DATA: Activity[] = [
   }
 ];
 
-// Interactive Compact Sliding Image Component
-function CompactActivitySlider({ images, title, isKn }: { images: string[]; title: string; isKn: boolean }) {
+// Interactive Compact Sliding Image Component with Automatic Slideshow
+function CompactActivitySlider({
+  images,
+  title,
+  isKn,
+  autoSlideInterval = 3500,
+}: {
+  images: string[];
+  title: string;
+  isKn: boolean;
+  autoSlideInterval?: number;
+}) {
   const [currentIndex, setCurrentIndex] = useState(0);
+  const [isHovered, setIsHovered] = useState(false);
+
+  // Automatic slide rotation
+  useEffect(() => {
+    if (!images || images.length <= 1) return;
+
+    const interval = setInterval(() => {
+      if (!isHovered) {
+        setCurrentIndex((prev) => (prev === images.length - 1 ? 0 : prev + 1));
+      }
+    }, autoSlideInterval);
+
+    return () => clearInterval(interval);
+  }, [images, isHovered, autoSlideInterval]);
 
   const prevSlide = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -609,10 +633,14 @@ function CompactActivitySlider({ images, title, isKn }: { images: string[]; titl
   };
 
   return (
-    <div className="relative w-full aspect-[16/10] overflow-hidden rounded-2xl bg-stone-900 group/slider select-none">
-      {/* Sliding Image Track */}
+    <div
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={() => setIsHovered(false)}
+      className="relative w-full aspect-[16/10] overflow-hidden rounded-2xl bg-stone-900 group/slider select-none"
+    >
+      {/* Sliding Image Track with Smooth Motion */}
       <div
-        className="flex w-full h-full transition-transform duration-500 ease-out"
+        className="flex w-full h-full transition-transform duration-700 ease-in-out"
         style={{ transform: `translateX(-${currentIndex * 100}%)` }}
       >
         {images.map((imgUrl, i) => (
@@ -620,10 +648,10 @@ function CompactActivitySlider({ images, title, isKn }: { images: string[]; titl
             <img
               src={imgUrl}
               alt={`${title} - ${i + 1}`}
-              className="w-full h-full object-cover group-hover/slider:scale-103 transition-transform duration-500"
+              className="w-full h-full object-cover group-hover/slider:scale-105 transition-transform duration-700"
               onError={(e) => {
                 (e.target as HTMLImageElement).src =
-                  "https://images.unsplash.com/photo-1544644181-1484b3fdfc62?auto=format&fit=crop&w=800&q=80";
+                  "https://images.unsplash.com/photo-1544551763-46a013bb70d5?auto=format&fit=crop&w=800&q=80";
               }}
             />
           </div>
@@ -657,7 +685,7 @@ function CompactActivitySlider({ images, title, isKn }: { images: string[]; titl
 
       {/* Bottom Floating Dots & Counter Badge */}
       <div className="absolute bottom-2.5 left-3 right-3 flex items-center justify-between pointer-events-none z-10">
-        <div className="flex items-center gap-1 pointer-events-auto">
+        <div className="flex items-center gap-1.5 pointer-events-auto">
           {images.map((_, dotIdx) => (
             <button
               key={dotIdx}
@@ -666,8 +694,8 @@ function CompactActivitySlider({ images, title, isKn }: { images: string[]; titl
                 e.stopPropagation();
                 setCurrentIndex(dotIdx);
               }}
-              className={`h-1 rounded-full transition-all duration-300 ${
-                currentIndex === dotIdx ? "w-4 bg-[#65E6B5]" : "w-1 bg-white/60 hover:bg-white"
+              className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
+                currentIndex === dotIdx ? "w-4 bg-[#65E6B5]" : "w-1.5 bg-white/60 hover:bg-white"
               }`}
               aria-label={`Slide ${dotIdx + 1}`}
             />
@@ -677,6 +705,163 @@ function CompactActivitySlider({ images, title, isKn }: { images: string[]; titl
         <span className="text-[9px] font-bold tracking-wider text-white/95 bg-black/50 backdrop-blur-md px-2 py-0.5 rounded-full border border-white/20">
           {isKn ? `${toKannadaDigits(currentIndex + 1)} / ${toKannadaDigits(images.length)}` : `${currentIndex + 1}/${images.length}`}
         </span>
+      </div>
+    </div>
+  );
+}
+
+// Hero Automatic Spotlight Carousel
+function HeroSpotlightShowcase({ isKn }: { isKn: boolean }) {
+  const [heroIndex, setHeroIndex] = useState(0);
+
+  const heroSlides = [
+    {
+      image: "https://images.unsplash.com/photo-1530866495561-507c9faab2ed?auto=format&fit=crop&w=800&q=80",
+      tag: isKn ? "ಹೆಚ್ಚು ಬೇಡಿಕೆಯ ಸಾಹಸ" : "Most Popular This Season",
+      tagColor: "text-amber-300",
+      rating: "4.9",
+      reviews: "210",
+      title: isKn ? "ಕಾಳಿ ನದಿ ವೈಟ್-ವಾಟರ್ ರಾಫ್ಟಿಂಗ್ (ಗ್ರೇಡ್ ೩)" : "Kali River White Water Rafting (Grade 3)",
+      location: isKn ? "ದಾಂಡೇಲಿ ಬೇಸಿನ್, ಕರ್ನಾಟಕ" : "Dandeli Basin, Karnataka",
+      price: isKn ? "₹೧,೪೫೦ ರಿಂದ" : "From ₹1,450",
+    },
+    {
+      image: "https://images.unsplash.com/photo-1544551763-46a013bb70d5?auto=format&fit=crop&w=800&q=80",
+      tag: isKn ? "ಶಾಂತ ಜಲಪಯಣ" : "Mirror Water Solitude",
+      tagColor: "text-[#65E6B5]",
+      rating: "5.0",
+      reviews: "112",
+      title: isKn ? "ಸೂಪಾ ಹಿನ್ನೀರಿನಲ್ಲಿ ಏಕಾಂಗಿ ಕಯಾಕಿಂಗ್" : "Glass-Water Solo Kayaking",
+      location: isKn ? "ಸೂಪಾ ದ್ವೀಪಸಮೂಹ • ಜೋಯಿಡಾ" : "Supa Archipelago • Joida",
+      price: isKn ? "₹೭೫೦ ರಿಂದ" : "From ₹750",
+    },
+    {
+      image: "https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=800&q=80",
+      tag: isKn ? "ಮುಂಜಾನೆಯ ನಿಸರ್ಗ" : "Dawn Canopy Trek",
+      tagColor: "text-[#65E6B5]",
+      rating: "4.9",
+      reviews: "84",
+      title: isKn ? "ಹಾರ್ನ್‌ಬಿಲ್ ವೀಕ್ಷಣೆ & ಕಾನನ ಧ್ಯಾನ" : "Dawn Hornbill Canopy Hideout",
+      location: isKn ? "ದಾಂಡೇಲಿ & ಜೋಯಿಡಾ ಅರಣ್ಯ" : "Dandeli & Joida Sanctuaries",
+      price: isKn ? "₹೬೫೦ ರಿಂದ" : "From ₹650",
+    },
+  ];
+
+  // Automatic cycling of hero slides every 4 seconds
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setHeroIndex((prev) => (prev === heroSlides.length - 1 ? 0 : prev + 1));
+    }, 4000);
+    return () => clearInterval(timer);
+  }, [heroSlides.length]);
+
+  const activeSlide = heroSlides[heroIndex];
+
+  return (
+    <div className="relative">
+      {/* Primary Featured Auto-Sliding Card */}
+      <div className="relative rounded-2xl overflow-hidden border border-white/25 shadow-2xl group">
+        <div className="relative w-full h-60 sm:h-72 overflow-hidden bg-stone-900">
+          {heroSlides.map((slide, idx) => (
+            <div
+              key={idx}
+              className={`absolute inset-0 transition-opacity duration-1000 ease-in-out ${
+                heroIndex === idx ? "opacity-100 scale-100" : "opacity-0 scale-105 pointer-events-none"
+              }`}
+            >
+              <img
+                src={slide.image}
+                alt={slide.title}
+                className="w-full h-full object-cover transition-transform duration-1000"
+                onError={(e) => {
+                  (e.target as HTMLImageElement).src =
+                    "https://images.unsplash.com/photo-1544551763-46a013bb70d5?auto=format&fit=crop&w=800&q=80";
+                }}
+              />
+            </div>
+          ))}
+        </div>
+
+        {/* Dark Gradient Overlay for Readability */}
+        <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/35 to-black/10 pointer-events-none" />
+
+        {/* Top Tag & Slide Indicators */}
+        <div className="absolute top-3 left-3 right-3 flex items-center justify-between">
+          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/60 backdrop-blur-md border border-white/20 text-[10px] font-bold text-[#65E6B5]">
+            <Flame className="w-3.5 h-3.5 text-amber-400" />
+            <span>{activeSlide.tag}</span>
+          </div>
+
+          <div className="flex items-center gap-1 bg-black/50 backdrop-blur-md px-2 py-1 rounded-full border border-white/20">
+            {heroSlides.map((_, i) => (
+              <button
+                key={i}
+                onClick={() => setHeroIndex(i)}
+                className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
+                  heroIndex === i ? "w-4 bg-[#65E6B5]" : "w-1.5 bg-white/50"
+                }`}
+                aria-label={`Show featured slide ${i + 1}`}
+              />
+            ))}
+          </div>
+        </div>
+
+        {/* Bottom Details Bar */}
+        <div className="absolute bottom-3 left-3 right-3 flex items-end justify-between">
+          <div className="space-y-0.5 max-w-[70%]">
+            <div className="flex items-center gap-1 text-[11px] text-amber-300 font-bold">
+              <Star className="w-3.5 h-3.5 fill-amber-300 text-amber-300" />
+              <span>{toKannadaDigits(activeSlide.rating, isKn)}</span>
+              <span className="text-stone-300 font-normal">
+                ({toKannadaDigits(activeSlide.reviews, isKn)} {isKn ? "ಪ್ರವಾಸಿಗರು" : "reviews"})
+              </span>
+            </div>
+            <h3 className="text-sm sm:text-base font-bold text-white leading-tight line-clamp-1">
+              {activeSlide.title}
+            </h3>
+            <p className="text-[10px] text-stone-300 flex items-center gap-1">
+              <MapPin className="w-3 h-3 text-[#65E6B5]" />
+              <span>{activeSlide.location}</span>
+            </p>
+          </div>
+
+          <span className="shrink-0 px-2.5 py-1 rounded-lg bg-[#65E6B5] text-[#173D32] text-[10px] sm:text-[11px] font-black uppercase tracking-wider shadow-md">
+            {activeSlide.price}
+          </span>
+        </div>
+      </div>
+
+      {/* Floating Top Right Certified Badge */}
+      <div className="hidden sm:flex absolute -top-3 -right-3 bg-white/95 backdrop-blur-md text-[#173D32] px-3 py-1.5 rounded-xl shadow-lg border border-white/50 items-center gap-1.5 text-[10px] font-black z-20">
+        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+        <span>{isKn ? "ನೇರ ಸ್ಥಳೀಯ ದರಗಳು" : "Direct Local Rates"}</span>
+      </div>
+
+      {/* Prominent Floating Secondary Card: MIRROR WATER KAYAK (JOIDA) WITH REAL IMAGE */}
+      <div className="mt-3 sm:mt-0 sm:absolute sm:-bottom-4 sm:-left-4 bg-[#0F2921]/95 backdrop-blur-xl border border-white/20 p-2.5 rounded-2xl shadow-2xl flex items-center gap-3 sm:max-w-[270px] z-20">
+        <div className="relative w-14 h-14 rounded-xl overflow-hidden shrink-0 border border-white/20 bg-stone-800">
+          <img
+            src="https://images.unsplash.com/photo-1544551763-46a013bb70d5?auto=format&fit=crop&w=400&q=80"
+            alt="Mirror Water Kayak Supa"
+            className="w-full h-full object-cover"
+            onError={(e) => {
+              (e.target as HTMLImageElement).src =
+                "https://images.unsplash.com/photo-1476514525535-07fb3b4ae5f1?auto=format&fit=crop&w=400&q=80";
+            }}
+          />
+        </div>
+        <div className="space-y-0.5 min-w-0">
+          <div className="text-[9px] font-black uppercase tracking-wider text-[#65E6B5] flex items-center gap-1">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#65E6B5] animate-pulse" />
+            <span>{isKn ? "ಸ್ಫಟಿಕ ಜಲರಾಶಿ" : "Mirror Water Kayak"}</span>
+          </div>
+          <div className="text-[11px] font-bold text-white truncate">
+            {isKn ? "ಸೂಪಾ ದ್ವೀಪಸಮೂಹ • ಜೋಯಿಡಾ" : "Supa Archipelago • Joida"}
+          </div>
+          <div className="text-[10px] text-stone-300 font-semibold">
+            {isKn ? "ವ್ಯಕ್ತಿಗೆ ₹೭೫೦" : "₹750 / person"}
+          </div>
+        </div>
       </div>
     </div>
   );
@@ -854,73 +1039,7 @@ export default function ActivitiesPage() {
 
             {/* Right 5 Columns: Dynamic Layered Visual Photo Montage */}
             <div className="lg:col-span-5 relative">
-              
-              {/* Primary Featured Card (Rafting & Rapids Showcase) */}
-              <div className="relative rounded-2xl overflow-hidden border border-white/25 shadow-2xl group">
-                <img
-                  src="https://images.unsplash.com/photo-1530866495561-507c9faab2ed?auto=format&fit=crop&w=800&q=80"
-                  alt="Kali River Rapids"
-                  className="w-full h-56 sm:h-64 object-cover group-hover:scale-105 transition-transform duration-700"
-                />
-                
-                {/* Dark Gradient Overlay for Readability */}
-                <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-black/10" />
-
-                {/* Top Badge: Trending Now */}
-                <div className="absolute top-3 left-3 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/60 backdrop-blur-md border border-white/20 text-[10px] font-bold text-[#65E6B5]">
-                  <Flame className="w-3.5 h-3.5 text-amber-400" />
-                  <span>{isKn ? "ಹೆಚ್ಚು ಬೇಡಿಕೆಯ ಸಾಹಸ" : "Most Popular This Season"}</span>
-                </div>
-
-                {/* Bottom Details Bar */}
-                <div className="absolute bottom-3 left-3 right-3 flex items-end justify-between">
-                  <div className="space-y-0.5">
-                    <div className="flex items-center gap-1 text-[11px] text-amber-300 font-bold">
-                      <Star className="w-3.5 h-3.5 fill-amber-300 text-amber-300" />
-                      <span>{knDigits("4.9")}</span>
-                      <span className="text-stone-300 font-normal">({knDigits("210")} {isKn ? "ಪ್ರವಾಸಿಗರು" : "reviews"})</span>
-                    </div>
-                    <h3 className="text-sm font-bold text-white leading-tight">
-                      {isKn ? "ಕಾಳಿ ನದಿ ವೈಟ್-ವಾಟರ್ ರಾಫ್ಟಿಂಗ್ (ಗ್ರೇಡ್ ೩)" : "Kali River White Water Rafting (Grade 3)"}
-                    </h3>
-                    <p className="text-[10px] text-stone-300 flex items-center gap-1">
-                      <MapPin className="w-3 h-3 text-[#65E6B5]" />
-                      <span>{isKn ? "ದಾಂಡೇಲಿ, ಕರ್ನಾಟಕ" : "Dandeli Basin, Karnataka"}</span>
-                    </p>
-                  </div>
-
-                  <span className="shrink-0 px-2.5 py-1 rounded-lg bg-[#65E6B5] text-[#173D32] text-[10px] font-black uppercase tracking-wider shadow-md">
-                    {isKn ? "₹೧,೪೫೦ ರಿಂದ" : "From ₹1,450"}
-                  </span>
-                </div>
-              </div>
-
-              {/* Overlapping Floating Secondary Mini-Card (Mirror Supa Kayak) */}
-              <div className="hidden sm:flex absolute -bottom-5 -left-5 bg-[#173D32]/95 backdrop-blur-xl border border-white/20 p-2.5 rounded-2xl shadow-2xl items-center gap-3 max-w-[260px] animate-in fade-in">
-                <img
-                  src="https://images.unsplash.com/photo-1508873696983-2df5293cb395?auto=format&fit=crop&w=200&q=80"
-                  alt="Supa Kayak"
-                  className="w-12 h-12 rounded-xl object-cover shrink-0 border border-white/10"
-                />
-                <div className="space-y-0.5">
-                  <div className="text-[9px] font-bold uppercase tracking-wider text-[#65E6B5]">
-                    {isKn ? "ಏಕಾಂತ ಜಲಪಯಣ" : "Mirror Water Kayak"}
-                  </div>
-                  <div className="text-[11px] font-bold text-white line-clamp-1">
-                    {isKn ? "ಸೂಪಾ ಹಿನ್ನೀರು • ಜೋಯಿಡಾ" : "Supa Archipelago • Joida"}
-                  </div>
-                  <div className="text-[10px] text-stone-300">
-                    {isKn ? "ವ್ಯಕ್ತಿಗೆ ₹೭೫೦" : "₹750 / person"}
-                  </div>
-                </div>
-              </div>
-
-              {/* Floating Top Right Certified Badge */}
-              <div className="hidden sm:flex absolute -top-3 -right-3 bg-white/90 backdrop-blur-md text-[#173D32] px-3 py-1.5 rounded-xl shadow-lg border border-white/50 items-center gap-1.5 text-[10px] font-black">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                <span>{isKn ? "ನೇರ ಸ್ಥಳೀಯ ದರಗಳು" : "Direct Local Rates"}</span>
-              </div>
-
+              <HeroSpotlightShowcase isKn={isKn} />
             </div>
 
           </div>
@@ -1025,7 +1144,7 @@ export default function ActivitiesPage() {
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-7">
-            {filteredActivities.map((act) => {
+            {filteredActivities.map((act, idx) => {
               const title = isKn ? act.titleKn : act.title;
               const destName = isKn ? act.destinationNameKn : act.destinationName;
               const tribeLabel = isKn ? act.tribeLabelKn : act.tribeLabel;
@@ -1045,7 +1164,12 @@ export default function ActivitiesPage() {
                   {/* Top Half: Compact Sliding Image Box */}
                   <div className="p-3 pb-0">
                     <div className="relative">
-                      <CompactActivitySlider images={act.images} title={title} isKn={isKn} />
+                      <CompactActivitySlider
+                        images={act.images}
+                        title={title}
+                        isKn={isKn}
+                        autoSlideInterval={3200 + (idx % 4) * 400}
+                      />
 
                       {/* Floating Category Pill on Image */}
                       <span className="absolute top-2.5 left-2.5 text-[9px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full bg-white/95 text-[#173D32] shadow-xs backdrop-blur-md pointer-events-none">
