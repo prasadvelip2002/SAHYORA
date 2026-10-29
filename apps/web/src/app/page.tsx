@@ -406,6 +406,7 @@ function AutoSlideExperienceCard({
 function TourCategoryCard({
   cat,
   cardIdx,
+  isCenter,
   isKn,
 }: {
   cat: {
@@ -417,6 +418,7 @@ function TourCategoryCard({
     icon: any;
   };
   cardIdx: number;
+  isCenter: boolean;
   isKn: boolean;
 }) {
   const [currentImgIdx, setCurrentImgIdx] = useState(0);
@@ -424,7 +426,7 @@ function TourCategoryCard({
 
   useEffect(() => {
     if (!cat.images || cat.images.length <= 1) return;
-    // Stagger across cards (3000ms, 3500ms, 4000ms...) for natural, beautiful transition flow
+    // Stagger slightly across cards (3000ms, 3500ms, 4000ms...) for natural, beautiful transition flow
     const intervalTime = 3000 + (cardIdx % 5) * 500;
     const timer = setInterval(() => {
       setCurrentImgIdx((prev) => (prev + 1) % cat.images.length);
@@ -433,9 +435,8 @@ function TourCategoryCard({
   }, [cat.images, cardIdx]);
 
   return (
-    <Link
-      href={cat.href}
-      className="group relative w-64 sm:w-72 aspect-[4/5] rounded-[32px] overflow-hidden shrink-0 snap-start bg-[#173D32] border border-[#D8DFD9]/80 shadow-md hover:shadow-2xl hover:-translate-y-2 transition-all duration-500 ease-out flex flex-col justify-between p-6 cursor-pointer select-none"
+    <div
+      className="group relative w-56 sm:w-60 lg:w-64 aspect-[4/5] rounded-[32px] overflow-hidden bg-[#173D32] border border-[#D8DFD9]/80 shadow-md flex flex-col justify-between p-5 sm:p-6 select-none"
     >
       {/* Background Images with Layered Cross-Fade Transition */}
       <div className="absolute inset-0 z-0 overflow-hidden">
@@ -459,12 +460,12 @@ function TourCategoryCard({
 
       {/* Top Tag & Icon + Image Transition Progress Dots */}
       <div className="relative z-10 flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <span className="text-[10px] font-extrabold uppercase tracking-widest px-3 py-1 rounded-full bg-white/20 backdrop-blur-md text-white border border-white/25 shadow-xs">
+        <div className="flex items-center gap-1.5">
+          <span className="text-[10px] font-extrabold uppercase tracking-widest px-2.5 sm:px-3 py-1 rounded-full bg-white/20 backdrop-blur-md text-white border border-white/25 shadow-xs">
             {cat.badge}
           </span>
           {cat.images.length > 1 && (
-            <div className="flex items-center gap-1 bg-black/40 backdrop-blur-md px-2 py-1 rounded-full border border-white/20">
+            <div className="flex items-center gap-1 bg-black/40 backdrop-blur-md px-1.5 sm:px-2 py-1 rounded-full border border-white/20">
               {cat.images.map((_, dotIdx) => (
                 <button
                   key={dotIdx}
@@ -475,7 +476,7 @@ function TourCategoryCard({
                     setCurrentImgIdx(dotIdx);
                   }}
                   className={`h-1 rounded-full transition-all duration-500 cursor-pointer ${
-                    currentImgIdx === dotIdx ? "w-3 bg-[#65E6B5]" : "w-1 bg-white/40 hover:bg-white/70"
+                    currentImgIdx === dotIdx ? "w-2.5 bg-[#65E6B5]" : "w-1 bg-white/40 hover:bg-white/70"
                   }`}
                   aria-label={`Show image ${dotIdx + 1}`}
                 />
@@ -484,28 +485,36 @@ function TourCategoryCard({
           )}
         </div>
 
-        <div className="w-9 h-9 rounded-full bg-white/20 backdrop-blur-md text-white flex items-center justify-center group-hover:bg-[#65E6B5] group-hover:text-[#173D32] transition-all duration-300 shadow-sm">
+        <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/20 backdrop-blur-md text-white flex items-center justify-center group-hover:bg-[#65E6B5] group-hover:text-[#173D32] transition-all duration-300 shadow-sm shrink-0">
           <Icon className="w-4 h-4" />
         </div>
       </div>
 
       {/* Bottom Content */}
-      <div className="relative z-10 space-y-1.5">
-        <h3 className="text-lg sm:text-xl font-serif font-bold text-white group-hover:text-[#65E6B5] transition-colors leading-snug">
+      <div className="relative z-10 space-y-1 sm:space-y-1.5">
+        <h3 className="text-base sm:text-lg lg:text-xl font-serif font-bold text-white group-hover:text-[#65E6B5] transition-colors leading-snug">
           {cat.title}
         </h3>
         <p className="text-xs text-white/85 line-clamp-2 font-light leading-relaxed">
           {cat.subtitle}
         </p>
-        <div className="pt-2 flex items-center gap-1.5 text-xs font-bold text-[#65E6B5] group-hover:text-white transition-colors">
-          <span>{isKn ? "ವಿವರಗಳನ್ನು ನೋಡಿ" : "Explore Stays"}</span>
+        <Link
+          href={cat.href}
+          onClick={(e) => e.stopPropagation()}
+          className="pt-1.5 inline-flex items-center gap-1.5 text-xs font-bold text-[#65E6B5] group-hover:text-white transition-colors"
+        >
+          <span>{isKn ? "ವಿವರಗಳನ್ನು ನೋಡಿ" : "Read More"}</span>
           <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1.5 transition-transform" />
-        </div>
+        </Link>
       </div>
-    </Link>
+    </div>
   );
 }
 
+// -------------------------------------------------------------
+// BESPOKE TOUR CATEGORIES ARCHED FANNED DECK WITH SMOOTH TRANSITIONS
+// Exact @uiuxikbal fanned curve + interactive slideshow + spring motion
+// -------------------------------------------------------------
 function TourCategoriesSlider({
   categories,
   isKn,
@@ -520,90 +529,83 @@ function TourCategoriesSlider({
   }[];
   isKn: boolean;
 }) {
+  const [centerIndex, setCenterIndex] = useState(2); // default center card (index 2: Kali River)
   const trackRef = useRef<HTMLDivElement>(null);
-  const [activeSlide, setActiveSlide] = useState(0);
 
-  const scroll = (direction: "left" | "right") => {
-    if (!trackRef.current) return;
-    const cardWidth = 320;
-    const scrollAmount = direction === "left" ? -cardWidth : cardWidth;
-    trackRef.current.scrollBy({ left: scrollAmount, behavior: "smooth" });
+  const handlePrev = () => {
+    setCenterIndex((prev) => (prev === 0 ? categories.length - 1 : prev - 1));
   };
 
-  const scrollToSlide = (idx: number) => {
-    if (!trackRef.current) return;
-    const cardWidth = 320;
-    trackRef.current.scrollTo({ left: idx * cardWidth, behavior: "smooth" });
-    setActiveSlide(idx);
-  };
-
-  const handleScroll = () => {
-    if (!trackRef.current) return;
-    const cardWidth = 300;
-    const idx = Math.round(trackRef.current.scrollLeft / cardWidth);
-    setActiveSlide(Math.min(Math.max(0, idx), categories.length - 1));
+  const handleNext = () => {
+    setCenterIndex((prev) => (prev === categories.length - 1 ? 0 : prev + 1));
   };
 
   return (
-    <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full py-6">
-      {/* Header with Cursive Subtitle & Prev/Next Arrows */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8 pb-3 border-b border-[#D8DFD9]/60">
-        <div>
-          <span className="font-serif italic text-base sm:text-xl text-emerald-800 tracking-wide font-normal block mb-0.5">
-            {isKn ? "ನಿಮಗಾಗಿ ಆಯ್ದ ಅದ್ಭುತ ನಿಸರ್ಗ ತಾಣಗಳು" : "Wonderful Place For You"}
-          </span>
-          <h2 className="text-2xl sm:text-4xl lg:text-5xl font-serif font-black tracking-tight text-[#202722]">
-            {isKn ? "ನಿಸರ್ಗಧಾಮಗಳ ವಿಭಾಗಗಳು" : "Tour Categories"}
-          </h2>
-        </div>
-
-        {/* Carousel Navigation Arrows */}
-        <div className="flex items-center gap-2 self-end sm:self-auto">
-          <button
-            type="button"
-            onClick={() => scroll("left")}
-            aria-label="Previous Categories"
-            className="w-10 h-10 rounded-full bg-white hover:bg-[#173D32] hover:text-[#65E6B5] text-[#173D32] border border-[#D8DFD9] shadow-sm flex items-center justify-center transition-all duration-300 hover:scale-105 active:scale-95 cursor-pointer"
-          >
-            <ChevronLeft className="w-5 h-5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => scroll("right")}
-            aria-label="Next Categories"
-            className="w-10 h-10 rounded-full bg-white hover:bg-[#173D32] hover:text-[#65E6B5] text-[#173D32] border border-[#D8DFD9] shadow-sm flex items-center justify-center transition-all duration-300 hover:scale-105 active:scale-95 cursor-pointer"
-          >
-            <ChevronRight className="w-5 h-5" />
-          </button>
-        </div>
+    <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full py-8">
+      {/* Centered Cursive Subtitle & Serif Header */}
+      <div className="text-center max-w-xl mx-auto mb-8 sm:mb-12 space-y-1.5">
+        <span className="font-serif italic text-base sm:text-xl text-emerald-800 tracking-wide font-normal block">
+          {isKn ? "ನಿಮಗಾಗಿ ಆಯ್ದ ಅದ್ಭುತ ನಿಸರ್ಗ ತಾಣಗಳು" : "Wonderful Place For You"}
+        </span>
+        <h2 className="text-2xl sm:text-4xl lg:text-5xl font-serif font-black tracking-tight text-[#202722]">
+          {isKn ? "ನಿಸರ್ಗಧಾಮಗಳ ವಿಭಾಗಗಳು" : "Tour Categories"}
+        </h2>
+        <div className="w-16 h-0.5 bg-gradient-to-r from-transparent via-[#173D32] to-transparent mx-auto mt-2" />
       </div>
 
-      {/* Smooth Horizontal Carousel Track with Drag & Snap */}
+      {/* Arched Fanned 5-Card Deck Container */}
       <div
         ref={trackRef}
-        onScroll={handleScroll}
-        className="flex items-stretch gap-5 overflow-x-auto scroll-smooth snap-x snap-mandatory scrollbar-none pb-4 pt-1 px-1 -mx-1"
+        className="relative flex items-center justify-center pt-4 pb-8 overflow-x-auto lg:overflow-visible scrollbar-none px-4"
       >
-        {categories.map((cat, idx) => (
-          <TourCategoryCard
-            key={cat.title}
-            cat={cat}
-            cardIdx={idx}
-            isKn={isKn}
-          />
-        ))}
+        <div className="flex items-center justify-center gap-3 sm:gap-4 lg:gap-5 min-w-max lg:min-w-0">
+          {categories.map((cat, idx) => {
+            // Distance from current active center card
+            const diff = idx - centerIndex;
+            const isCenter = diff === 0;
+
+            // Arched fan angles and vertical shifts (5 cards: -6°, -3°, 0°, 3°, 6°)
+            let transformClass = "rotate-0 translate-y-0 scale-100 z-10";
+            if (diff === -1) {
+              transformClass = "-rotate-3 md:-rotate-2 translate-y-1.5 scale-100 z-10";
+            } else if (diff === 1) {
+              transformClass = "rotate-3 md:rotate-2 translate-y-1.5 scale-100 z-10";
+            } else if (diff <= -2) {
+              transformClass = "-rotate-6 md:-rotate-4 translate-y-4 scale-95 z-0";
+            } else if (diff >= 2) {
+              transformClass = "rotate-6 md:rotate-4 translate-y-4 scale-95 z-0";
+            } else if (isCenter) {
+              transformClass = "rotate-0 -translate-y-3 scale-105 z-20 shadow-2xl";
+            }
+
+            return (
+              <div
+                key={cat.title}
+                onClick={() => setCenterIndex(idx)}
+                className={`transform transition-all duration-500 ease-out ${transformClass} hover:rotate-0 hover:-translate-y-5 hover:scale-105 hover:z-30 hover:shadow-2xl cursor-pointer`}
+              >
+                <TourCategoryCard
+                  cat={cat}
+                  cardIdx={idx}
+                  isCenter={isCenter}
+                  isKn={isKn}
+                />
+              </div>
+            );
+          })}
+        </div>
       </div>
 
-      {/* Interactive Clickable Pagination Dots */}
-      <div className="flex items-center justify-center gap-2 pt-4">
+      {/* Interactive Pagination Dots (Matching Screenshot) */}
+      <div className="flex items-center justify-center gap-2 pt-2 sm:pt-4">
         {categories.map((_, i) => (
           <button
             key={i}
             type="button"
-            onClick={() => scrollToSlide(i)}
+            onClick={() => setCenterIndex(i)}
             aria-label={`Jump to category ${i + 1}`}
-            className={`h-2 rounded-full transition-all duration-300 cursor-pointer ${
-              i === activeSlide ? "w-8 bg-[#173D32]" : "w-2 bg-[#D8DFD9] hover:bg-[#596A61]"
+            className={`h-2 rounded-full transition-all duration-500 cursor-pointer ${
+              i === centerIndex ? "w-8 bg-[#173D32]" : "w-2 bg-[#D8DFD9] hover:bg-[#596A61]"
             }`}
           />
         ))}
