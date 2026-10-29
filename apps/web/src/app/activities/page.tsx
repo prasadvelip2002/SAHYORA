@@ -746,31 +746,183 @@ export default function ActivitiesPage() {
       )}
 
       {/* ======================================================== */}
-      {/* 1. PROFESSIONAL COMPACT EDITORIAL HEADER */}
+      {/* 1. LUXURY IMMERSIVE EDITORIAL HERO BANNER (ATMOSPHERIC & VISUAL) */}
       {/* ======================================================== */}
-      <section className="pt-10 sm:pt-14 pb-6 px-4 sm:px-8 max-w-7xl mx-auto">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#D8DFD9] pb-6">
-          <div className="space-y-1.5 max-w-2xl">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#E8EFEA] text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-[#173D32]">
-              <Sparkles className="w-3.5 h-3.5 text-emerald-700" />
-              <span>{isKn ? "ಪರಿಶೀಲಿಸಿದ ಸ್ಥಳೀಯ ಚಟುವಟಿಕೆಗಳು" : "Vetted Local Pursuits"}</span>
-            </div>
-            
-            <h1 className="text-3xl sm:text-4xl md:text-5xl font-serif font-black tracking-tight text-[#173D32]">
-              {isKn ? "ನಿಮ್ಮ ಪ್ರವಾಸ ಶೈಲಿಗೆ ತಕ್ಕಂತೆ ಚಟುವಟಿಕೆಗಳು" : "Activities Tailored by Travel Style"}
-            </h1>
-            
-            <p className="text-xs sm:text-sm text-[#596A61] font-light">
-              {isKn
-                ? "ಏಕಾಂಗಿ ಪ್ರವಾಸಿಗರು, ಜೋಡಿಗಳು, ಸ್ನೇಹಿತರ ಗುಂಪು ಅಥವಾ ಹಿರಿಯರು & ಮಕ್ಕಳಿರುವ ಕುಟುಂಬ—ಪ್ರತಿಯೊಬ್ಬರಿಗೂ ಸೂಕ್ತವಾದ ವಿಶಿಷ್ಟ ಸ್ಥಳೀಯ ಅನುಭವಗಳು."
-                : "Curated river rapids, quiet forest hides, starlit camps, and family craft walks across Joida, Dandeli, Gokarna & Karwar."}
-            </p>
-          </div>
+      <section className="pt-6 sm:pt-10 pb-6 px-4 sm:px-8 max-w-7xl mx-auto">
+        <div className="relative rounded-[28px] sm:rounded-[36px] bg-gradient-to-br from-[#0B231B] via-[#173D32] to-[#0F2D24] text-white p-6 sm:p-10 md:p-12 overflow-hidden shadow-2xl border border-emerald-800/40">
+          
+          {/* Ambient Radial Lights */}
+          <div className="absolute -top-24 -right-24 w-96 h-96 bg-[#65E6B5]/15 rounded-full blur-3xl pointer-events-none" />
+          <div className="absolute -bottom-24 -left-24 w-80 h-80 bg-amber-400/10 rounded-full blur-3xl pointer-events-none" />
+          <div className="absolute top-1/2 left-1/3 -translate-y-1/2 w-72 h-72 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
 
-          <div className="flex items-center gap-2 self-start md:self-auto shrink-0">
-            <span className="text-xs font-bold text-[#173D32] bg-[#E8EFEA] px-3.5 py-1.5 rounded-full border border-[#173D32]/10">
-              {isKn ? `ಒಟ್ಟು ${knDigits(ACTIVITIES_DATA.length)} ಚಟುವಟಿಕೆಗಳು` : `${ACTIVITIES_DATA.length} Curated Pursuits`}
-            </span>
+          {/* Topographic Background Graphic Overlay */}
+          <div 
+            className="absolute inset-0 opacity-[0.04] pointer-events-none mix-blend-overlay"
+            style={{
+              backgroundImage: `radial-gradient(circle at 2px 2px, white 1px, transparent 0)`,
+              backgroundSize: "28px 28px",
+            }}
+          />
+
+          <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+            
+            {/* Left 7 Columns: Editorial Headline, Story, Guarantees & Stats */}
+            <div className="lg:col-span-7 space-y-4 sm:space-y-5">
+              
+              {/* Glowing Pill Tag */}
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md border border-white/15 text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-[#65E6B5]">
+                <span className="w-2 h-2 rounded-full bg-[#65E6B5] animate-pulse" />
+                <span>{isKn ? "ಪರಿಶೀಲಿಸಿದ ಸಾಹಸಗಳು & ಕಾನನ ನಡಿಗೆಗಳು" : "Vetted Local Pursuits • Western Ghats & Coast"}</span>
+              </div>
+
+              {/* Main Headline */}
+              <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-[46px] font-serif font-black tracking-tight leading-[1.12] text-[#FAF8F5]">
+                {isKn ? (
+                  <>
+                    ನಿಮ್ಮ ಪ್ರವಾಸ ಶೈಲಿಗೆ ತಕ್ಕಂತೆ{" "}
+                    <span className="italic font-normal text-[#65E6B5]">ವಿಶಿಷ್ಟ ಸಾಹಸಗಳು.</span>
+                  </>
+                ) : (
+                  <>
+                    Pursuits Crafted for How You Explore.{" "}
+                    <span className="italic font-normal text-[#65E6B5]">Tailored by Tribe.</span>
+                  </>
+                )}
+              </h1>
+
+              {/* Description */}
+              <p className="text-xs sm:text-sm text-stone-200/90 font-light leading-relaxed max-w-xl">
+                {isKn
+                  ? "ಜೋಯಿಡಾದ ಮಂಜಿನ ಹಕ್ಕಿ ವೀಕ್ಷಣೆ ಮತ್ತು ಸೂಪಾ ಕಯಾಕಿಂಗ್‌ನಿಂದ ಹಿಡಿದು ದಾಂಡೇಲಿಯ ರಭಸದ ವೈಟ್-ವಾಟರ್ ರಾಫ್ಟಿಂಗ್, ಗೋಕರ್ಣದ ಕಡಲತೀರ ಚಾರಣ ಮತ್ತು ಕಾರವಾರದ ಮ್ಯಾಂಗ್ರೋವ್ ಪಯಣ—ಎಲ್ಲವೂ ಪ್ರಮಾಣೀಕೃತ ಸ್ಥಳೀಯರೊಂದಿಗೆ."
+                  : "From solitary mist birding hides in Joida to roaring Class-3 Kali river rapids in Dandeli, secluded Gokarna cliff hikes, and Karwar mangrove glides. Zero crowds, authentic local escorts."}
+              </p>
+
+              {/* 3 Pillar Guarantees */}
+              <div className="flex flex-wrap items-center gap-2 sm:gap-3 pt-1 text-[11px]">
+                <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 backdrop-blur-md border border-white/10 text-stone-200 font-medium">
+                  <ShieldCheck className="w-3.5 h-3.5 text-[#65E6B5] shrink-0" />
+                  <span>{isKn ? "೧೦೦% ಸ್ಥಳೀಯ ನೈಸರ್ಗಿಕ ತಜ್ಞರು" : "100% Certified Guides"}</span>
+                </div>
+                <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 backdrop-blur-md border border-white/10 text-stone-200 font-medium">
+                  <Zap className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                  <span>{isKn ? "ತ್ವರಿತ ವಾಟ್ಸಾಪ್ ದೃಢೀಕರಣ" : "Instant WhatsApp Slots"}</span>
+                </div>
+                <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 backdrop-blur-md border border-white/10 text-stone-200 font-medium">
+                  <Trees className="w-3.5 h-3.5 text-[#65E6B5] shrink-0" />
+                  <span>{isKn ? "ನಿಸರ್ಗ ಸ್ನೇಹಿ ಪ್ರವಾಸ (Eco-First)" : "Leave No Trace Certified"}</span>
+                </div>
+              </div>
+
+              {/* Trust Metric Counters */}
+              <div className="pt-2 sm:pt-3 border-t border-white/15 flex items-center gap-6 sm:gap-8">
+                <div>
+                  <div className="text-lg sm:text-xl font-bold font-serif text-white flex items-center gap-1">
+                    <span>{knDigits(ACTIVITIES_DATA.length)}</span>
+                    <span className="text-xs text-[#65E6B5] font-sans font-normal">+</span>
+                  </div>
+                  <div className="text-[10px] text-stone-300 font-medium uppercase tracking-wider">
+                    {isKn ? "ಕ್ಯುರೇಟೆಡ್ ಸಾಹಸಗಳು" : "Curated Pursuits"}
+                  </div>
+                </div>
+
+                <div className="w-[1px] h-8 bg-white/15" />
+
+                <div>
+                  <div className="text-lg sm:text-xl font-bold font-serif text-white flex items-center gap-1">
+                    <span>{knDigits("4")}</span>
+                    <span className="text-xs text-[#65E6B5] font-sans font-normal">Regions</span>
+                  </div>
+                  <div className="text-[10px] text-stone-300 font-medium uppercase tracking-wider">
+                    {isKn ? "ಜೋಯಿಡಾ • ದಾಂಡೇಲಿ • ಗೋಕರ್ಣ • ಕಾರವಾರ" : "Joida • Dandeli • Gokarna • Karwar"}
+                  </div>
+                </div>
+
+                <div className="w-[1px] h-8 bg-white/15" />
+
+                <div>
+                  <div className="text-lg sm:text-xl font-bold font-serif text-[#65E6B5] flex items-center gap-1">
+                    <span>★ {knDigits("4.9")}</span>
+                  </div>
+                  <div className="text-[10px] text-stone-300 font-medium uppercase tracking-wider">
+                    {isKn ? "ಅತಿಥಿ ತೃಪ್ತಿ ರೇಟಿಂಗ್" : "Avg Guest Rating"}
+                  </div>
+                </div>
+              </div>
+
+            </div>
+
+            {/* Right 5 Columns: Dynamic Layered Visual Photo Montage */}
+            <div className="lg:col-span-5 relative">
+              
+              {/* Primary Featured Card (Rafting & Rapids Showcase) */}
+              <div className="relative rounded-2xl overflow-hidden border border-white/25 shadow-2xl group">
+                <img
+                  src="https://images.unsplash.com/photo-1530866495561-507c9faab2ed?auto=format&fit=crop&w=800&q=80"
+                  alt="Kali River Rapids"
+                  className="w-full h-56 sm:h-64 object-cover group-hover:scale-105 transition-transform duration-700"
+                />
+                
+                {/* Dark Gradient Overlay for Readability */}
+                <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-black/10" />
+
+                {/* Top Badge: Trending Now */}
+                <div className="absolute top-3 left-3 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/60 backdrop-blur-md border border-white/20 text-[10px] font-bold text-[#65E6B5]">
+                  <Flame className="w-3.5 h-3.5 text-amber-400" />
+                  <span>{isKn ? "ಹೆಚ್ಚು ಬೇಡಿಕೆಯ ಸಾಹಸ" : "Most Popular This Season"}</span>
+                </div>
+
+                {/* Bottom Details Bar */}
+                <div className="absolute bottom-3 left-3 right-3 flex items-end justify-between">
+                  <div className="space-y-0.5">
+                    <div className="flex items-center gap-1 text-[11px] text-amber-300 font-bold">
+                      <Star className="w-3.5 h-3.5 fill-amber-300 text-amber-300" />
+                      <span>{knDigits("4.9")}</span>
+                      <span className="text-stone-300 font-normal">({knDigits("210")} {isKn ? "ಪ್ರವಾಸಿಗರು" : "reviews"})</span>
+                    </div>
+                    <h3 className="text-sm font-bold text-white leading-tight">
+                      {isKn ? "ಕಾಳಿ ನದಿ ವೈಟ್-ವಾಟರ್ ರಾಫ್ಟಿಂಗ್ (ಗ್ರೇಡ್ ೩)" : "Kali River White Water Rafting (Grade 3)"}
+                    </h3>
+                    <p className="text-[10px] text-stone-300 flex items-center gap-1">
+                      <MapPin className="w-3 h-3 text-[#65E6B5]" />
+                      <span>{isKn ? "ದಾಂಡೇಲಿ, ಕರ್ನಾಟಕ" : "Dandeli Basin, Karnataka"}</span>
+                    </p>
+                  </div>
+
+                  <span className="shrink-0 px-2.5 py-1 rounded-lg bg-[#65E6B5] text-[#173D32] text-[10px] font-black uppercase tracking-wider shadow-md">
+                    {isKn ? "₹೧,೪೫೦ ರಿಂದ" : "From ₹1,450"}
+                  </span>
+                </div>
+              </div>
+
+              {/* Overlapping Floating Secondary Mini-Card (Mirror Supa Kayak) */}
+              <div className="hidden sm:flex absolute -bottom-5 -left-5 bg-[#173D32]/95 backdrop-blur-xl border border-white/20 p-2.5 rounded-2xl shadow-2xl items-center gap-3 max-w-[260px] animate-in fade-in">
+                <img
+                  src="https://images.unsplash.com/photo-1508873696983-2df5293cb395?auto=format&fit=crop&w=200&q=80"
+                  alt="Supa Kayak"
+                  className="w-12 h-12 rounded-xl object-cover shrink-0 border border-white/10"
+                />
+                <div className="space-y-0.5">
+                  <div className="text-[9px] font-bold uppercase tracking-wider text-[#65E6B5]">
+                    {isKn ? "ಏಕಾಂತ ಜಲಪಯಣ" : "Mirror Water Kayak"}
+                  </div>
+                  <div className="text-[11px] font-bold text-white line-clamp-1">
+                    {isKn ? "ಸೂಪಾ ಹಿನ್ನೀರು • ಜೋಯಿಡಾ" : "Supa Archipelago • Joida"}
+                  </div>
+                  <div className="text-[10px] text-stone-300">
+                    {isKn ? "ವ್ಯಕ್ತಿಗೆ ₹೭೫೦" : "₹750 / person"}
+                  </div>
+                </div>
+              </div>
+
+              {/* Floating Top Right Certified Badge */}
+              <div className="hidden sm:flex absolute -top-3 -right-3 bg-white/90 backdrop-blur-md text-[#173D32] px-3 py-1.5 rounded-xl shadow-lg border border-white/50 items-center gap-1.5 text-[10px] font-black">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                <span>{isKn ? "ನೇರ ಸ್ಥಳೀಯ ದರಗಳು" : "Direct Local Rates"}</span>
+              </div>
+
+            </div>
+
           </div>
         </div>
       </section>
@@ -779,10 +931,15 @@ export default function ActivitiesPage() {
       {/* 2. SLEEK TRAVEL TRIBE CAPSULE BAR (COMPACT & MODERN) */}
       {/* ======================================================== */}
       <section className="max-w-7xl mx-auto px-4 sm:px-8 pb-8">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-3 sm:p-4 rounded-2xl border border-[#D8DFD9] shadow-2xs">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-3 sm:p-4 rounded-2xl border border-[#D8DFD9] shadow-xs">
           
           {/* Main Tribe Pills */}
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 scrollbar-none">
+            <span className="text-[10px] font-black uppercase tracking-wider text-[#73847B] hidden lg:inline-flex items-center gap-1 mr-1 shrink-0">
+              <SlidersHorizontal className="w-3.5 h-3.5 text-[#173D32]" />
+              <span>{isKn ? "ವರ್ಗ:" : "Tribe:"}</span>
+            </span>
+
             {[
               { id: "all", label: isKn ? "ಎಲ್ಲಾ ಚಟುವಟಿಕೆಗಳು" : "All Activities", icon: Sparkles, count: 13 },
               { id: "single", label: isKn ? "ಏಕಾಂಗಿ (Solo)" : "Solo / Single", icon: User, count: 3 },
