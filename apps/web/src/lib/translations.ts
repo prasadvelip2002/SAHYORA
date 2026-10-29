@@ -907,6 +907,7 @@ export const translations: Record<Language, Translations> = {
         glamping: "Forest Glamping & Tents",
         instantStays: "Instant Booking Stays",
         experiences: "Kali Nature Experiences",
+        activities: "River & Canopy Pursuits",
       },
     },
     auth: {
@@ -1533,6 +1534,7 @@ export const translations: Record<Language, Translations> = {
         glamping: "ಅರಣ್ಯ ಗ್ಲ್ಯಾಂಪಿಂಗ್ & ಟೆಂಟ್‌ಗಳು",
         instantStays: "ತ್ವರಿತ ಬುಕಿಂಗ್ ವಾಸ್ತವ್ಯಗಳು",
         experiences: "ಕಾಳಿ ನಿಸರ್ಗ ಅನುಭವಗಳು",
+        activities: "ನದಿ & ಅರಣ್ಯ ಚಟುವಟಿಕೆಗಳು",
       },
     },
     auth: {

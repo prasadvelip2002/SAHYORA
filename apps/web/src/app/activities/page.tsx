@@ -952,9 +952,9 @@ function HeroSpotlightShowcase({ isKn }: { isKn: boolean }) {
           <div className="space-y-0.5 max-w-[70%]">
             <div className="flex items-center gap-1 text-[11px] text-amber-300 font-bold">
               <Star className="w-3.5 h-3.5 fill-amber-300 text-amber-300" />
-              <span>{toKannadaDigits(activeSlide.rating, isKn)}</span>
+              <span>{isKn ? toKannadaDigits(activeSlide.rating) : activeSlide.rating}</span>
               <span className="text-stone-300 font-normal">
-                ({toKannadaDigits(activeSlide.reviews, isKn)} {isKn ? "ಪ್ರವಾಸಿಗರು" : "reviews"})
+                ({isKn ? toKannadaDigits(activeSlide.reviews) : activeSlide.reviews} {isKn ? "ಪ್ರವಾಸಿಗರು" : "reviews"})
               </span>
             </div>
             <h3 className="text-sm sm:text-base font-bold text-white leading-tight line-clamp-1">

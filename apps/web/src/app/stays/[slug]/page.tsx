@@ -149,7 +149,7 @@ function AutoSlidingSanctuaryGallery({
         <div className="absolute top-4 left-4 right-4 flex items-center justify-between z-10 pointer-events-none">
           <div className="flex items-center gap-2">
             <span className="px-3.5 py-1 rounded-full text-white text-[11px] font-mono font-bold bg-black/60 backdrop-blur-md border border-white/20 shadow-sm">
-              {toKannadaDigits(currentIndex + 1, isKn)} / {toKannadaDigits(images.length, isKn)}
+              {isKn ? `${toKannadaDigits(currentIndex + 1)} / ${toKannadaDigits(images.length)}` : `${currentIndex + 1} / ${images.length}`}
             </span>
           </div>
 

@@ -899,7 +899,7 @@ export default function AdminDashboardPage() {
                   district: "Uttara Kannada",
                   tag: "Kurumgad Island & Bay",
                   desc: "Kurumgad island dolphin bay, Rabindranath Tagore beach & estuaries.",
-                  img: "https://images.unsplash.com/photo-1500375592092-40eb2168fd21?auto=format&fit=crop&w=1200&q=80",
+                  img: "https://images.unsplash.com/photo-1505118380757-91f5f5632de0?auto=format&fit=crop&w=1200&q=80",
                 },
               ].map((dest) => (
                 <div
@@ -907,12 +907,16 @@ export default function AdminDashboardPage() {
                   className="rounded-3xl border border-[#E2E8E4] overflow-hidden bg-[#FAFAF8] shadow-xs hover:shadow-2xl hover:-translate-y-2 transition-all duration-500 ease-out flex flex-col justify-between group hover-lift-luxury shimmer-hover"
                 >
                   {/* Image container */}
-                  <div className="h-52 relative overflow-hidden bg-slate-200">
+                  <div className="h-52 relative overflow-hidden bg-gradient-to-br from-[#173D32] to-[#244D3E]">
                     <img
                       src={dest.img}
                       alt={dest.name}
                       onError={(e) => {
-                        (e.target as HTMLImageElement).src = FALLBACK_IMAGE;
+                        const target = e.target as HTMLImageElement;
+                        if (!target.dataset.fallback) {
+                          target.dataset.fallback = "true";
+                          target.src = FALLBACK_IMAGE;
+                        }
                       }}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out"
                     />
