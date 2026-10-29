@@ -1,11 +1,11 @@
 "use client";
 
-import React, { useEffect, useState, use } from "react";
+import React, { useEffect, useState, use, useMemo } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { getPropertyBySlug, calculateQuote, createBooking, submitEnquiry, toggleSavedProperty } from "@/lib/api";
 import { PropertyDetail, AccommodationUnit, QuoteResponse } from "@/types";
 import { useLanguage } from "@/context/LanguageContext";
-import { translateCategory } from "@/lib/translations";
+import { translateCategory, toKannadaDigits } from "@/lib/translations";
 import { useAuth } from "@/context/AuthContext";
 import AuthModal from "@/components/AuthModal";
 import {
@@ -28,10 +28,215 @@ import {
   Sparkles,
   TreePine,
   Coffee,
-  X
+  X,
+  ChevronLeft,
+  ChevronRight,
+  Play,
+  Pause
 } from "lucide-react";
 
 export const dynamic = "force-dynamic";
+
+interface GalleryImage {
+  url: string;
+  caption?: string;
+}
+
+function AutoSlidingSanctuaryGallery({
+  images,
+  propertyName,
+  primaryViewLabel,
+  isKn,
+}: {
+  images: GalleryImage[];
+  propertyName: string;
+  primaryViewLabel: string;
+  isKn: boolean;
+}) {
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [isHovered, setIsHovered] = useState(false);
+  const [isAutoplay, setIsAutoplay] = useState(true);
+
+  // Automatic slide rotation every 4 seconds
+  useEffect(() => {
+    if (!isAutoplay || images.length <= 1) return;
+    const interval = setInterval(() => {
+      if (!isHovered) {
+        setCurrentIndex((prev) => (prev === images.length - 1 ? 0 : prev + 1));
+      }
+    }, 4000);
+
+    return () => clearInterval(interval);
+  }, [images.length, isHovered, isAutoplay]);
+
+  const prevSlide = () => {
+    setCurrentIndex((prev) => (prev === 0 ? images.length - 1 : prev - 1));
+  };
+
+  const nextSlide = () => {
+    setCurrentIndex((prev) => (prev === images.length - 1 ? 0 : prev + 1));
+  };
+
+  const currentItem = images[currentIndex] || images[0];
+  const nextItem1 = images[(currentIndex + 1) % images.length];
+  const nextItem2 = images[(currentIndex + 2) % images.length];
+
+  return (
+    <div
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={() => setIsHovered(false)}
+      className="grid grid-cols-1 md:grid-cols-3 gap-4 rounded-[32px] overflow-hidden shadow-xl bg-warm-sand/50 p-2.5 border border-white/60 select-none"
+    >
+      {/* 1. Primary Full-Featured Auto-Sliding Frame */}
+      <div className="md:col-span-2 aspect-[16/10] relative overflow-hidden rounded-[26px] bg-stone-900 group/gallery">
+        
+        {/* Sliding Track */}
+        <div
+          className="flex w-full h-full transition-transform duration-700 ease-in-out"
+          style={{ transform: `translateX(-${currentIndex * 100}%)` }}
+        >
+          {images.map((img, idx) => (
+            <div key={idx} className="min-w-full h-full relative shrink-0">
+              <img
+                src={img.url}
+                alt={img.caption || `${propertyName} - View ${idx + 1}`}
+                className="w-full h-full object-cover group-hover/gallery:scale-103 transition-transform duration-700"
+                onError={(e) => {
+                  (e.target as HTMLImageElement).src =
+                    "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1200&q=80";
+                }}
+              />
+            </div>
+          ))}
+        </div>
+
+        {/* Ambient Gradient Vignette */}
+        <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-black/25 pointer-events-none" />
+
+        {/* Manual Arrow Buttons */}
+        {images.length > 1 && (
+          <>
+            <button
+              type="button"
+              onClick={prevSlide}
+              aria-label="Previous Photo"
+              className="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/60 hover:bg-[#173D32] text-white flex items-center justify-center backdrop-blur-md transition-all opacity-0 group-hover/gallery:opacity-100 shadow-lg cursor-pointer z-10"
+            >
+              <ChevronLeft className="w-5 h-5" />
+            </button>
+            <button
+              type="button"
+              onClick={nextSlide}
+              aria-label="Next Photo"
+              className="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/60 hover:bg-[#173D32] text-white flex items-center justify-center backdrop-blur-md transition-all opacity-0 group-hover/gallery:opacity-100 shadow-lg cursor-pointer z-10"
+            >
+              <ChevronRight className="w-5 h-5" />
+            </button>
+          </>
+        )}
+
+        {/* Top Controls Bar: Counter Badge & Play/Pause */}
+        <div className="absolute top-4 left-4 right-4 flex items-center justify-between z-10 pointer-events-none">
+          <div className="flex items-center gap-2">
+            <span className="px-3.5 py-1 rounded-full text-white text-[11px] font-mono font-bold bg-black/60 backdrop-blur-md border border-white/20 shadow-sm">
+              {toKannadaDigits(currentIndex + 1, isKn)} / {toKannadaDigits(images.length, isKn)}
+            </span>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setIsAutoplay((prev) => !prev)}
+            aria-label={isAutoplay ? "Pause Slideshow" : "Play Slideshow"}
+            className="w-8 h-8 rounded-full bg-black/60 hover:bg-[#173D32] text-white flex items-center justify-center backdrop-blur-md border border-white/20 shadow-sm pointer-events-auto cursor-pointer transition-colors"
+          >
+            {isAutoplay ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+          </button>
+        </div>
+
+        {/* Bottom Bar: Image Caption & Progress Dots */}
+        <div className="absolute bottom-4 left-4 right-4 flex items-end justify-between z-10 pointer-events-none">
+          <div className="bg-[#173D32]/85 backdrop-blur-md px-4 py-1.5 rounded-full text-white text-xs font-serif font-bold border border-white/20 shadow-md max-w-[70%] truncate">
+            {currentItem.caption || primaryViewLabel}
+          </div>
+
+          {/* Interactive Slide Dots */}
+          {images.length > 1 && (
+            <div className="flex items-center gap-1.5 bg-black/50 backdrop-blur-md px-2 py-1 rounded-full border border-white/20 pointer-events-auto">
+              {images.map((_, dotIdx) => (
+                <button
+                  key={dotIdx}
+                  type="button"
+                  onClick={() => setCurrentIndex(dotIdx)}
+                  aria-label={`Jump to photo ${dotIdx + 1}`}
+                  className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
+                    currentIndex === dotIdx ? "w-5 bg-[#65E6B5]" : "w-1.5 bg-white/50 hover:bg-white"
+                  }`}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* 2. Secondary Stacked Interactive Frames on the Right */}
+      <div className="hidden md:grid grid-rows-2 gap-4">
+        {/* Next Slide 1 */}
+        <div
+          onClick={() => setCurrentIndex((prev) => (prev + 1) % images.length)}
+          className="relative aspect-[16/10] overflow-hidden rounded-[26px] bg-stone-900 group/sec cursor-pointer border border-white/30 shadow-sm"
+        >
+          <img
+            src={nextItem1.url}
+            alt={nextItem1.caption || `${propertyName} Preview`}
+            className="w-full h-full object-cover group-hover/sec:scale-106 transition-transform duration-700"
+            onError={(e) => {
+              (e.target as HTMLImageElement).src =
+                "https://images.unsplash.com/photo-1544644181-1484b3fdfc62?auto=format&fit=crop&w=800&q=80";
+            }}
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent pointer-events-none" />
+          
+          <div className="absolute top-3 right-3 opacity-0 group-hover/sec:opacity-100 transition-opacity bg-black/60 backdrop-blur-md text-[#65E6B5] px-2.5 py-0.5 rounded-full text-[10px] font-bold border border-white/20">
+            {isKn ? "ವೀಕ್ಷಿಸಲು ಕ್ಲಿಕ್ ಮಾಡಿ" : "Click to view"}
+          </div>
+
+          <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between">
+            <span className="bg-[#173D32]/85 backdrop-blur-md px-3 py-1 rounded-full text-white text-[11px] font-medium border border-white/20 truncate max-w-[85%]">
+              {nextItem1.caption || (isKn ? "ಮುಂದಿನ ನೋಟ" : "Next in tour")}
+            </span>
+          </div>
+        </div>
+
+        {/* Next Slide 2 */}
+        <div
+          onClick={() => setCurrentIndex((prev) => (prev + 2) % images.length)}
+          className="relative aspect-[16/10] overflow-hidden rounded-[26px] bg-stone-900 group/sec cursor-pointer border border-white/30 shadow-sm"
+        >
+          <img
+            src={nextItem2.url}
+            alt={nextItem2.caption || `${propertyName} Preview`}
+            className="w-full h-full object-cover group-hover/sec:scale-106 transition-transform duration-700"
+            onError={(e) => {
+              (e.target as HTMLImageElement).src =
+                "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=800&q=80";
+            }}
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-black/25 pointer-events-none" />
+
+          <div className="absolute top-3 right-3 opacity-0 group-hover/sec:opacity-100 transition-opacity bg-black/60 backdrop-blur-md text-[#65E6B5] px-2.5 py-0.5 rounded-full text-[10px] font-bold border border-white/20">
+            {isKn ? "ವೀಕ್ಷಿಸಲು ಕ್ಲಿಕ್ ಮಾಡಿ" : "Click to view"}
+          </div>
+
+          <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between">
+            <span className="bg-[#173D32]/85 backdrop-blur-md px-3 py-1 rounded-full text-white text-[11px] font-medium border border-white/20 truncate max-w-[85%]">
+              {nextItem2.caption || (isKn ? "ಮುಂದಿನ ನೋಟ" : "Next in tour")}
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export default function PropertyDetailPage({ params }: { params: Promise<{ slug: string }> }) {
   const resolvedParams = use(params);
@@ -216,10 +421,53 @@ export default function PropertyDetailPage({ params }: { params: Promise<{ slug:
     );
   }
 
-  const primaryImage =
-    property.images.find((i) => i.isPrimary)?.imageUrl ||
-    property.images[0]?.imageUrl ||
-    "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1200&q=80";
+  const allImages = useMemo(() => {
+    if (!property) return [];
+    const imgs: { url: string; caption?: string }[] = [];
+
+    if (property.images && property.images.length > 0) {
+      const sorted = [...property.images].sort((a, b) => (b.isPrimary ? 1 : 0) - (a.isPrimary ? 1 : 0));
+      sorted.forEach((img) => {
+        imgs.push({
+          url: img.imageUrl,
+          caption: img.caption || property.name,
+        });
+      });
+    } else {
+      imgs.push({
+        url: "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1200&q=80",
+        caption: property.name,
+      });
+    }
+
+    if (imgs.length < 4) {
+      const fallbacks = [
+        {
+          url: "https://images.unsplash.com/photo-1544644181-1484b3fdfc62?auto=format&fit=crop&w=1200&q=80",
+          caption: "Morning Mist & Rainforest Canopy",
+        },
+        {
+          url: "https://images.unsplash.com/photo-1518780664697-55e3ad937233?auto=format&fit=crop&w=1200&q=80",
+          caption: "Sanctuary Verandah & Plantation Views",
+        },
+        {
+          url: "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1200&q=80",
+          caption: "Crystal Spring Brook & Nature Trail",
+        },
+        {
+          url: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1200&q=80",
+          caption: "Coastal Sunset Shoreline",
+        },
+      ];
+      for (const fb of fallbacks) {
+        if (!imgs.some((x) => x.url === fb.url)) {
+          imgs.push(fb);
+        }
+        if (imgs.length >= 5) break;
+      }
+    }
+    return imgs;
+  }, [property]);
 
   return (
     <div className="min-h-screen bg-warm-ivory pt-4 sm:pt-10 pb-28 sm:pb-16 px-3 sm:px-6 lg:px-8 w-full">
@@ -282,35 +530,13 @@ export default function PropertyDetailPage({ params }: { params: Promise<{ slug:
           </div>
         </div>
 
-        {/* 2. Photo Gallery Showcase */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 rounded-[32px] overflow-hidden shadow-lg bg-warm-sand/50 p-2 border border-white/60">
-          <div className="md:col-span-2 aspect-16/10 relative overflow-hidden rounded-[26px]">
-            <img
-              src={primaryImage}
-              alt={property.name}
-              className="w-full h-full object-cover hover:scale-103 transition-transform duration-700"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-forest-deep/40 via-transparent to-transparent pointer-events-none" />
-            <div className="absolute bottom-4 left-4 bg-forest-deep/70 backdrop-blur-md px-3.5 py-1.5 rounded-full text-white text-xs font-serif font-bold border border-white/20">
-              {t.stayDetail.primaryView}
-            </div>
-          </div>
-          <div className="hidden md:grid grid-rows-2 gap-4">
-            {property.images.slice(1, 3).map((img, idx) => (
-              <div key={idx} className="relative aspect-16/10 overflow-hidden rounded-[26px]">
-                <img
-                  src={img.imageUrl}
-                  alt={img.caption || property.name}
-                  className="w-full h-full object-cover hover:scale-103 transition-transform duration-700"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-forest-deep/30 via-transparent to-transparent pointer-events-none" />
-                <div className="absolute bottom-3 left-3 bg-forest-deep/70 backdrop-blur-md px-2.5 py-1 rounded-full text-white text-[11px] font-medium border border-white/20">
-                  {img.caption || t.stayDetail.secondaryView(idx + 2)}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
+        {/* 2. Photo Gallery Showcase with Automatic Sliding Transitions */}
+        <AutoSlidingSanctuaryGallery
+          images={allImages}
+          propertyName={property.name}
+          primaryViewLabel={t.stayDetail.primaryView}
+          isKn={language === "kn"}
+        />
 
         {/* 3. Main Details & Sticky Booking Card */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-10">
