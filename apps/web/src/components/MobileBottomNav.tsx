@@ -79,7 +79,10 @@ export default function MobileBottomNav() {
                 >
                   <Icon className="w-5 h-5" />
                 </div>
-                <span className="text-[10px] font-semibold tracking-tight mt-0.5 truncate">
+                <span
+                  suppressHydrationWarning
+                  className="text-[10px] font-semibold tracking-tight mt-0.5 truncate"
+                >
                   {item.label}
                 </span>
               </Link>

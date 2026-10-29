@@ -150,6 +150,7 @@ export default function AavoraLogo({
 
           {showTagline && variant !== "compact" && (
             <span
+              suppressHydrationWarning
               className={`tracking-[0.24em] uppercase font-semibold mt-1 transition-colors ${
                 sizeDimensions.sub
               } ${isLight ? "text-white/75" : "text-[#55665D]"}`}

@@ -53,6 +53,9 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const setLanguage = (lang: Language) => {
     setLanguageState(lang);
     localStorage.setItem("aavora_language", lang);
+    if (typeof document !== "undefined") {
+      document.cookie = `aavora_language=${lang}; path=/; max-age=31536000; SameSite=Lax`;
+    }
   };
 
   const dismissOnboarding = () => {

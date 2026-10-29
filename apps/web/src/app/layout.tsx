@@ -64,7 +64,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={`${sans.variable} ${serif.variable}`}>
+    <html lang="en" className={`${sans.variable} ${serif.variable}`} suppressHydrationWarning>
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
@@ -73,7 +73,7 @@ export default function RootLayout({
           rel="stylesheet"
         />
       </head>
-      <body className="min-h-screen flex flex-col bg-[#F8F6F0] text-[#202722] font-sans antialiased selection:bg-[#173D32] selection:text-[#65E6B5]">
+      <body suppressHydrationWarning className="min-h-screen flex flex-col bg-[#F8F6F0] text-[#202722] font-sans antialiased selection:bg-[#173D32] selection:text-[#65E6B5]">
         <AuthProvider>
           <LanguageProvider>
             <Suspense fallback={null}>

@@ -94,7 +94,7 @@ export default function Navbar() {
                         : "text-[#596A61] hover:text-[#173D32] hover:bg-[#173D32]/5"
                     }`}
                   >
-                    {link.label}
+                    <span suppressHydrationWarning>{link.label}</span>
                   </Link>
                 );
               })}
@@ -108,7 +108,7 @@ export default function Navbar() {
                 className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold text-[#173D32] bg-[#E8EFEA] hover:bg-[#D8DFD9] border border-[#244D3E]/20 transition-all"
               >
                 <Sparkles className="w-3.5 h-3.5 text-[#173D32]" />
-                <span>{isHost ? t.nav.ownerPortal : t.nav.hostCta}</span>
+                <span suppressHydrationWarning>{isHost ? t.nav.ownerPortal : t.nav.hostCta}</span>
               </Link>
 
               {/* Language Switcher */}
