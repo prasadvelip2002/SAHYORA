@@ -1112,12 +1112,12 @@ export default function ActivitiesPage() {
       <div
         className="fixed inset-0 z-0 bg-cover bg-center bg-no-repeat pointer-events-none"
         style={{
-          backgroundImage: "url('https://images.unsplash.com/photo-1510312305653-8ed496efae75?auto=format&fit=crop&w=2400&q=85')",
+          backgroundImage: "url('https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=2560&q=85')",
           backgroundAttachment: "fixed",
         }}
       >
         {/* Deep Forest Midnight Vignette */}
-        <div className="absolute inset-0 bg-gradient-to-b from-[#06140F]/90 via-[#0A1B14]/80 to-[#06140F]/95 backdrop-blur-[2px]" />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#06140F]/85 via-[#0A1B14]/75 to-[#06140F]/90 backdrop-blur-[1px]" />
       </div>
 
       {/* Main Content Container */}
