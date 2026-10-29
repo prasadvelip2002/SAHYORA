@@ -1014,14 +1014,11 @@ export default function ActivitiesPage() {
 
   const [selectedTribe, setSelectedTribe] = useState<TravelTribe>("all");
   const [selectedDestination, setSelectedDestination] = useState<string>("all");
-  const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
-  const [viewMode, setViewMode] = useState<"atmospheric" | "editorial">("atmospheric");
-  const [showLocationMenu, setShowLocationMenu] = useState(false);
   const [sortBy, setSortBy] = useState<"featured" | "price-asc" | "price-desc" | "rating">("featured");
 
-  // Cart / Selected Activities for Quick Booking
-  const [selectedCart, setSelectedCart] = useState<Activity[]>([]);
+  // Selected Expeditions for Reservation Bag
+  const [selectedExpeditions, setSelectedExpeditions] = useState<Activity[]>([]);
 
   // Detail Modal & Inquiry Drawer state
   const [detailModalActivity, setDetailModalActivity] = useState<Activity | null>(null);
@@ -1030,17 +1027,16 @@ export default function ActivitiesPage() {
   const [enquiryName, setEnquiryName] = useState("");
   const [enquiryPhone, setEnquiryPhone] = useState("");
   const [enquiryDate, setEnquiryDate] = useState("");
-  const [enquiryParty, setEnquiryParty] = useState("group");
-  const [enquiryGuests, setEnquiryGuests] = useState(2);
+  const [enquiryParty, setEnquiryParty] = useState("family");
+  const [enquiryGuests, setEnquiryGuests] = useState(4);
   const [enquiryNotes, setEnquiryNotes] = useState("");
 
   const knDigits = (val: number | string | undefined | null) =>
     isKn ? toKannadaDigits(val) : String(val ?? "");
 
-  // Toggle activity into cart
-  const toggleCartActivity = (act: Activity, e?: React.MouseEvent) => {
+  const toggleExpedition = (act: Activity, e?: React.MouseEvent) => {
     e?.stopPropagation();
-    setSelectedCart((prev) => {
+    setSelectedExpeditions((prev) => {
       const exists = prev.some((x) => x.id === act.id);
       if (exists) {
         return prev.filter((x) => x.id !== act.id);
@@ -1050,15 +1046,14 @@ export default function ActivitiesPage() {
     });
   };
 
-  const isActivitySelected = (id: string) => selectedCart.some((x) => x.id === id);
+  const isSelected = (id: string) => selectedExpeditions.some((x) => x.id === id);
 
-  const cartTotalPrice = selectedCart.reduce((sum, item) => sum + item.pricePerPerson, 0);
+  const cartTotal = selectedExpeditions.reduce((sum, item) => sum + item.pricePerPerson, 0);
 
-  // Filter & Search activities
+  // Filter activities
   const filteredActivities = ACTIVITIES_DATA.filter((act) => {
     const matchTribe = selectedTribe === "all" || act.tribe === selectedTribe;
     const matchDest = selectedDestination === "all" || act.destination === selectedDestination;
-    const matchCat = selectedCategory === "all" || act.category === selectedCategory;
 
     const q = searchQuery.toLowerCase().trim();
     const matchQuery =
@@ -1067,9 +1062,10 @@ export default function ActivitiesPage() {
       act.titleKn.includes(q) ||
       (act.provider && act.provider.toLowerCase().includes(q)) ||
       act.destinationName.toLowerCase().includes(q) ||
-      act.description.toLowerCase().includes(q);
+      act.description.toLowerCase().includes(q) ||
+      act.badge.toLowerCase().includes(q);
 
-    return matchTribe && matchDest && matchCat && matchQuery;
+    return matchTribe && matchDest && matchQuery;
   }).sort((a, b) => {
     if (sortBy === "price-asc") return a.pricePerPerson - b.pricePerPerson;
     if (sortBy === "price-desc") return b.pricePerPerson - a.pricePerPerson;
@@ -1084,25 +1080,34 @@ export default function ActivitiesPage() {
       setEnquirySuccess(false);
       setIsEnquiryDrawerOpen(false);
       setDetailModalActivity(null);
-      setSelectedCart([]);
+      setSelectedExpeditions([]);
       setEnquiryName("");
       setEnquiryPhone("");
       setEnquiryNotes("");
     }, 4000);
   };
 
-  const destinationLabels: Record<string, { en: string; kn: string }> = {
-    all: { en: "All Western Ghats", kn: "ಎಲ್ಲಾ ಪಶ್ಚಿಮ ಘಟ್ಟಗಳು" },
-    dandeli: { en: "Dandeli", kn: "ದಾಂಡೇಲಿ" },
-    joida: { en: "Joida", kn: "ಜೋಯಿಡಾ" },
-    gokarna: { en: "Gokarna", kn: "ಗೋಕರ್ಣ" },
-    karwar: { en: "Karwar", kn: "ಕಾರವಾರ" },
-  };
+  const destinationOptions = [
+    { id: "all", label: isKn ? "ಎಲ್ಲಾ ತಾಣಗಳು" : "All Regions", count: ACTIVITIES_DATA.length },
+    { id: "dandeli", label: isKn ? "ದಾಂಡೇಲಿ" : "Dandeli Rapids", count: ACTIVITIES_DATA.filter((x) => x.destination === "dandeli").length },
+    { id: "joida", label: isKn ? "ಜೋಯಿಡಾ" : "Joida Canopies", count: ACTIVITIES_DATA.filter((x) => x.destination === "joida").length },
+    { id: "gokarna", label: isKn ? "ಗೋಕರ್ಣ" : "Gokarna Coast", count: ACTIVITIES_DATA.filter((x) => x.destination === "gokarna").length },
+    { id: "karwar", label: isKn ? "ಕಾರವಾರ" : "Karwar Bays", count: ACTIVITIES_DATA.filter((x) => x.destination === "karwar").length },
+  ];
+
+  const tribeTabs = [
+    { id: "all", label: isKn ? "ಎಲ್ಲಾ ಸಾಹಸಗಳು" : "All Pursuits", icon: Sparkles, count: ACTIVITIES_DATA.length },
+    { id: "single", label: isKn ? "ಏಕಾಂಗಿ (Solo)" : "Solo Explorer", icon: User, count: ACTIVITIES_DATA.filter((x) => x.tribe === "single").length },
+    { id: "couple", label: isKn ? "ಜೋಡಿಗಳಿಗೆ (Couples)" : "Couples Romance", icon: Heart, count: ACTIVITIES_DATA.filter((x) => x.tribe === "couple").length },
+    { id: "group", label: isKn ? "ಸ್ನೇಹಿತರ ಗುಂಪು (Group)" : "Friends Squad", icon: Users, count: ACTIVITIES_DATA.filter((x) => x.tribe === "group").length },
+    { id: "family", label: isKn ? "ಕುಟುಂಬ ಸಮೇತ (Family)" : "Family & Kids", icon: Users, count: ACTIVITIES_DATA.filter((x) => x.tribe === "family").length },
+  ];
 
   return (
-    <div className="relative min-h-screen text-white pb-32">
+    <div className="relative min-h-screen text-white pb-36">
+      
       {/* ======================================================== */}
-      {/* 1. CINEMATIC FULL-BLEED NATURE GATHERING BACKGROUND */}
+      {/* 1. ATMOSPHERIC TWILIGHT NATURE BACKGROUND */}
       {/* ======================================================== */}
       <div
         className="fixed inset-0 z-0 bg-cover bg-center bg-no-repeat pointer-events-none"
@@ -1111,397 +1116,406 @@ export default function ActivitiesPage() {
           backgroundAttachment: "fixed",
         }}
       >
-        {/* Dark Moody Twilight Overlay with Vignette Effect */}
-        <div className="absolute inset-0 bg-gradient-to-b from-black/85 via-black/75 to-black/92 backdrop-blur-[1.5px]" />
+        {/* Deep Forest Midnight Vignette */}
+        <div className="absolute inset-0 bg-gradient-to-b from-[#06140F]/90 via-[#0A1B14]/80 to-[#06140F]/95 backdrop-blur-[2px]" />
       </div>
 
-      {/* Main Content Area */}
-      <div className="relative z-10 max-w-4xl mx-auto px-3.5 sm:px-6 pt-4 sm:pt-8 space-y-5 sm:space-y-6">
+      {/* Main Content Container */}
+      <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-10 space-y-8">
         
         {/* ======================================================== */}
-        {/* 2. ATMOSPHERIC HEADER (ZUVANA INSPIRED) */}
+        {/* 2. BESPOKE AAVORA EXPEDITIONS HERO BANNER */}
         {/* ======================================================== */}
-        <header className="flex flex-col items-center text-center space-y-2 pt-2">
-          {/* Logo Mark & Location Indicator */}
-          <div className="flex flex-col items-center gap-1">
-            <div className="flex items-center gap-2">
-              <span className="font-serif font-black tracking-[0.2em] text-xl sm:text-2xl uppercase text-white">
-                AAVORA
-              </span>
+        <section className="relative rounded-[32px] sm:rounded-[40px] bg-gradient-to-r from-[#0C241C]/90 via-[#133529]/80 to-[#0C241C]/90 backdrop-blur-2xl border border-[#65E6B5]/25 p-6 sm:p-10 lg:p-12 shadow-[0_25px_60px_-15px_rgba(0,0,0,0.6)] overflow-hidden">
+          
+          {/* Subtle Ambient Radial Glows */}
+          <div className="absolute -top-24 -right-24 w-80 h-80 bg-[#65E6B5]/15 rounded-full blur-3xl pointer-events-none" />
+          <div className="absolute -bottom-24 -left-24 w-80 h-80 bg-amber-400/10 rounded-full blur-3xl pointer-events-none" />
+
+          <div className="relative z-10 flex flex-col md:flex-row md:items-end justify-between gap-6">
+            <div className="space-y-3 max-w-2xl">
+              <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white/10 backdrop-blur-md border border-white/15 text-[11px] font-bold uppercase tracking-wider text-[#65E6B5]">
+                <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+                <span>{isKn ? "ಪಶ್ಚಿಮ ಘಟ್ಟಗಳ ನೈಜ ಸಾಹಸ ಯಾನಗಳು" : "Western Ghats Vetted Sanctuary Pursuits"}</span>
+              </div>
+
+              <h1 className="text-3xl sm:text-5xl font-serif font-black tracking-tight text-white leading-[1.12]">
+                {isKn ? (
+                  <>
+                    ಕಾನನ ಸಾಹಸಗಳ <span className="italic font-normal text-[#65E6B5]">ಅಧಿಕೃತ ಡೈರಿ.</span>
+                  </>
+                ) : (
+                  <>
+                    The Field Chronicles. <span className="italic font-normal text-[#65E6B5]">Crafted by Tribe.</span>
+                  </>
+                )}
+              </h1>
+
+              <p className="text-xs sm:text-sm text-stone-200/90 font-light leading-relaxed max-w-xl">
+                {isKn
+                  ? "ದಾಂಡೇಲಿಯ ಭೋರ್ಗರೆವ ಕಾಳಿ ನದಿ ಅಲೆಗಳು, ಜೋಯಿಡಾದ ಮಂಜಿನ ಹಾರ್ನ್‌ಬಿಲ್ ಅಟ್ಟಣಿಗೆ, ಸೂಪಾದ ಸ್ಫಟಿಕ ಕಯಾಕಿಂಗ್ ಹಾಗೂ ಗೋಕರ್ಣದ ಕಡಲತೀರ ಬಂಡೆಗಳ ಚಾರಣ—ಎಲ್ಲವೂ ಪ್ರಮಾಣೀಕೃತ ಸ್ಥಳೀಯರೊಂದಿಗೆ."
+                  : "From solitary dawn hornbill hides in Joida to foaming Class-3 Kali river rapids in Dandeli, secluded Gokarna sea cliff trails, and island mangrove sails. Handcrafted, unhurried, and led by generational elders."}
+              </p>
             </div>
-            <p className="text-[11px] uppercase tracking-[0.24em] text-emerald-400 font-semibold">
-              {isKn ? "ದಾಂಡೇಲಿ & ಪಶ್ಚಿಮ ಘಟ್ಟಗಳ ಅನ್ವೇಷಣೆ" : "Explore Dandeli & Western Ghats"}
-            </p>
+
+            {/* Quick Metrics Badge */}
+            <div className="flex items-center gap-4 sm:gap-6 shrink-0 bg-black/40 backdrop-blur-xl border border-white/15 p-4 rounded-2xl">
+              <div>
+                <div className="text-xl sm:text-2xl font-serif font-black text-white">
+                  {knDigits(ACTIVITIES_DATA.length)}
+                </div>
+                <div className="text-[10px] text-stone-300 uppercase tracking-wider">
+                  {isKn ? "ಕ್ಯುರೇಟೆಡ್ ಸಾಹಸಗಳು" : "Curated Pursuits"}
+                </div>
+              </div>
+              <div className="w-px h-8 bg-white/15" />
+              <div>
+                <div className="text-xl sm:text-2xl font-serif font-black text-[#65E6B5]">
+                  ★ {knDigits("4.9")}
+                </div>
+                <div className="text-[10px] text-stone-300 uppercase tracking-wider">
+                  {isKn ? "ಅತಿಥಿ ಮೆಚ್ಚುಗೆ" : "Guest Rating"}
+                </div>
+              </div>
+            </div>
           </div>
+        </section>
 
-          {/* Region Selector with Dropdown */}
-          <div className="relative pt-0.5">
-            <button
-              type="button"
-              onClick={() => setShowLocationMenu(!showLocationMenu)}
-              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-bold text-white transition-all shadow-xs cursor-pointer"
-            >
-              <MapPin className="w-3.5 h-3.5 text-emerald-400" />
-              <span>{isKn ? destinationLabels[selectedDestination]?.kn : destinationLabels[selectedDestination]?.en}</span>
-              <ChevronDown className="w-3 h-3 text-stone-300" />
-            </button>
+        {/* ======================================================== */}
+        {/* 3. INTERACTIVE DISCOVERY & SEARCH BAR */}
+        {/* ======================================================== */}
+        <section className="space-y-4">
+          
+          {/* Top Bar: Search Input + Region Switcher */}
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-black/50 backdrop-blur-2xl border border-white/15 p-2 sm:p-2.5 rounded-2xl sm:rounded-full shadow-xl">
+            
+            {/* Search Input */}
+            <div className="relative flex-1 flex items-center min-w-0">
+              <Search className="absolute left-4 w-4 h-4 text-stone-400 pointer-events-none shrink-0" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder={isKn ? "ಸಾಹಸಗಳನ್ನು ಹುಡುಕಿ... (ರಾಫ್ಟಿಂಗ್, ಕಯಾಕಿಂಗ್, ಹಕ್ಕಿ ವೀಕ್ಷಣೆ, ಜೋರ್ಬಿಂಗ್)" : "Search by pursuit, rapids, birding, or region..."}
+                className="w-full bg-transparent text-white placeholder-stone-400 rounded-full pl-11 pr-9 py-2 text-xs sm:text-sm font-medium focus:outline-none"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery("")}
+                  className="absolute right-3 p-1 text-stone-400 hover:text-white rounded-full transition-colors"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
 
-            {/* Destination Dropdown */}
-            {showLocationMenu && (
-              <div className="absolute left-1/2 -translate-x-1/2 top-full mt-2 w-48 bg-stone-900/95 backdrop-blur-xl rounded-2xl p-1.5 border border-white/20 shadow-2xl z-50 animate-in fade-in zoom-in-95">
-                {Object.entries(destinationLabels).map(([key, label]) => (
+            {/* Destination Filters */}
+            <div className="flex items-center gap-1 overflow-x-auto pb-1 sm:pb-0 scrollbar-none shrink-0 border-t sm:border-t-0 sm:border-l border-white/10 pt-2 sm:pt-0 sm:pl-3">
+              {destinationOptions.map((dest) => {
+                const active = selectedDestination === dest.id;
+                return (
                   <button
-                    key={key}
-                    type="button"
-                    onClick={() => {
-                      setSelectedDestination(key);
-                      setShowLocationMenu(false);
-                    }}
-                    className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold transition-colors flex items-center justify-between ${
-                      selectedDestination === key
-                        ? "bg-emerald-500 text-[#0E241A]"
-                        : "text-stone-200 hover:bg-white/10"
+                    key={dest.id}
+                    onClick={() => setSelectedDestination(dest.id)}
+                    className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-all duration-200 cursor-pointer ${
+                      active
+                        ? "bg-[#65E6B5] text-[#0A2017] shadow-sm font-black"
+                        : "text-stone-300 hover:text-white hover:bg-white/10"
                     }`}
                   >
-                    <span>{isKn ? label.kn : label.en}</span>
-                    {selectedDestination === key && <Check className="w-3.5 h-3.5" />}
+                    <span>{dest.label}</span>
                   </button>
-                ))}
-              </div>
-            )}
+                );
+              })}
+            </div>
           </div>
 
-          {/* Quick Sub-navigation Bar */}
-          <div className="flex items-center gap-4 text-xs pt-1">
-            <button
-              type="button"
-              onClick={() => setSelectedCategory("all")}
-              className="text-emerald-400 hover:text-emerald-300 font-semibold underline underline-offset-4 cursor-pointer"
-            >
-              {isKn ? "ಪೂರೈಕೆದಾರರಿಂದ ನೋಡಿ" : "Browse by provider"}
-            </button>
+          {/* Tribe Category Pills & Sort Bar */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+            
+            {/* Tribe Tabs */}
+            <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0 scrollbar-none">
+              {tribeTabs.map((tab) => {
+                const active = selectedTribe === tab.id;
+                const Icon = tab.icon;
+                return (
+                  <button
+                    key={tab.id}
+                    onClick={() => setSelectedTribe(tab.id as TravelTribe)}
+                    className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer border ${
+                      active
+                        ? "bg-white/20 border-[#65E6B5] text-white shadow-md shadow-emerald-500/20"
+                        : "bg-black/30 border-white/10 text-stone-300 hover:text-white hover:bg-white/10"
+                    }`}
+                  >
+                    <Icon className={`w-3.5 h-3.5 ${active ? "text-[#65E6B5]" : "text-stone-400"}`} />
+                    <span>{tab.label}</span>
+                    <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono font-bold ${
+                      active ? "bg-[#65E6B5] text-[#0A2017]" : "bg-white/10 text-stone-300"
+                    }`}>
+                      {knDigits(tab.count)}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
 
-            <span className="text-white/30">•</span>
-
-            <button
-              type="button"
-              onClick={() => setViewMode(viewMode === "atmospheric" ? "editorial" : "atmospheric")}
-              className="text-stone-300 hover:text-white font-medium flex items-center gap-1 cursor-pointer"
-            >
-              <SlidersHorizontal className="w-3 h-3 text-emerald-400" />
-              <span>{viewMode === "atmospheric" ? (isKn ? "ಗ್ರಿಡ್ ನೋಟ" : "Switch to Grid") : (isKn ? "ಕಾರ್ಡ್ ನೋಟ" : "Switch to List")}</span>
-            </button>
-          </div>
-        </header>
-
-        {/* ======================================================== */}
-        {/* 3. CENTERED FROSTED SEARCH PILL */}
-        {/* ======================================================== */}
-        <div className="relative max-w-xl mx-auto w-full">
-          <div className="relative flex items-center">
-            <Search className="absolute left-4 w-4 h-4 text-stone-400 pointer-events-none" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={isKn ? "ಚಟುವಟಿಕೆಗಳನ್ನು ಹುಡುಕಿ... (ರಾಫ್ಟಿಂಗ್, ಕಯಾಕಿಂಗ್, ಜೋರ್ಬಿಂಗ್)" : "Search activities... (rafting, zorbing, kayaking)"}
-              className="w-full bg-black/40 hover:bg-black/50 focus:bg-black/60 backdrop-blur-xl border border-white/20 focus:border-emerald-400 text-white placeholder-stone-400 rounded-full pl-11 pr-10 py-3 text-xs sm:text-sm font-medium focus:outline-none transition-all shadow-inner"
-            />
-            {searchQuery && (
+            {/* Sort Toggle */}
+            <div className="flex items-center gap-2 shrink-0 self-end sm:self-auto">
+              <span className="text-[11px] text-stone-400 hidden sm:inline">Sort:</span>
               <button
                 type="button"
-                onClick={() => setSearchQuery("")}
-                className="absolute right-3.5 p-1 text-stone-400 hover:text-white rounded-full transition-colors"
+                onClick={() => {
+                  const modes: ("featured" | "price-asc" | "price-desc" | "rating")[] = ["featured", "price-asc", "price-desc", "rating"];
+                  const next = modes[(modes.indexOf(sortBy) + 1) % modes.length];
+                  setSortBy(next);
+                }}
+                className="px-3.5 py-1.5 rounded-xl bg-black/40 border border-white/15 text-stone-200 text-xs font-bold flex items-center gap-1.5 hover:bg-white/10 transition-colors cursor-pointer"
               >
-                <X className="w-3.5 h-3.5" />
+                <ArrowUpDown className="w-3.5 h-3.5 text-[#65E6B5]" />
+                <span>
+                  {sortBy === "featured"
+                    ? (isKn ? "ಜನಪ್ರಿಯ ಸಾಹಸಗಳು" : "Featured")
+                    : sortBy === "price-asc"
+                    ? "Rate: Low to High"
+                    : sortBy === "price-desc"
+                    ? "Rate: High to Low"
+                    : "Top Rated ★"}
+                </span>
               </button>
-            )}
+            </div>
           </div>
-        </div>
+        </section>
 
         {/* ======================================================== */}
-        {/* 4. HORIZONTAL FILTER PILLS */}
+        {/* 4. EXPEDITION SHOWCASE CARDS (EXPANSIVE & LUXURIOUS) */}
         {/* ======================================================== */}
-        <div className="flex items-center justify-center gap-1.5 sm:gap-2 overflow-x-auto pb-1 scrollbar-none max-w-2xl mx-auto">
-          {[
-            { id: "all", label: isKn ? "ಎಲ್ಲಾ" : "All" },
-            { id: "adventure", label: isKn ? "ಸಾಹಸ (Adventure)" : "Adventure" },
-            { id: "water", label: isKn ? "ಜಲಕ್ರೀಡೆ (Water)" : "Water" },
-            { id: "nature", label: isKn ? "ನಿಸರ್ಗ (Nature)" : "Nature" },
-            { id: "culture", label: isKn ? "ಸಂಸ್ಕೃತಿ (Cultural)" : "Culture" },
-          ].map((cat) => {
-            const active = selectedCategory === cat.id;
-            return (
+        <section>
+          {filteredActivities.length === 0 ? (
+            <div className="bg-black/50 backdrop-blur-2xl rounded-3xl p-12 text-center border border-white/15 space-y-3 max-w-md mx-auto">
+              <Compass className="w-10 h-10 text-stone-400 mx-auto" />
+              <h3 className="text-base font-bold text-white">
+                {isKn ? "ಯಾವುದೇ ಸಾಹಸಗಳು ಕಂಡುಬಂದಿಲ್ಲ" : "No Expeditions Match Criteria"}
+              </h3>
+              <p className="text-xs text-stone-300">
+                {isKn ? "ದಯವಿಟ್ಟು ಬೇರೆ ಪ್ರದೇಶ ಅಥವಾ ವರ್ಗವನ್ನು ಆಯ್ಕೆಮಾಡಿ." : "Try resetting your search query or selecting another region above."}
+              </p>
               <button
-                key={cat.id}
-                type="button"
-                onClick={() => setSelectedCategory(cat.id)}
-                className={`px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-all duration-200 shrink-0 cursor-pointer ${
-                  active
-                    ? "bg-emerald-500 text-[#0E241A] shadow-md shadow-emerald-500/30 scale-105"
-                    : "bg-white/10 hover:bg-white/20 text-stone-200 border border-white/10 backdrop-blur-md"
-                }`}
+                onClick={() => {
+                  setSearchQuery("");
+                  setSelectedTribe("all");
+                  setSelectedDestination("all");
+                }}
+                className="mt-2 px-5 py-2 rounded-full bg-[#65E6B5] text-[#0A2017] text-xs font-bold cursor-pointer"
               >
-                {cat.label}
+                {isKn ? "ಎಲ್ಲಾ ಸಾಹಸಗಳನ್ನು ಮರುಹೊಂದಿಸಿ" : "Reset Filters"}
               </button>
-            );
-          })}
-
-          {/* Quick Sort Dropdown Button */}
-          <button
-            type="button"
-            onClick={() => {
-              const modes: ("featured" | "price-asc" | "price-desc" | "rating")[] = ["featured", "price-asc", "price-desc", "rating"];
-              const next = modes[(modes.indexOf(sortBy) + 1) % modes.length];
-              setSortBy(next);
-            }}
-            className="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/10 text-stone-200 text-xs font-bold flex items-center gap-1 shrink-0 backdrop-blur-md cursor-pointer"
-            title="Toggle sort order"
-          >
-            <ArrowUpDown className="w-3 h-3 text-emerald-400" />
-            <span className="hidden sm:inline">
-              {sortBy === "featured" ? (isKn ? "ಜನಪ್ರಿಯ" : "Sort") : sortBy === "price-asc" ? "₹ Low" : sortBy === "price-desc" ? "₹ High" : "★ Rating"}
-            </span>
-          </button>
-        </div>
-
-        {/* Results Counter */}
-        <div className="flex items-center justify-between text-xs text-stone-300 max-w-2xl mx-auto px-1">
-          <span>
-            {filteredActivities.length} {isKn ? "ಲಭ್ಯವಿರುವ ಚಟುವಟಿಕೆಗಳು" : "activities found"}
-          </span>
-          {selectedCart.length > 0 && (
-            <span className="text-emerald-400 font-bold">
-              ✓ {selectedCart.length} {isKn ? "ಆಯ್ಕೆಮಾಡಲಾಗಿದೆ" : "in reservation bag"}
-            </span>
-          )}
-        </div>
-
-        {/* ======================================================== */}
-        {/* 5. ATMOSPHERIC GLASSMORPHISM ACTIVITY CARDS LIST */}
-        {/* ======================================================== */}
-        {viewMode === "atmospheric" ? (
-          <div className="space-y-3 sm:space-y-4 max-w-2xl mx-auto">
-            {filteredActivities.length === 0 ? (
-              <div className="bg-black/50 backdrop-blur-xl rounded-2xl p-8 text-center border border-white/10 text-stone-300 space-y-2">
-                <Compass className="w-8 h-8 text-stone-400 mx-auto" />
-                <p className="text-sm font-bold text-white">
-                  {isKn ? "ಯಾವುದೇ ಚಟುವಟಿಕೆಗಳು ಹೊಂದಾಣಿಕೆಯಾಗುತ್ತಿಲ್ಲ" : "No activities match your search"}
-                </p>
-                <button
-                  onClick={() => {
-                    setSearchQuery("");
-                    setSelectedCategory("all");
-                    setSelectedDestination("all");
-                  }}
-                  className="px-4 py-1.5 rounded-full bg-emerald-500 text-[#0E241A] text-xs font-bold"
-                >
-                  {isKn ? "ಫಿಲ್ಟರ್ ರದ್ದುಮಾಡಿ" : "Clear Filters"}
-                </button>
-              </div>
-            ) : (
-              filteredActivities.map((act) => {
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-7">
+              {filteredActivities.map((act, idx) => {
                 const title = isKn ? act.titleKn : act.title;
                 const destName = isKn ? act.destinationNameKn : act.destinationName;
+                const tribeLabel = isKn ? act.tribeLabelKn : act.tribeLabel;
+                const badge = isKn ? act.badgeKn : act.badge;
+                const description = isKn ? act.descriptionKn : act.description;
                 const duration = isKn ? act.durationKn : act.duration;
+                const intensity = isKn ? act.intensityKn : act.intensity;
                 const age = isKn ? act.ageRecommendationKn : act.ageRecommendation;
-                const providerText = isKn ? (act.providerKn || act.provider || `${destName} ಚಟುವಟಿಕೆ ಪೂರೈಕೆದಾರರು`) : (act.provider || `${destName} activity providers`);
-                const isSelected = isActivitySelected(act.id);
+                const groupSize = isKn ? act.groupSizeKn : act.groupSize;
+                const priceUnit = isKn ? act.priceUnitKn : act.priceUnit;
+                const providerText = isKn ? (act.providerKn || act.provider || `${destName} ನೈಸರ್ಗಿಕ ತಜ್ಞರು`) : (act.provider || `${destName} Certified Guides`);
+                const isItemInBag = isSelected(act.id);
 
                 return (
                   <div
                     key={act.id}
                     onClick={() => setDetailModalActivity(act)}
-                    className="bg-black/55 hover:bg-black/75 backdrop-blur-xl border border-white/10 hover:border-emerald-500/40 rounded-2xl p-3 sm:p-4 transition-all duration-300 shadow-xl flex items-center justify-between gap-3 sm:gap-4 group cursor-pointer"
+                    className="bg-[#0B1E17]/85 hover:bg-[#0F2920]/95 backdrop-blur-2xl border border-emerald-500/20 hover:border-[#65E6B5]/60 rounded-[28px] overflow-hidden shadow-[0_20px_50px_rgba(0,0,0,0.5)] transition-all duration-500 hover:-translate-y-2 flex flex-col justify-between group cursor-pointer"
                   >
-                    {/* Left: Thumbnail Image */}
-                    <div className="relative w-20 h-20 sm:w-28 sm:h-28 rounded-xl overflow-hidden shrink-0 border border-white/10 shadow-md bg-stone-900">
-                      <img
-                        src={act.images[0]}
-                        alt={title}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                        onError={(e) => {
-                          (e.target as HTMLImageElement).src =
-                            "https://images.unsplash.com/photo-1544551763-46a013bb70d5?auto=format&fit=crop&w=600&q=80";
-                        }}
-                      />
-                      {act.badge && (
-                        <span className="absolute bottom-1.5 left-1.5 text-[8px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-black/70 backdrop-blur-xs text-emerald-400 border border-white/10">
-                          {isKn ? act.badgeKn : act.badge}
+                    {/* Top Visual Showcase with Crossfading Imagery */}
+                    <div className="p-3.5 pb-0">
+                      <div className="relative">
+                        <CompactActivitySlider
+                          images={act.images}
+                          title={title}
+                          isKn={isKn}
+                          autoSlideInterval={3400 + (idx % 4) * 400}
+                        />
+
+                        {/* Top-Left: Tribe Pill Badge */}
+                        <span className="absolute top-3 left-3 text-[10px] font-black uppercase tracking-wider px-3 py-1 rounded-full bg-black/60 backdrop-blur-md text-[#65E6B5] border border-white/20 shadow-xs pointer-events-none">
+                          {tribeLabel}
                         </span>
-                      )}
+
+                        {/* Top-Right: Star Rating Pill */}
+                        <div className="absolute top-3 right-3 flex items-center gap-1 bg-black/60 backdrop-blur-md px-2.5 py-1 rounded-full border border-white/20 text-xs font-bold text-amber-300 pointer-events-none">
+                          <Star className="w-3.5 h-3.5 fill-amber-300 text-amber-300" />
+                          <span>{knDigits(act.rating.toFixed(1))}</span>
+                          <span className="text-[10px] text-stone-300 font-normal">({knDigits(act.reviewsCount)})</span>
+                        </div>
+
+                        {/* Bottom-Left: Location Pill */}
+                        <span className="absolute bottom-3 left-3 text-[10px] font-bold text-white bg-black/65 backdrop-blur-md px-2.5 py-1 rounded-lg border border-white/20 pointer-events-none flex items-center gap-1.5">
+                          <MapPin className="w-3 h-3 text-[#65E6B5]" />
+                          <span>{destName}</span>
+                        </span>
+
+                        {/* Bottom-Right: Highlight Badge */}
+                        <span className="absolute bottom-3 right-3 text-[10px] font-black text-[#65E6B5] bg-[#0E241A]/90 backdrop-blur-md px-2.5 py-1 rounded-lg border border-[#65E6B5]/30 pointer-events-none">
+                          {badge}
+                        </span>
+                      </div>
                     </div>
 
-                    {/* Middle: Details */}
-                    <div className="flex-1 min-w-0 space-y-1">
-                      <h3 className="text-sm sm:text-base font-bold text-white leading-snug line-clamp-1 group-hover:text-emerald-300 transition-colors">
-                        {title}
-                      </h3>
+                    {/* Middle: Rich Editorial Content & Specs */}
+                    <div className="p-5 space-y-3 flex-1 flex flex-col justify-between">
+                      <div className="space-y-2">
+                        
+                        {/* Title */}
+                        <h3 className="text-xl font-serif font-black text-white group-hover:text-[#65E6B5] transition-colors leading-snug line-clamp-1">
+                          {title}
+                        </h3>
 
-                      <div className="text-[11px] sm:text-xs text-stone-300 flex items-center gap-1 truncate font-medium">
-                        <MapPin className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                        <span className="truncate">{providerText}</span>
+                        {/* Provider / Local Guide Line */}
+                        <div className="text-xs text-stone-300 flex items-center gap-1.5 font-medium">
+                          <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                          <span className="line-clamp-1">{providerText}</span>
+                        </div>
+
+                        {/* Evocative Description */}
+                        <p className="text-xs text-stone-300/90 leading-relaxed line-clamp-2 font-light">
+                          {description}
+                        </p>
+
+                        {/* Specs Tray */}
+                        <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px]">
+                          <span className="px-2.5 py-1 rounded-lg bg-white/10 text-stone-200 font-medium flex items-center gap-1">
+                            <Clock className="w-3 h-3 text-[#65E6B5]" />
+                            <span>{duration}</span>
+                          </span>
+                          <span className="px-2.5 py-1 rounded-lg bg-white/10 text-stone-200 font-medium flex items-center gap-1">
+                            <Users className="w-3 h-3 text-[#65E6B5]" />
+                            <span>{groupSize}</span>
+                          </span>
+                          <span className="px-2.5 py-1 rounded-lg bg-[#65E6B5]/15 text-[#65E6B5] font-bold border border-[#65E6B5]/30">
+                            {age}
+                          </span>
+                        </div>
+
+                        {/* Key Inclusions Preview */}
+                        <div className="p-2.5 rounded-xl bg-black/40 border border-white/10 text-[11px] text-stone-300 flex items-center gap-1.5 line-clamp-1">
+                          <Check className="w-3.5 h-3.5 text-[#65E6B5] shrink-0" />
+                          <span className="truncate">{isKn ? act.whatsIncludedKn[0] : act.whatsIncluded[0]}</span>
+                        </div>
                       </div>
 
-                      <div className="flex items-center gap-2 text-[10px] sm:text-[11px] text-stone-400 pt-0.5">
-                        <span className="flex items-center gap-1">
-                          <Clock className="w-3 h-3 text-stone-400" />
-                          <span>{duration}</span>
-                        </span>
-                        <span>•</span>
-                        <span className="flex items-center gap-1">
-                          <User className="w-3 h-3 text-stone-400" />
-                          <span>{age}</span>
-                        </span>
-                        {act.rating && (
-                          <>
-                            <span>•</span>
-                            <span className="text-amber-400 font-bold flex items-center gap-0.5">
-                              ★ {knDigits(act.rating.toFixed(1))}
+                      {/* Bottom Pricing & Action Tray */}
+                      <div className="pt-3.5 border-t border-white/15 flex items-center justify-between mt-3">
+                        <div>
+                          <span className="text-[10px] text-stone-400 block uppercase tracking-wider">
+                            {isKn ? "ನೇರ ಸ್ಥಳೀಯ ದರ" : "Direct Host Rate"}
+                          </span>
+                          <div className="text-xl font-serif font-black text-white">
+                            ₹{knDigits(act.pricePerPerson)}
+                            <span className="text-[10px] font-sans font-normal text-stone-300 ml-1">
+                              /{priceUnit}
                             </span>
-                          </>
-                        )}
-                      </div>
-                    </div>
+                          </div>
+                        </div>
 
-                    {/* Right: Price & Signature Green Plus Button */}
-                    <div className="flex items-center gap-3 sm:gap-4 shrink-0">
-                      <div className="text-right">
-                        <span className="text-base sm:text-lg font-black text-white block leading-none">
-                          ₹{knDigits(act.pricePerPerson)}
-                        </span>
-                        <span className="text-[10px] text-stone-400 font-medium block pt-0.5">
-                          {isKn ? "ವ್ಯಕ್ತಿಗೆ" : "per person"}
-                        </span>
-                      </div>
+                        {/* Dual Action: Dossier Preview & Reserve Button */}
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setDetailModalActivity(act);
+                            }}
+                            className="p-2.5 rounded-full bg-white/10 hover:bg-white/20 text-white transition-all hover:scale-105 active:scale-95 cursor-pointer"
+                            title={isKn ? "ಸಂಪೂರ್ಣ ವಿವರ ವೀಕ್ಷಿಸಿ" : "View Field Dossier"}
+                          >
+                            <Eye className="w-4 h-4" />
+                          </button>
 
-                      {/* Vibrant Green Circular Add Button (Exact Zuvana Match) */}
-                      <button
-                        type="button"
-                        onClick={(e) => toggleCartActivity(act, e)}
-                        className={`w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center font-bold text-xl shadow-lg transition-transform active:scale-95 cursor-pointer ${
-                          isSelected
-                            ? "bg-emerald-600 text-white shadow-emerald-500/40 ring-2 ring-emerald-300"
-                            : "bg-emerald-500 hover:bg-emerald-400 text-white shadow-emerald-500/30 hover:scale-105"
-                        }`}
-                        title={isSelected ? "Selected" : "Add to quick booking"}
-                      >
-                        {isSelected ? <Check className="w-5 h-5 text-white stroke-[3]" /> : <Plus className="w-5 h-5 text-white stroke-[3]" />}
-                      </button>
+                          <button
+                            type="button"
+                            onClick={(e) => toggleExpedition(act, e)}
+                            className={`px-4.5 py-2.5 rounded-full text-xs font-serif font-black tracking-wide transition-all shadow-md flex items-center gap-1.5 active:scale-95 cursor-pointer ${
+                              isItemInBag
+                                ? "bg-emerald-600 text-white ring-2 ring-emerald-300 shadow-emerald-500/40"
+                                : "bg-gradient-to-r from-emerald-600 via-emerald-500 to-emerald-600 hover:from-emerald-500 hover:to-emerald-400 text-[#071F16] shadow-emerald-500/25 hover:shadow-lg"
+                            }`}
+                          >
+                            {isItemInBag ? (
+                              <>
+                                <Check className="w-3.5 h-3.5 stroke-[3]" />
+                                <span>{isKn ? "ಆಯ್ಕೆಯಾಗಿದೆ" : "In Bag"}</span>
+                              </>
+                            ) : (
+                              <>
+                                <span>{isKn ? "ಕಾಯ್ದಿರಿಸಿ" : "Reserve"}</span>
+                                <ChevronRight className="w-3.5 h-3.5" />
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      </div>
                     </div>
                   </div>
                 );
-              })
-            )}
-          </div>
-        ) : (
-          /* ======================================================== */
-          /* 6. EDITORIAL MULTI-COLUMN GRID (FOR RICH PHOTO EXPANSION) */
-          /* ======================================================== */
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 max-w-4xl mx-auto">
-            {filteredActivities.map((act) => {
-              const title = isKn ? act.titleKn : act.title;
-              const destName = isKn ? act.destinationNameKn : act.destinationName;
-              const duration = isKn ? act.durationKn : act.duration;
-              const age = isKn ? act.ageRecommendationKn : act.ageRecommendation;
-              const isSelected = isActivitySelected(act.id);
-
-              return (
-                <div
-                  key={act.id}
-                  onClick={() => setDetailModalActivity(act)}
-                  className="bg-black/60 hover:bg-black/75 backdrop-blur-xl border border-white/10 hover:border-emerald-500/40 rounded-2xl p-4 transition-all duration-300 shadow-xl space-y-3 cursor-pointer group"
-                >
-                  <div className="relative h-44 rounded-xl overflow-hidden border border-white/10 bg-stone-900">
-                    <img
-                      src={act.images[0]}
-                      alt={title}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                    />
-                    <span className="absolute top-2.5 left-2.5 text-[9px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full bg-black/60 backdrop-blur-md text-emerald-400 border border-white/10">
-                      {act.destinationName}
-                    </span>
-                  </div>
-
-                  <div className="space-y-1">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="text-amber-400 font-bold">★ {knDigits(act.rating.toFixed(1))}</span>
-                      <span className="text-stone-400 text-[11px]">{duration} • {age}</span>
-                    </div>
-                    <h3 className="text-base font-bold text-white group-hover:text-emerald-300 transition-colors">
-                      {title}
-                    </h3>
-                    <p className="text-xs text-stone-300 line-clamp-2">{isKn ? act.descriptionKn : act.description}</p>
-                  </div>
-
-                  <div className="pt-2 border-t border-white/10 flex items-center justify-between">
-                    <div>
-                      <span className="text-base font-black text-white">₹{knDigits(act.pricePerPerson)}</span>
-                      <span className="text-[10px] text-stone-400 ml-1">{isKn ? "ವ್ಯಕ್ತಿಗೆ" : "per person"}</span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={(e) => toggleCartActivity(act, e)}
-                      className={`px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1 ${
-                        isSelected ? "bg-emerald-600 text-white" : "bg-emerald-500 text-[#0E241A]"
-                      }`}
-                    >
-                      {isSelected ? <Check className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
-                      <span>{isSelected ? (isKn ? "ಆಯ್ಕೆಯಾಗಿದೆ" : "Selected") : (isKn ? "ಆಯ್ಕೆ ಮಾಡಿ" : "Add")}</span>
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
+              })}
+            </div>
+          )}
+        </section>
 
       </div>
 
       {/* ======================================================== */}
-      {/* 7. FLOATING RESERVATION BAG / CART BAR */}
+      {/* 5. FLOATING EXPEDITION BAG (WHEN ACTIVITIES SELECTED) */}
       {/* ======================================================== */}
-      {selectedCart.length > 0 && (
-        <div className="fixed bottom-20 sm:bottom-6 left-1/2 -translate-x-1/2 z-40 bg-[#0F2921]/95 backdrop-blur-2xl border border-emerald-500/40 text-white px-5 py-3 rounded-full shadow-2xl flex items-center gap-4 sm:gap-6 animate-in fade-in slide-in-from-bottom-5 max-w-[94vw] w-fit">
-          <div className="flex items-center gap-2.5">
-            <div className="w-7 h-7 rounded-full bg-emerald-500 text-[#0E241A] flex items-center justify-center text-xs font-black">
-              {selectedCart.length}
+      {selectedExpeditions.length > 0 && (
+        <div className="fixed bottom-20 sm:bottom-6 left-1/2 -translate-x-1/2 z-40 bg-[#071F16]/95 backdrop-blur-2xl border border-[#65E6B5]/40 text-white px-5 sm:px-6 py-3.5 rounded-full shadow-[0_20px_50px_rgba(0,0,0,0.8)] flex items-center gap-4 sm:gap-6 animate-in fade-in slide-in-from-bottom-5 max-w-[94vw] w-fit">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 rounded-full bg-[#65E6B5] text-[#071F16] flex items-center justify-center text-xs font-black">
+              {selectedExpeditions.length}
             </div>
             <div className="leading-tight">
               <span className="text-xs sm:text-sm font-bold block">
-                {selectedCart.length} {selectedCart.length === 1 ? (isKn ? "ಚಟುವಟಿಕೆ" : "Activity") : (isKn ? "ಚಟುವಟಿಕೆಗಳು" : "Activities")}
+                {selectedExpeditions.length} {selectedExpeditions.length === 1 ? (isKn ? "ಸಾಹಸ ಆಯ್ಕೆಯಾಗಿದೆ" : "Expedition Selected") : (isKn ? "ಸಾಹಸಗಳು ಆಯ್ಕೆಯಾಗಿವೆ" : "Expeditions Selected")}
               </span>
-              <span className="text-[11px] text-emerald-400 font-extrabold">
-                ₹{knDigits(cartTotalPrice)}
+              <span className="text-xs text-[#65E6B5] font-serif font-black">
+                Total: ₹{knDigits(cartTotal)}
               </span>
             </div>
           </div>
 
-          <div className="h-5 w-px bg-white/20" />
+          <div className="h-6 w-px bg-white/20" />
 
           <button
             type="button"
             onClick={() => {
-              if (selectedCart.length > 0) {
-                setDetailModalActivity(selectedCart[0]);
+              if (selectedExpeditions.length > 0) {
+                setDetailModalActivity(selectedExpeditions[0]);
               }
               setIsEnquiryDrawerOpen(true);
             }}
-            className="px-4.5 py-2 rounded-full bg-emerald-500 hover:bg-emerald-400 text-[#0E241A] text-xs font-black uppercase tracking-wider transition-all shadow-md hover:shadow-emerald-500/30 cursor-pointer flex items-center gap-1.5"
+            className="px-5 py-2.5 rounded-full bg-[#65E6B5] hover:bg-[#85F0C8] text-[#071F16] font-serif font-black text-xs uppercase tracking-wider transition-all shadow-md hover:shadow-[#65E6B5]/30 cursor-pointer flex items-center gap-1.5"
           >
-            <span>{isKn ? "ತಕ್ಷಣ ಬುಕ್ ಮಾಡಿ" : "Book Instantly"}</span>
-            <ChevronRight className="w-3.5 h-3.5" />
+            <span>{isKn ? "ಸ್ಲಾಟ್ ದೃಢೀಕರಿಸಿ" : "Lock Slots with Host"}</span>
+            <ChevronRight className="w-4 h-4" />
           </button>
         </div>
       )}
 
       {/* ======================================================== */}
-      {/* 8. DETAIL MODAL (WHEN ACTIVITY CLICKED) */}
+      {/* 6. DETAIL MODAL (FIELD DOSSIER) */}
       {/* ======================================================== */}
       {detailModalActivity && !isEnquiryDrawerOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md animate-in fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in">
           <div
-            className="bg-[#121E19] text-white rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 sm:p-8 shadow-2xl border border-white/15 relative space-y-5"
+            className="bg-[#0B1E17] text-white rounded-[32px] max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 sm:p-8 shadow-2xl border border-[#65E6B5]/30 relative space-y-6"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Close Button */}
@@ -1513,41 +1527,41 @@ export default function ActivitiesPage() {
             </button>
 
             {/* Modal Image Header */}
-            <div className="relative h-60 sm:h-72 rounded-2xl overflow-hidden border border-white/10">
+            <div className="relative h-64 sm:h-72 rounded-2xl overflow-hidden border border-white/10">
               <img
                 src={detailModalActivity.images[0]}
                 alt={detailModalActivity.title}
                 className="w-full h-full object-cover"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/20" />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#0B1E17] via-transparent to-black/30" />
               <div className="absolute bottom-4 left-4 right-4 flex items-end justify-between">
                 <div>
-                  <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-500 text-[#0E241A] inline-block mb-1">
+                  <span className="text-[10px] font-black uppercase tracking-wider px-3 py-1 rounded-full bg-[#65E6B5] text-[#071F16] inline-block mb-1.5">
                     {detailModalActivity.destinationName}
                   </span>
-                  <h2 className="text-xl sm:text-2xl font-serif font-black text-white">
+                  <h2 className="text-2xl sm:text-3xl font-serif font-black text-white">
                     {isKn ? detailModalActivity.titleKn : detailModalActivity.title}
                   </h2>
                 </div>
                 <div className="text-right">
-                  <span className="text-xl font-serif font-black text-emerald-400 block">
+                  <span className="text-2xl font-serif font-black text-[#65E6B5] block">
                     ₹{knDigits(detailModalActivity.pricePerPerson)}
                   </span>
-                  <span className="text-[10px] text-stone-300">/{isKn ? detailModalActivity.priceUnitKn : detailModalActivity.priceUnit}</span>
+                  <span className="text-[11px] text-stone-300">/{isKn ? detailModalActivity.priceUnitKn : detailModalActivity.priceUnit}</span>
                 </div>
               </div>
             </div>
 
-            {/* Provider and Location */}
-            <div className="flex items-center gap-2 text-xs text-stone-300 bg-white/5 p-3 rounded-xl border border-white/10">
-              <MapPin className="w-4 h-4 text-emerald-400 shrink-0" />
-              <span>{detailModalActivity.provider || detailModalActivity.destinationName}</span>
+            {/* Provider and Certification */}
+            <div className="flex items-center gap-2.5 text-xs text-stone-200 bg-white/5 p-3.5 rounded-2xl border border-white/10">
+              <Sparkles className="w-4 h-4 text-amber-300 shrink-0" />
+              <span>Escorted by: <strong>{detailModalActivity.provider || detailModalActivity.destinationName}</strong> (100% Certified Local Naturalist)</span>
             </div>
 
             {/* Description */}
             <div className="space-y-2">
-              <h4 className="text-xs font-black uppercase tracking-wider text-emerald-400">
-                {isKn ? "ಸಾಹಸದ ವಿವರಣೆ" : "Experience Overview"}
+              <h4 className="text-xs font-black uppercase tracking-wider text-[#65E6B5]">
+                {isKn ? "ಸಾಹಸದ ಅಧಿಕೃತ ವಿವರಣೆ" : "Field Expedition Overview"}
               </h4>
               <p className="text-xs sm:text-sm text-stone-200 leading-relaxed font-light">
                 {isKn ? detailModalActivity.descriptionKn : detailModalActivity.description}
@@ -1555,42 +1569,54 @@ export default function ActivitiesPage() {
             </div>
 
             {/* What's Included */}
-            <div className="space-y-2">
-              <h4 className="text-xs font-black uppercase tracking-wider text-emerald-400">
+            <div className="space-y-2.5">
+              <h4 className="text-xs font-black uppercase tracking-wider text-[#65E6B5]">
                 {isKn ? "ಏನೆಲ್ಲಾ ಒಳಗೊಂಡಿದೆ" : "What is Included"}
               </h4>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                 {(isKn ? detailModalActivity.whatsIncludedKn : detailModalActivity.whatsIncluded).map((inc, i) => (
-                  <div key={i} className="flex items-center gap-2 p-2 rounded-lg bg-white/5 border border-white/5">
-                    <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                  <div key={i} className="flex items-center gap-2 p-2.5 rounded-xl bg-white/5 border border-white/5">
+                    <Check className="w-3.5 h-3.5 text-[#65E6B5] shrink-0" />
                     <span>{inc}</span>
                   </div>
                 ))}
               </div>
             </div>
 
-            {/* Modal Bottom Action Button */}
+            {/* What to Bring */}
+            <div className="space-y-2">
+              <h4 className="text-xs font-black uppercase tracking-wider text-stone-300">
+                {isKn ? "ನೀವು ತರಬೇಕಾದ ವಸ್ತುಗಳು" : "What to Bring"}
+              </h4>
+              <div className="flex flex-wrap gap-2 text-xs">
+                {(isKn ? detailModalActivity.whatToBringKn : detailModalActivity.whatToBring).map((item, i) => (
+                  <span key={i} className="px-3 py-1 rounded-full bg-white/5 border border-white/10 text-stone-300">
+                    • {item}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            {/* Modal Bottom Action Bar */}
             <div className="pt-4 border-t border-white/10 flex items-center justify-between gap-3">
               <button
                 type="button"
-                onClick={() => {
-                  toggleCartActivity(detailModalActivity);
-                }}
-                className={`px-4 py-2.5 rounded-full text-xs font-bold transition-all ${
-                  isActivitySelected(detailModalActivity.id)
+                onClick={() => toggleExpedition(detailModalActivity)}
+                className={`px-5 py-2.5 rounded-full text-xs font-bold transition-all ${
+                  isSelected(detailModalActivity.id)
                     ? "bg-stone-800 text-stone-300 border border-white/20"
                     : "bg-white/10 hover:bg-white/20 text-white"
                 }`}
               >
-                {isActivitySelected(detailModalActivity.id) ? (isKn ? "ತೆಗೆದುಹಾಕಿ" : "Remove from Bag") : (isKn ? "+ ಬ್ಯಾಗ್‌ಗೆ ಸೇರಿಸಿ" : "+ Add to Bag")}
+                {isSelected(detailModalActivity.id) ? (isKn ? "ಬ್ಯಾಗ್‌ನಿಂದ ತೆಗೆಯಿರಿ" : "Remove from Bag") : (isKn ? "+ ಬ್ಯಾಗ್‌ಗೆ ಸೇರಿಸಿ" : "+ Add to Expedition Bag")}
               </button>
 
               <button
                 type="button"
                 onClick={() => setIsEnquiryDrawerOpen(true)}
-                className="px-6 py-2.5 rounded-full bg-emerald-500 hover:bg-emerald-400 text-[#0E241A] text-xs font-black uppercase tracking-wider transition-all shadow-lg shadow-emerald-500/30"
+                className="px-6 py-2.5 rounded-full bg-[#65E6B5] hover:bg-[#85F0C8] text-[#071F16] text-xs font-serif font-black uppercase tracking-wider transition-all shadow-lg shadow-emerald-500/30"
               >
-                {isKn ? "ಈಗಲೇ ಬುಕ್ ಮಾಡಿ" : "Book This Activity"}
+                {isKn ? "ಸ್ಲಾಟ್ ಕಾಯ್ದಿರಿಸಿ" : "Book This Expedition"}
               </button>
             </div>
           </div>
@@ -1598,21 +1624,21 @@ export default function ActivitiesPage() {
       )}
 
       {/* ======================================================== */}
-      {/* 9. FAST BOOKING & ENQUIRY DRAWER */}
+      {/* 7. QUICK ENQUIRY & RESERVATION SHEET */}
       {/* ======================================================== */}
       {isEnquiryDrawerOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md">
           <div
-            className="bg-[#121E19] text-white rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl border border-white/15 relative space-y-4"
+            className="bg-[#0B1E17] text-white rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl border border-[#65E6B5]/30 relative space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between pb-3 border-b border-white/10">
               <div>
                 <h3 className="text-base font-bold text-white">
-                  {isKn ? "ತಕ್ಷಣದ ಚಟುವಟಿಕೆ ಬುಕಿಂಗ್" : "Instant Activity Reservation"}
+                  {isKn ? "ತಕ್ಷಣದ ಸಾಹಸ ಯಾನ ಬುಕಿಂಗ್" : "Instant Expedition Reservation"}
                 </h3>
-                <p className="text-[11px] text-emerald-400">
-                  {detailModalActivity?.title || "Dandeli & Western Ghats Pursuits"}
+                <p className="text-[11px] text-[#65E6B5]">
+                  {detailModalActivity?.title || "Western Ghats Certified Slots"}
                 </p>
               </div>
               <button
@@ -1625,12 +1651,12 @@ export default function ActivitiesPage() {
 
             {enquirySuccess ? (
               <div className="py-8 text-center space-y-2">
-                <CheckCircle2 className="w-12 h-12 text-emerald-400 mx-auto" />
+                <CheckCircle2 className="w-12 h-12 text-[#65E6B5] mx-auto" />
                 <h4 className="text-base font-bold text-white">
-                  {isKn ? "ಧನ್ಯವಾದಗಳು! ಬುಕಿಂಗ್ ವಿನಂತಿ ಕಳುಹಿಸಲಾಗಿದೆ." : "Booking Request Received!"}
+                  {isKn ? "ಧನ್ಯವಾದಗಳು! ಬುಕಿಂಗ್ ವಿನಂತಿ ಕಳುಹಿಸಲಾಗಿದೆ." : "Expedition Hold Confirmed!"}
                 </h4>
                 <p className="text-xs text-stone-300">
-                  {isKn ? "ನಮ್ಮ ಸ್ಥಳೀಯ ಮಾರ್ಗದರ್ಶಕರು WhatsApp ಮೂಲಕ ಸ್ಲಾಟ್ ದೃಢೀಕರಿಸಲಿದ್ದಾರೆ." : "Our certified local coordinator will confirm your time slot on WhatsApp."}
+                  {isKn ? "ಸ್ಥಳೀಯ ಸಂಯೋಜಕರು WhatsApp ಮೂಲಕ ಸ್ಲಾಟ್ ದೃಢೀಕರಿಸಲಿದ್ದಾರೆ." : "Our certified local naturalist coordinator will reach out on WhatsApp to coordinate."}
                 </p>
               </div>
             ) : (
@@ -1645,7 +1671,7 @@ export default function ActivitiesPage() {
                     value={enquiryName}
                     onChange={(e) => setEnquiryName(e.target.value)}
                     placeholder="e.g. Ramesh Hegde"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-white/5 border border-white/15 text-xs text-white placeholder-stone-500 focus:outline-none focus:border-emerald-400"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-white/5 border border-white/15 text-xs text-white placeholder-stone-500 focus:outline-none focus:border-[#65E6B5]"
                   />
                 </div>
 
@@ -1659,7 +1685,7 @@ export default function ActivitiesPage() {
                     value={enquiryPhone}
                     onChange={(e) => setEnquiryPhone(e.target.value)}
                     placeholder="+91 98765 43210"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-white/5 border border-white/15 text-xs text-white placeholder-stone-500 focus:outline-none focus:border-emerald-400"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-white/5 border border-white/15 text-xs text-white placeholder-stone-500 focus:outline-none focus:border-[#65E6B5]"
                   />
                 </div>
 
@@ -1673,22 +1699,22 @@ export default function ActivitiesPage() {
                       required
                       value={enquiryDate}
                       onChange={(e) => setEnquiryDate(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl bg-white/5 border border-white/15 text-xs text-white focus:outline-none focus:border-emerald-400"
+                      className="w-full px-3 py-2 rounded-xl bg-white/5 border border-white/15 text-xs text-white focus:outline-none focus:border-[#65E6B5]"
                     />
                   </div>
 
                   <div>
                     <label className="block text-[10px] font-bold uppercase tracking-wider text-stone-400 mb-1">
-                      {isKn ? "ವ್ಯಕ್ತಿಗಳ ಸಂಖ್ಯೆ" : "No. of Guests"}
+                      {isKn ? "ಅತಿಥಿಗಳ ಸಂಖ್ಯೆ" : "No. of Explorers"}
                     </label>
                     <select
                       value={enquiryGuests}
                       onChange={(e) => setEnquiryGuests(Number(e.target.value))}
-                      className="w-full px-3 py-2 rounded-xl bg-stone-900 border border-white/15 text-xs text-white focus:outline-none focus:border-emerald-400"
+                      className="w-full px-3 py-2 rounded-xl bg-stone-900 border border-white/15 text-xs text-white focus:outline-none focus:border-[#65E6B5]"
                     >
                       {[1, 2, 3, 4, 5, 6, 8, 10, 12].map((n) => (
                         <option key={n} value={n}>
-                          {n} {n === 1 ? (isKn ? "ವ್ಯಕ್ತಿ" : "Guest") : (isKn ? "ಅತಿಥಿಗಳು" : "Guests")}
+                          {n} {n === 1 ? (isKn ? "ವ್ಯಕ್ತಿ" : "Explorer") : (isKn ? "ಅನ್ವೇಷಕರು" : "Explorers")}
                         </option>
                       ))}
                     </select>
@@ -1703,16 +1729,16 @@ export default function ActivitiesPage() {
                     rows={2}
                     value={enquiryNotes}
                     onChange={(e) => setEnquiryNotes(e.target.value)}
-                    placeholder={isKn ? "ಬೆಳಗಿನ ಸ್ಲಾಟ್, ಪಿಕ್-ಅಪ್ ಬೇಕೇ..." : "e.g. morning slot, need boat pick-up..."}
-                    className="w-full px-3.5 py-2 rounded-xl bg-white/5 border border-white/15 text-xs text-white placeholder-stone-500 focus:outline-none focus:border-emerald-400"
+                    placeholder={isKn ? "ಬೆಳಗಿನ ಸ್ಲಾಟ್, ಬೋಟ್ ಪಿಕ್-ಅಪ್..." : "e.g. morning slot, need transport from resort..."}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-white/5 border border-white/15 text-xs text-white placeholder-stone-500 focus:outline-none focus:border-[#65E6B5]"
                   />
                 </div>
 
                 <button
                   type="submit"
-                  className="w-full py-3 rounded-full bg-emerald-500 hover:bg-emerald-400 text-[#0E241A] font-black uppercase tracking-wider text-xs shadow-lg shadow-emerald-500/30 transition-all cursor-pointer mt-2"
+                  className="w-full py-3 rounded-full bg-[#65E6B5] hover:bg-[#85F0C8] text-[#071F16] font-serif font-black uppercase tracking-wider text-xs shadow-lg shadow-[#65E6B5]/30 transition-all cursor-pointer mt-2"
                 >
-                  {isKn ? "ಸ್ಲಾಟ್ ಕಾಯ್ದಿರಿಸಿ (ದೃಢೀಕರಣ ಪಡೆಯಿರಿ)" : "Confirm Activity Hold"}
+                  {isKn ? "ಸ್ಲಾಟ್ ಕಾಯ್ದಿರಿಸಿ (ದೃಢೀಕರಣ ಪಡೆಯಿರಿ)" : "Confirm Expedition Slot"}
                 </button>
               </form>
             )}
