@@ -54,10 +54,15 @@ import {
   Mail,
   Phone,
   SlidersHorizontal,
+  ArrowRight,
+  CheckCircle,
 } from "lucide-react";
 import { AavoraMark } from "@/components/AavoraLogo";
 
 export const dynamic = "force-dynamic";
+
+// Fallback high-res sanctuary image
+const FALLBACK_IMAGE = "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1200&q=80";
 
 export default function AdminDashboardPage() {
   const { user, isAdmin, login, logout } = useAuth();
@@ -330,7 +335,7 @@ export default function AdminDashboardPage() {
         description: destDesc,
         imageUrl:
           destImage ||
-          "https://images.unsplash.com/photo-1544644181-1484b3fdfc62?auto=format&fit=crop&w=1200&q=80",
+          "https://images.unsplash.com/photo-1500375592092-40eb2168fd21?auto=format&fit=crop&w=1200&q=80",
       });
       setToast({ message: `New destination "${destName}" launched into Karnataka catalog!`, type: "success" });
       setIsAddDestOpen(false);
@@ -409,35 +414,35 @@ export default function AdminDashboardPage() {
   // ==========================================
   if (!user || !isAdmin) {
     return (
-      <div className="min-h-[85vh] bg-gradient-to-b from-[#0B1E18] via-[#0F2921] to-[#173D32] flex items-center justify-center p-4 sm:p-8">
-        <div className="w-full max-w-md bg-[#132E25]/90 border border-emerald-500/20 backdrop-blur-md rounded-3xl p-8 shadow-2xl text-white relative overflow-hidden">
-          {/* Subtle Glow */}
+      <div className="min-h-[88vh] bg-gradient-to-b from-[#091813] via-[#0F2921] to-[#173D32] flex items-center justify-center p-6 sm:p-10">
+        <div className="w-full max-w-md bg-[#132E25]/95 border border-emerald-500/25 backdrop-blur-md rounded-3xl p-8 sm:p-10 shadow-2xl text-white relative overflow-hidden">
+          {/* Subtle Glows */}
           <div className="absolute -top-24 -right-24 w-48 h-48 bg-[#65E6B5]/10 rounded-full blur-3xl pointer-events-none" />
           <div className="absolute -bottom-24 -left-24 w-48 h-48 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
 
-          <div className="flex items-center justify-center mb-4">
-            <div className="p-3 bg-emerald-500/10 border border-emerald-500/30 rounded-2xl">
-              <ShieldCheck className="w-8 h-8 text-[#65E6B5]" />
+          <div className="flex items-center justify-center mb-5">
+            <div className="p-3.5 bg-emerald-500/10 border border-emerald-500/30 rounded-2xl flex items-center justify-center shadow-inner">
+              <ShieldCheck className="w-9 h-9 text-[#65E6B5]" />
             </div>
           </div>
 
-          <div className="text-center mb-6">
-            <span className="text-[10px] font-mono tracking-widest text-[#65E6B5] uppercase bg-emerald-950/80 px-3 py-1 rounded-full border border-emerald-500/30">
+          <div className="text-center mb-7">
+            <span className="text-[10px] font-mono tracking-widest text-[#65E6B5] uppercase bg-emerald-950/80 px-3.5 py-1 rounded-full border border-emerald-500/30">
               Restricted Platform Governance
             </span>
-            <h1 className="text-2xl font-serif font-bold text-white tracking-tight mt-3">
+            <h1 className="text-2xl sm:text-3xl font-serif font-bold text-white tracking-tight mt-3">
               Super Admin Command Center
             </h1>
-            <p className="text-xs text-emerald-200/70 mt-1">
-              Verify your root authority credentials to govern statewide stays, host payouts, and platform security.
+            <p className="text-xs text-emerald-200/70 mt-2 leading-relaxed">
+              Verify root administrator authority to oversee stays, host payouts, and platform security.
             </p>
           </div>
 
           {/* Quick Demo Super Admin Button */}
-          <div className="mb-6 p-3.5 bg-emerald-950/60 rounded-2xl border border-emerald-500/30">
-            <div className="flex items-center justify-between text-xs font-bold text-emerald-300 mb-2">
+          <div className="mb-6 p-4 bg-emerald-950/70 rounded-2xl border border-emerald-500/30">
+            <div className="flex items-center justify-between text-xs font-bold text-emerald-300 mb-2.5">
               <span className="flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                <Sparkles className="w-4 h-4 text-amber-400" />
                 Root Demo Access
               </span>
               <span className="text-[10px] font-mono text-[#65E6B5]">Verified in Neon DB</span>
@@ -449,7 +454,7 @@ export default function AdminDashboardPage() {
                 setLoginPassword("Admin@123456");
                 setLoginError(null);
               }}
-              className="w-full py-2 px-3 bg-gradient-to-r from-emerald-800 to-emerald-700 hover:from-emerald-700 hover:to-emerald-600 text-white rounded-xl text-xs font-bold transition-all flex items-center justify-between shadow-xs border border-emerald-500/40"
+              className="w-full py-2.5 px-3.5 bg-gradient-to-r from-emerald-800 to-emerald-700 hover:from-emerald-700 hover:to-emerald-600 text-white rounded-xl text-xs font-bold transition-all flex items-center justify-between shadow-xs border border-emerald-500/40 cursor-pointer"
             >
               <span>⚡ Load `superadmin@aavora.in`</span>
               <span className="text-[10px] opacity-80 font-mono">Role: PlatformAdmin</span>
@@ -457,7 +462,7 @@ export default function AdminDashboardPage() {
           </div>
 
           {loginError && (
-            <div className="mb-4 p-3 bg-red-950/60 border border-red-500/40 rounded-xl flex items-center gap-2 text-xs text-red-300">
+            <div className="mb-5 p-3.5 bg-red-950/60 border border-red-500/40 rounded-xl flex items-center gap-2.5 text-xs text-red-300">
               <AlertTriangle className="w-4 h-4 shrink-0 text-red-400" />
               <span>{loginError}</span>
             </div>
@@ -465,7 +470,7 @@ export default function AdminDashboardPage() {
 
           <form onSubmit={handleInlineLogin} className="space-y-4">
             <div>
-              <label className="block text-xs font-medium text-emerald-100 mb-1">
+              <label className="block text-xs font-medium text-emerald-100 mb-1.5">
                 Super Admin Email
               </label>
               <input
@@ -479,7 +484,7 @@ export default function AdminDashboardPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-emerald-100 mb-1">
+              <label className="block text-xs font-medium text-emerald-100 mb-1.5">
                 Master Security Password
               </label>
               <input
@@ -495,7 +500,7 @@ export default function AdminDashboardPage() {
             <button
               type="submit"
               disabled={isLoggingIn}
-              className="w-full py-3 bg-[#65E6B5] hover:bg-[#7ff5c7] text-[#0F2921] font-bold rounded-xl text-xs tracking-wider uppercase shadow-lg transition-all flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
+              className="w-full py-3 bg-[#65E6B5] hover:bg-[#7ff5c7] text-[#0F2921] font-bold rounded-xl text-xs tracking-wider uppercase shadow-lg transition-all flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer mt-2"
             >
               {isLoggingIn ? (
                 <>
@@ -511,9 +516,9 @@ export default function AdminDashboardPage() {
             </button>
           </form>
 
-          <div className="mt-6 pt-4 border-t border-emerald-500/20 flex items-center justify-between text-[11px] text-emerald-300/60">
-            <Link href="/" className="hover:text-white transition-colors flex items-center gap-1">
-              ← Public Site
+          <div className="mt-7 pt-4 border-t border-emerald-500/20 flex items-center justify-between text-[11px] text-emerald-300/60">
+            <Link href="/" className="hover:text-white transition-colors flex items-center gap-1 font-medium">
+              ← Return to Public Site
             </Link>
             <span className="font-mono">Neon TLS 1.3 • ASP.NET 9</span>
           </div>
@@ -526,15 +531,15 @@ export default function AdminDashboardPage() {
   // 2. AUTHENTICATED SUPER ADMIN COMMAND CENTER
   // ==========================================
   return (
-    <div className="min-h-screen bg-[#F6F5F0] text-[#1A201C] pb-20">
+    <div className="min-h-screen bg-[#FBFBF9] text-[#1A201C] pb-24">
       {/* Toast Notification Banner */}
       {toast && (
-        <div className="fixed top-20 right-6 z-50 animate-in slide-in-from-top-4 duration-300">
+        <div className="fixed top-24 right-8 z-50 animate-in slide-in-from-top-4 duration-300">
           <div
-            className={`px-4 py-3 rounded-2xl text-xs font-bold flex items-center gap-3 shadow-xl border ${
+            className={`px-5 py-3.5 rounded-2xl text-xs font-bold flex items-center gap-3 shadow-2xl border ${
               toast.type === "success"
-                ? "bg-emerald-950 text-emerald-200 border-emerald-500/40"
-                : "bg-red-950 text-red-200 border-red-500/40"
+                ? "bg-[#0F2921] text-emerald-100 border-emerald-500/40"
+                : "bg-red-950 text-red-100 border-red-500/40"
             }`}
           >
             {toast.type === "success" ? (
@@ -550,34 +555,37 @@ export default function AdminDashboardPage() {
         </div>
       )}
 
-      {/* TOP COMMAND BAR */}
-      <div className="bg-[#0F2921] text-white border-b border-emerald-900 shadow-md">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      {/* TOP COMMAND BAR (Spacious & Executive) */}
+      <div className="bg-[#0D241D] text-white border-b border-emerald-950/80 shadow-md">
+        <div className="max-w-[1400px] mx-auto px-6 sm:px-10 lg:px-12 py-6 sm:py-7">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
             {/* Identity & Status */}
-            <div className="flex items-center gap-3">
-              <div className="p-2.5 bg-emerald-500/10 border border-emerald-500/30 rounded-2xl flex items-center justify-center">
-                <ShieldCheck className="w-6 h-6 text-[#65E6B5]" />
+            <div className="flex items-center gap-4">
+              <div className="p-3 bg-emerald-500/10 border border-emerald-500/30 rounded-2xl flex items-center justify-center shrink-0">
+                <ShieldCheck className="w-7 h-7 text-[#65E6B5]" />
               </div>
               <div>
-                <div className="flex items-center gap-2">
-                  <span className="text-[10px] uppercase font-mono font-bold tracking-widest text-[#65E6B5] bg-emerald-950 px-2 py-0.5 rounded border border-emerald-500/30">
-                    SUPER ADMIN COMMAND CENTER
+                <div className="flex items-center gap-2.5">
+                  <span className="text-[10px] uppercase font-mono font-bold tracking-widest text-[#65E6B5] bg-emerald-950/90 px-2.5 py-0.5 rounded border border-emerald-500/30">
+                    AAVORA ROOT GOVERNANCE
                   </span>
-                  <span className="inline-flex items-center gap-1 text-[11px] text-emerald-300 bg-emerald-500/10 px-2 py-0.5 rounded-full">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#65E6B5] animate-pulse" />
-                    LIVE PLATFORM
+                  <span className="inline-flex items-center gap-1.5 text-[11px] text-emerald-300 bg-emerald-500/10 px-2.5 py-0.5 rounded-full border border-emerald-500/20">
+                    <span className="w-2 h-2 rounded-full bg-[#65E6B5] animate-pulse" />
+                    LIVE OPERATIONS
                   </span>
                 </div>
-                <h1 className="text-xl font-serif font-bold text-white tracking-tight mt-0.5">
-                  AAVORA Platform Governance & Operations
+                <h1 className="text-2xl sm:text-3xl font-serif font-bold text-white tracking-tight mt-1">
+                  Super Admin Command Center
                 </h1>
+                <p className="text-xs text-emerald-200/70 mt-1">
+                  Central platform control for Karnataka sanctuaries, regional destination clusters, and payouts.
+                </p>
               </div>
             </div>
 
             {/* Actions & Operator Info */}
-            <div className="flex items-center flex-wrap gap-2.5 sm:gap-3 text-xs">
-              <div className="hidden sm:flex items-center gap-1.5 text-emerald-200/80 bg-emerald-950/60 px-3 py-1.5 rounded-xl border border-emerald-800/60 font-mono">
+            <div className="flex items-center flex-wrap gap-3 text-xs">
+              <div className="hidden sm:flex items-center gap-2 text-emerald-200/80 bg-emerald-950/70 px-4 py-2 rounded-xl border border-emerald-800/60 font-mono">
                 <Clock className="w-3.5 h-3.5 text-[#65E6B5]" />
                 <span>{currentTime || "UTC+5:30 IST"}</span>
               </div>
@@ -586,22 +594,22 @@ export default function AdminDashboardPage() {
                 type="button"
                 onClick={() => loadAdminData()}
                 disabled={isRefreshing}
-                className="px-3 py-1.5 rounded-xl bg-emerald-900/60 hover:bg-emerald-800/80 text-emerald-100 border border-emerald-700/60 font-semibold flex items-center gap-1.5 transition-all cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-emerald-900/60 hover:bg-emerald-800/80 text-emerald-100 border border-emerald-700/60 font-semibold flex items-center gap-2 transition-all cursor-pointer shadow-xs"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin" : ""}`} />
-                <span>{isRefreshing ? "Syncing..." : "Sync"}</span>
+                <span>{isRefreshing ? "Syncing..." : "Sync Telemetry"}</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setIsAddDestOpen(true)}
-                className="px-3.5 py-1.5 rounded-xl bg-[#65E6B5] hover:bg-[#7ff5c7] text-[#0F2921] font-bold flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
+                className="px-4.5 py-2 rounded-xl bg-[#65E6B5] hover:bg-[#7ff5c7] text-[#0D241D] font-bold flex items-center gap-1.5 shadow-md transition-all cursor-pointer"
               >
-                <Plus className="w-3.5 h-3.5" />
+                <Plus className="w-4 h-4" />
                 <span>Add Destination</span>
               </button>
 
-              <div className="border-l border-emerald-800/80 pl-2 flex items-center gap-2">
+              <div className="border-l border-emerald-800/80 pl-3 flex items-center gap-3">
                 <div className="text-right hidden md:block">
                   <p className="text-xs font-bold text-white">{user.fullName}</p>
                   <p className="text-[10px] text-emerald-300/70 font-mono">{user.email}</p>
@@ -610,7 +618,7 @@ export default function AdminDashboardPage() {
                   type="button"
                   onClick={logout}
                   title="Sign Out of Super Admin"
-                  className="p-2 rounded-xl bg-emerald-950/80 hover:bg-red-950 hover:text-red-300 text-emerald-200/70 border border-emerald-800/60 transition-colors"
+                  className="p-2.5 rounded-xl bg-emerald-950/80 hover:bg-red-950 hover:text-red-300 text-emerald-200/70 border border-emerald-800/60 transition-colors cursor-pointer"
                 >
                   <LogOut className="w-4 h-4" />
                 </button>
@@ -620,96 +628,167 @@ export default function AdminDashboardPage() {
         </div>
       </div>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 space-y-8">
-        {/* KPI METRIC CARDS */}
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
-          {/* GMV */}
-          <div className="bg-white rounded-2xl p-4 border border-[#E0E7E2] shadow-xs hover:shadow-md transition-shadow">
-            <div className="flex items-center justify-between text-xs text-[#596A61] mb-1">
-              <span className="font-semibold">Gross Booking Value</span>
-              <TrendingUp className="w-4 h-4 text-emerald-600" />
-            </div>
-            <div className="text-lg sm:text-xl font-bold text-[#173D32]">
-              {formatPrice(stats?.totalGmv ?? 0)}
-            </div>
-            <div className="text-[10px] text-emerald-700 font-medium mt-1 flex items-center gap-1">
-              <span>Platform Take: 12%</span>
-            </div>
+      <div className="max-w-[1400px] mx-auto px-6 sm:px-10 lg:px-12 pt-10 space-y-10">
+        {/* KPI METRIC CARDS (Spacious 3x2 Grid with generous padding) */}
+        <div>
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-[#596A61]">
+              Platform Telemetry & Financial Overview
+            </h2>
+            <span className="text-xs font-semibold text-emerald-800 bg-emerald-100/70 px-2.5 py-0.5 rounded-full">
+              Real-time Database Telemetry
+            </span>
           </div>
 
-          {/* Properties */}
-          <div className="bg-white rounded-2xl p-4 border border-[#E0E7E2] shadow-xs hover:shadow-md transition-shadow">
-            <div className="flex items-center justify-between text-xs text-[#596A61] mb-1">
-              <span className="font-semibold">Sanctuaries</span>
-              <Building2 className="w-4 h-4 text-teal-600" />
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
+            {/* GMV */}
+            <div className="bg-white rounded-3xl p-6 sm:p-7 border border-[#E2E8E4] shadow-xs hover:shadow-md transition-all flex flex-col justify-between">
+              <div>
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold uppercase tracking-wider text-[#596A61]">
+                    Gross Booking Value (GMV)
+                  </span>
+                  <div className="p-2.5 rounded-2xl bg-emerald-50 text-emerald-700">
+                    <TrendingUp className="w-5 h-5" />
+                  </div>
+                </div>
+                <div className="text-3xl sm:text-4xl font-serif font-bold text-[#173D32] mt-3 tracking-tight">
+                  {formatPrice(stats?.totalGmv ?? 0)}
+                </div>
+              </div>
+              <div className="mt-5 pt-4 border-t border-[#F0EFEB] flex items-center justify-between text-xs">
+                <span className="text-[#596A61]">Platform Take: 12%</span>
+                <span className="font-semibold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded">
+                  Estimated Take: {formatPrice((stats?.totalGmv ?? 0) * 0.12)}
+                </span>
+              </div>
             </div>
-            <div className="text-lg sm:text-xl font-bold text-[#173D32]">
-              {stats?.totalProperties ?? properties.length}
-            </div>
-            <div className="text-[10px] text-amber-700 font-medium mt-1">
-              {stats?.pendingModeration ?? 0} Pending Review
-            </div>
-          </div>
 
-          {/* Bookings */}
-          <div className="bg-white rounded-2xl p-4 border border-[#E0E7E2] shadow-xs hover:shadow-md transition-shadow">
-            <div className="flex items-center justify-between text-xs text-[#596A61] mb-1">
-              <span className="font-semibold">Total Bookings</span>
-              <CalendarCheck className="w-4 h-4 text-blue-600" />
+            {/* Stays & Sanctuaries */}
+            <div className="bg-white rounded-3xl p-6 sm:p-7 border border-[#E2E8E4] shadow-xs hover:shadow-md transition-all flex flex-col justify-between">
+              <div>
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold uppercase tracking-wider text-[#596A61]">
+                    Accommodations & Sanctuaries
+                  </span>
+                  <div className="p-2.5 rounded-2xl bg-teal-50 text-teal-700">
+                    <Building2 className="w-5 h-5" />
+                  </div>
+                </div>
+                <div className="text-3xl sm:text-4xl font-serif font-bold text-[#173D32] mt-3 tracking-tight">
+                  {stats?.totalProperties ?? properties.length}
+                </div>
+              </div>
+              <div className="mt-5 pt-4 border-t border-[#F0EFEB] flex items-center justify-between text-xs">
+                <span className="text-[#596A61]">Moderation Health</span>
+                <span
+                  className={`font-semibold px-2 py-0.5 rounded ${
+                    (stats?.pendingModeration ?? 0) > 0
+                      ? "bg-amber-100 text-amber-900"
+                      : "bg-emerald-50 text-emerald-800"
+                  }`}
+                >
+                  {stats?.pendingModeration ?? 0} Pending Review
+                </span>
+              </div>
             </div>
-            <div className="text-lg sm:text-xl font-bold text-[#173D32]">
-              {stats?.totalBookings ?? bookingsList.length}
-            </div>
-            <div className="text-[10px] text-[#596A61] mt-1">
-              Across 4 Coastal Hubs
-            </div>
-          </div>
 
-          {/* Host Orgs */}
-          <div className="bg-white rounded-2xl p-4 border border-[#E0E7E2] shadow-xs hover:shadow-md transition-shadow">
-            <div className="flex items-center justify-between text-xs text-[#596A61] mb-1">
-              <span className="font-semibold">Host Organizations</span>
-              <Layers className="w-4 h-4 text-indigo-600" />
+            {/* Total Bookings */}
+            <div className="bg-white rounded-3xl p-6 sm:p-7 border border-[#E2E8E4] shadow-xs hover:shadow-md transition-all flex flex-col justify-between">
+              <div>
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold uppercase tracking-wider text-[#596A61]">
+                    Platform Bookings
+                  </span>
+                  <div className="p-2.5 rounded-2xl bg-blue-50 text-blue-700">
+                    <CalendarCheck className="w-5 h-5" />
+                  </div>
+                </div>
+                <div className="text-3xl sm:text-4xl font-serif font-bold text-[#173D32] mt-3 tracking-tight">
+                  {stats?.totalBookings ?? bookingsList.length}
+                </div>
+              </div>
+              <div className="mt-5 pt-4 border-t border-[#F0EFEB] flex items-center justify-between text-xs">
+                <span className="text-[#596A61]">Regional Coverage</span>
+                <span className="font-semibold text-blue-800 bg-blue-50 px-2 py-0.5 rounded">
+                  Across 4 Coastal Districts
+                </span>
+              </div>
             </div>
-            <div className="text-lg sm:text-xl font-bold text-[#173D32]">
-              {stats?.totalOrgs ?? organizations.length}
-            </div>
-            <div className="text-[10px] text-emerald-700 font-medium mt-1">
-              KYC Vetted Partners
-            </div>
-          </div>
 
-          {/* Users */}
-          <div className="bg-white rounded-2xl p-4 border border-[#E0E7E2] shadow-xs hover:shadow-md transition-shadow">
-            <div className="flex items-center justify-between text-xs text-[#596A61] mb-1">
-              <span className="font-semibold">Travelers & Members</span>
-              <Users className="w-4 h-4 text-purple-600" />
+            {/* Host Organizations */}
+            <div className="bg-white rounded-3xl p-6 sm:p-7 border border-[#E2E8E4] shadow-xs hover:shadow-md transition-all flex flex-col justify-between">
+              <div>
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold uppercase tracking-wider text-[#596A61]">
+                    Host Organizations
+                  </span>
+                  <div className="p-2.5 rounded-2xl bg-indigo-50 text-indigo-700">
+                    <Layers className="w-5 h-5" />
+                  </div>
+                </div>
+                <div className="text-3xl sm:text-4xl font-serif font-bold text-[#173D32] mt-3 tracking-tight">
+                  {stats?.totalOrgs ?? organizations.length}
+                </div>
+              </div>
+              <div className="mt-5 pt-4 border-t border-[#F0EFEB] flex items-center justify-between text-xs">
+                <span className="text-[#596A61]">Verification Status</span>
+                <span className="font-semibold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded">
+                  100% KYC Vetted Partners
+                </span>
+              </div>
             </div>
-            <div className="text-lg sm:text-xl font-bold text-[#173D32]">
-              {stats?.totalUsers ?? usersList.length}
-            </div>
-            <div className="text-[10px] text-emerald-700 font-medium mt-1">
-              Active Verified Accounts
-            </div>
-          </div>
 
-          {/* Reviews */}
-          <div className="bg-white rounded-2xl p-4 border border-[#E0E7E2] shadow-xs hover:shadow-md transition-shadow">
-            <div className="flex items-center justify-between text-xs text-[#596A61] mb-1">
-              <span className="font-semibold">Guest Reviews</span>
-              <Star className="w-4 h-4 text-amber-500 fill-amber-500" />
+            {/* Users & Travelers */}
+            <div className="bg-white rounded-3xl p-6 sm:p-7 border border-[#E2E8E4] shadow-xs hover:shadow-md transition-all flex flex-col justify-between">
+              <div>
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold uppercase tracking-wider text-[#596A61]">
+                    Travelers & Members
+                  </span>
+                  <div className="p-2.5 rounded-2xl bg-purple-50 text-purple-700">
+                    <Users className="w-5 h-5" />
+                  </div>
+                </div>
+                <div className="text-3xl sm:text-4xl font-serif font-bold text-[#173D32] mt-3 tracking-tight">
+                  {stats?.totalUsers ?? usersList.length}
+                </div>
+              </div>
+              <div className="mt-5 pt-4 border-t border-[#F0EFEB] flex items-center justify-between text-xs">
+                <span className="text-[#596A61]">Platform Access</span>
+                <span className="font-semibold text-purple-800 bg-purple-50 px-2 py-0.5 rounded">
+                  Verified Active Accounts
+                </span>
+              </div>
             </div>
-            <div className="text-lg sm:text-xl font-bold text-[#173D32]">
-              {stats?.totalReviews ?? reviewsList.length}
-            </div>
-            <div className="text-[10px] text-emerald-700 font-medium mt-1">
-              Community Moderated
+
+            {/* Guest Reviews */}
+            <div className="bg-white rounded-3xl p-6 sm:p-7 border border-[#E2E8E4] shadow-xs hover:shadow-md transition-all flex flex-col justify-between">
+              <div>
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold uppercase tracking-wider text-[#596A61]">
+                    Guest Reviews & Trust
+                  </span>
+                  <div className="p-2.5 rounded-2xl bg-amber-50 text-amber-600">
+                    <Star className="w-5 h-5 fill-amber-500" />
+                  </div>
+                </div>
+                <div className="text-3xl sm:text-4xl font-serif font-bold text-[#173D32] mt-3 tracking-tight">
+                  {stats?.totalReviews ?? reviewsList.length}
+                </div>
+              </div>
+              <div className="mt-5 pt-4 border-t border-[#F0EFEB] flex items-center justify-between text-xs">
+                <span className="text-[#596A61]">Editorial Governance</span>
+                <span className="font-semibold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded">
+                  Community Moderated
+                </span>
+              </div>
             </div>
           </div>
         </div>
 
-        {/* NAVIGATION TABS */}
-        <div className="bg-white rounded-2xl p-1.5 border border-[#E0E7E2] shadow-xs flex items-center gap-1 overflow-x-auto scrollbar-none">
+        {/* NAVIGATION TABS (Spacious & Cleanly Styled) */}
+        <div className="bg-[#EAECE8]/80 p-2 rounded-2xl border border-[#DCE2DE] flex items-center gap-2 overflow-x-auto scrollbar-none shadow-xs">
           {[
             { id: "overview", label: "Overview", icon: Activity, badge: null },
             {
@@ -717,13 +796,13 @@ export default function AdminDashboardPage() {
               label: "Stays & Resorts",
               icon: Building2,
               badge: stats?.pendingModeration ? `${stats.pendingModeration} Pending` : null,
-              badgeColor: "bg-amber-100 text-amber-800",
+              badgeColor: "bg-amber-200 text-amber-900 font-bold",
             },
+            { id: "destinations", label: "Destinations Catalog", icon: Compass, badge: "4 Hubs" },
             { id: "organizations", label: "Host Organizations", icon: Layers, badge: `${organizations.length}` },
             { id: "bookings", label: "Bookings Ledger", icon: CalendarCheck, badge: `${bookingsList.length}` },
             { id: "users", label: "User Directory", icon: Users, badge: `${usersList.length}` },
             { id: "reviews", label: "Reviews Moderation", icon: Star, badge: `${reviewsList.length}` },
-            { id: "destinations", label: "Destinations Catalog", icon: Compass, badge: null },
             { id: "audit", label: "Audit Logs", icon: FileText, badge: `${auditLogs.length}` },
           ].map((tab) => {
             const Icon = tab.icon;
@@ -733,20 +812,20 @@ export default function AdminDashboardPage() {
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id as any)}
-                className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+                className={`flex items-center gap-2.5 px-4.5 py-3 rounded-xl text-xs font-bold tracking-wide whitespace-nowrap transition-all cursor-pointer ${
                   isActive
                     ? "bg-[#173D32] text-white shadow-sm"
-                    : "text-[#596A61] hover:text-[#173D32] hover:bg-[#F2EFE9]"
+                    : "text-[#596A61] hover:text-[#173D32] hover:bg-white/70"
                 }`}
               >
                 <Icon className={`w-4 h-4 ${isActive ? "text-[#65E6B5]" : "text-[#596A61]"}`} />
                 <span>{tab.label}</span>
                 {tab.badge && (
                   <span
-                    className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono ${
+                    className={`text-[10px] px-2 py-0.5 rounded-full font-mono ${
                       isActive
                         ? "bg-emerald-950 text-[#65E6B5]"
-                        : tab.badgeColor || "bg-[#EBF1ED] text-[#173D32]"
+                        : tab.badgeColor || "bg-white text-[#173D32] shadow-xs"
                     }`}
                   >
                     {tab.badge}
@@ -757,19 +836,149 @@ export default function AdminDashboardPage() {
           })}
         </div>
 
-        {/* TAB 1: OVERVIEW */}
+        {/* =========================================
+            TAB: DESTINATIONS CATALOG
+            ========================================= */}
+        {activeTab === "destinations" && (
+          <div className="bg-white rounded-3xl p-8 sm:p-10 border border-[#E2E8E4] shadow-xs space-y-8">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-[#F0EFEB]">
+              <div>
+                <div className="flex items-center gap-2 mb-1">
+                  <span className="text-[10px] font-mono uppercase tracking-wider font-bold text-emerald-800 bg-emerald-50 px-2.5 py-0.5 rounded-full">
+                    REGIONAL EXPANSION
+                  </span>
+                  <span className="text-xs text-[#596A61]">• 4 Active Clusters</span>
+                </div>
+                <h2 className="text-xl sm:text-2xl font-serif font-bold text-[#173D32]">
+                  Regional Destinations & Expansion Hubs
+                </h2>
+                <p className="text-xs text-[#596A61] mt-1 max-w-2xl leading-relaxed">
+                  Curate geographical hubs across coastal Karnataka and the Western Ghats. Accommodations and local pursuits automatically link to these launch portals.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsAddDestOpen(true)}
+                className="px-5 py-2.5 rounded-xl bg-[#173D32] hover:bg-[#204e40] text-white text-xs font-bold flex items-center gap-2 shadow-sm transition-all shrink-0 cursor-pointer"
+              >
+                <Plus className="w-4 h-4 text-[#65E6B5]" />
+                <span>Add Regional Destination</span>
+              </button>
+            </div>
+
+            {/* Destinations Grid (Spacious, Roomy Cards with Guaranteed Images) */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+              {[
+                {
+                  name: "Joida",
+                  slug: "joida",
+                  district: "Uttara Kannada",
+                  tag: "Rainforest Canopy",
+                  desc: "Silent evergreen canopy, Supa backwaters, and pristine hornbill sanctuaries.",
+                  img: "https://images.unsplash.com/photo-1544644181-1484b3fdfc62?auto=format&fit=crop&w=1200&q=80",
+                },
+                {
+                  name: "Dandeli",
+                  slug: "dandeli",
+                  district: "Uttara Kannada",
+                  tag: "River Rapids",
+                  desc: "Grade 3 Kali river white rapids, teak forests, and dense hornbill wildlife safaris.",
+                  img: "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1200&q=80",
+                },
+                {
+                  name: "Gokarna",
+                  slug: "gokarna",
+                  district: "Uttara Kannada",
+                  tag: "Cliffside Shores",
+                  desc: "Om beach cliffside trails, sacred Mahabaleshwar shores, and secluded coves.",
+                  img: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1200&q=80",
+                },
+                {
+                  name: "Karwar",
+                  slug: "karwar",
+                  district: "Uttara Kannada",
+                  tag: "Kurumgad Island & Bay",
+                  desc: "Kurumgad island dolphin bay, Rabindranath Tagore beach & estuaries.",
+                  img: "https://images.unsplash.com/photo-1500375592092-40eb2168fd21?auto=format&fit=crop&w=1200&q=80",
+                },
+              ].map((dest) => (
+                <div
+                  key={dest.slug}
+                  className="rounded-3xl border border-[#E2E8E4] overflow-hidden bg-[#FAFAF8] shadow-xs hover:shadow-lg transition-all duration-300 flex flex-col justify-between group"
+                >
+                  {/* Image container */}
+                  <div className="h-52 relative overflow-hidden bg-slate-200">
+                    <img
+                      src={dest.img}
+                      alt={dest.name}
+                      onError={(e) => {
+                        (e.target as HTMLImageElement).src = FALLBACK_IMAGE;
+                      }}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/20" />
+                    
+                    <span className="absolute top-3 left-3 bg-white/90 backdrop-blur-md text-[#173D32] text-[10px] font-bold px-2.5 py-1 rounded-full shadow-xs">
+                      {dest.district}
+                    </span>
+
+                    <span className="absolute bottom-3 left-3 text-white text-xs font-semibold drop-shadow-sm">
+                      {dest.tag}
+                    </span>
+                  </div>
+
+                  {/* Card Body */}
+                  <div className="p-5 sm:p-6 flex-1 flex flex-col justify-between">
+                    <div>
+                      <div className="flex items-center justify-between">
+                        <h3 className="font-serif font-bold text-lg text-[#173D32] group-hover:text-emerald-700 transition-colors">
+                          {dest.name}
+                        </h3>
+                        <Link
+                          href={`/stays?destination=${dest.slug}`}
+                          target="_blank"
+                          className="text-[#596A61] hover:text-[#173D32] p-1 rounded-lg hover:bg-white"
+                          title="View public destination portal"
+                        >
+                          <ArrowUpRight className="w-4 h-4" />
+                        </Link>
+                      </div>
+                      <p className="text-xs text-[#596A61] mt-2 leading-relaxed line-clamp-3">
+                        {dest.desc}
+                      </p>
+                    </div>
+
+                    <div className="mt-5 pt-3.5 border-t border-[#E8ECE8] flex items-center justify-between text-xs">
+                      <span className="font-mono text-[11px] text-[#596A61]">
+                        /{dest.slug}
+                      </span>
+                      <span className="inline-flex items-center gap-1.5 text-[10px] font-bold text-emerald-800 bg-emerald-100/80 px-2.5 py-0.5 rounded-full">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
+                        Active Hub
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* =========================================
+            TAB: OVERVIEW
+            ========================================= */}
         {activeTab === "overview" && (
-          <div className="space-y-6">
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="space-y-8">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
               {/* Properties Needing Moderation */}
-              <div className="lg:col-span-2 bg-white rounded-3xl p-6 border border-[#E0E7E2] shadow-xs">
-                <div className="flex items-center justify-between pb-4 border-b border-[#F0EFEB] mb-4">
+              <div className="lg:col-span-2 bg-white rounded-3xl p-8 border border-[#E2E8E4] shadow-xs">
+                <div className="flex items-center justify-between pb-5 border-b border-[#F0EFEB] mb-6">
                   <div>
-                    <h2 className="text-base font-bold text-[#173D32] flex items-center gap-2">
-                      <AlertTriangle className="w-4 h-4 text-amber-600" />
+                    <h2 className="text-lg font-serif font-bold text-[#173D32] flex items-center gap-2">
+                      <AlertTriangle className="w-5 h-5 text-amber-600" />
                       Priority Property Moderation Queue
                     </h2>
-                    <p className="text-xs text-[#596A61]">
+                    <p className="text-xs text-[#596A61] mt-0.5">
                       Accommodations awaiting Super Administrator review before appearing on public discovery.
                     </p>
                   </div>
@@ -778,49 +987,49 @@ export default function AdminDashboardPage() {
                     className="text-xs font-bold text-[#173D32] hover:underline flex items-center gap-1"
                   >
                     View All ({properties.length})
-                    <ChevronRight className="w-3.5 h-3.5" />
+                    <ChevronRight className="w-4 h-4" />
                   </button>
                 </div>
 
                 {properties.filter((p) => p.status === "UnderReview").length === 0 ? (
-                  <div className="py-12 text-center">
-                    <CheckCircle2 className="w-10 h-10 text-emerald-600 mx-auto mb-2" />
-                    <p className="text-sm font-bold text-[#173D32]">Moderation Queue Clear</p>
-                    <p className="text-xs text-[#596A61] mt-0.5">
-                      All accommodation listings across Karnataka have been approved or reviewed.
+                  <div className="py-14 text-center">
+                    <CheckCircle2 className="w-12 h-12 text-emerald-600 mx-auto mb-3" />
+                    <p className="text-base font-serif font-bold text-[#173D32]">Moderation Queue Clear</p>
+                    <p className="text-xs text-[#596A61] mt-1 max-w-sm mx-auto">
+                      All accommodation listings across Karnataka have been approved or reviewed for quality compliance.
                     </p>
                   </div>
                 ) : (
-                  <div className="space-y-3">
+                  <div className="space-y-4">
                     {properties
                       .filter((p) => p.status === "UnderReview")
                       .map((p) => (
                         <div
                           key={p.id}
-                          className="flex flex-col sm:flex-row sm:items-center justify-between p-4 bg-[#F9FBF9] rounded-2xl border border-amber-200/60 gap-3"
+                          className="flex flex-col sm:flex-row sm:items-center justify-between p-5 bg-[#FAFAF8] rounded-2xl border border-amber-200/70 gap-4"
                         >
                           <div>
                             <div className="flex items-center gap-2">
-                              <span className="text-xs font-bold text-[#173D32]">{p.name}</span>
-                              <span className="text-[10px] bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full font-bold">
+                              <span className="text-sm font-bold text-[#173D32]">{p.name}</span>
+                              <span className="text-[10px] bg-amber-100 text-amber-900 px-2.5 py-0.5 rounded-full font-bold">
                                 Under Review
                               </span>
                             </div>
-                            <p className="text-xs text-[#596A61] mt-0.5">
+                            <p className="text-xs text-[#596A61] mt-1">
                               {p.destinationName} • {p.categoryName || "Sanctuary"} • Host: {p.organizationName}
                             </p>
                           </div>
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-2 shrink-0">
                             <button
                               onClick={() => openModerationModal(p.id, p.name, "Approved")}
-                              className="px-3 py-1.5 bg-[#173D32] hover:bg-[#204e40] text-white rounded-xl text-xs font-bold flex items-center gap-1 transition-colors"
+                              className="px-3.5 py-2 bg-[#173D32] hover:bg-[#204e40] text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
                             >
-                              <Check className="w-3.5 h-3.5" />
+                              <Check className="w-4 h-4 text-[#65E6B5]" />
                               Approve Listing
                             </button>
                             <button
                               onClick={() => openModerationModal(p.id, p.name, "Suspended")}
-                              className="px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 rounded-xl text-xs font-bold border border-red-200 transition-colors"
+                              className="px-3.5 py-2 bg-red-50 hover:bg-red-100 text-red-700 rounded-xl text-xs font-bold border border-red-200 transition-colors cursor-pointer"
                             >
                               Suspend
                             </button>
@@ -831,25 +1040,25 @@ export default function AdminDashboardPage() {
                 )}
               </div>
 
-              {/* Platform Launch Hubs */}
-              <div className="bg-white rounded-3xl p-6 border border-[#E0E7E2] shadow-xs space-y-4">
-                <div className="flex items-center justify-between pb-4 border-b border-[#F0EFEB]">
+              {/* Platform Launch Hubs Quick Panel */}
+              <div className="bg-white rounded-3xl p-8 border border-[#E2E8E4] shadow-xs space-y-6">
+                <div className="flex items-center justify-between pb-5 border-b border-[#F0EFEB]">
                   <div>
-                    <h2 className="text-base font-bold text-[#173D32] flex items-center gap-2">
-                      <Compass className="w-4 h-4 text-[#173D32]" />
+                    <h2 className="text-lg font-serif font-bold text-[#173D32] flex items-center gap-2">
+                      <Compass className="w-5 h-5 text-[#173D32]" />
                       Launch Hubs
                     </h2>
-                    <p className="text-xs text-[#596A61]">Active Karnataka destination clusters</p>
+                    <p className="text-xs text-[#596A61] mt-0.5">Active Karnataka destination clusters</p>
                   </div>
                   <button
                     onClick={() => setIsAddDestOpen(true)}
-                    className="p-1.5 rounded-xl bg-[#EBF1ED] hover:bg-[#D8DFD9] text-[#173D32]"
+                    className="p-2 rounded-xl bg-[#EBF1ED] hover:bg-[#D8DFD9] text-[#173D32] transition-colors"
                   >
                     <Plus className="w-4 h-4" />
                   </button>
                 </div>
 
-                <div className="space-y-3">
+                <div className="space-y-3.5">
                   {[
                     { name: "Joida", district: "Uttara Kannada", tag: "Virgin Evergreen Forest" },
                     { name: "Dandeli", district: "Uttara Kannada", tag: "Kali River Rapids" },
@@ -858,7 +1067,7 @@ export default function AdminDashboardPage() {
                   ].map((hub) => (
                     <div
                       key={hub.name}
-                      className="p-3 bg-[#F9FBF9] rounded-2xl border border-[#E0E7E2] flex items-center justify-between"
+                      className="p-3.5 bg-[#FAFAF8] rounded-2xl border border-[#E2E8E4] flex items-center justify-between"
                     >
                       <div>
                         <div className="text-xs font-bold text-[#173D32]">{hub.name}</div>
@@ -866,7 +1075,7 @@ export default function AdminDashboardPage() {
                           {hub.district} • {hub.tag}
                         </div>
                       </div>
-                      <span className="text-[10px] font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-full">
+                      <span className="text-[10px] font-bold text-emerald-800 bg-emerald-100 px-2.5 py-0.5 rounded-full">
                         Active Hub
                       </span>
                     </div>
@@ -876,14 +1085,14 @@ export default function AdminDashboardPage() {
             </div>
 
             {/* Recent Audit Logs Strip */}
-            <div className="bg-white rounded-3xl p-6 border border-[#E0E7E2] shadow-xs">
-              <div className="flex items-center justify-between pb-4 border-b border-[#F0EFEB] mb-4">
+            <div className="bg-white rounded-3xl p-8 border border-[#E2E8E4] shadow-xs">
+              <div className="flex items-center justify-between pb-5 border-b border-[#F0EFEB] mb-6">
                 <div>
-                  <h2 className="text-base font-bold text-[#173D32] flex items-center gap-2">
-                    <FileText className="w-4 h-4 text-[#173D32]" />
+                  <h2 className="text-lg font-serif font-bold text-[#173D32] flex items-center gap-2">
+                    <FileText className="w-5 h-5 text-[#173D32]" />
                     Live System Audit Trail
                   </h2>
-                  <p className="text-xs text-[#596A61]">
+                  <p className="text-xs text-[#596A61] mt-0.5">
                     Tamper-evident logs of administrative actions, moderation overrides, and KYC changes.
                   </p>
                 </div>
@@ -892,18 +1101,18 @@ export default function AdminDashboardPage() {
                   className="text-xs font-bold text-[#173D32] hover:underline flex items-center gap-1"
                 >
                   View Full Audit Log
-                  <ChevronRight className="w-3.5 h-3.5" />
+                  <ChevronRight className="w-4 h-4" />
                 </button>
               </div>
 
-              <div className="space-y-2">
+              <div className="space-y-2.5">
                 {auditLogs.slice(0, 5).map((log) => (
                   <div
                     key={log.id}
-                    className="flex flex-col sm:flex-row sm:items-center justify-between p-3 rounded-xl bg-[#F9FBF9] text-xs gap-2 border border-[#F0EFEB]"
+                    className="flex flex-col sm:flex-row sm:items-center justify-between p-3.5 rounded-2xl bg-[#FAFAF8] text-xs gap-3 border border-[#F0EFEB]"
                   >
-                    <div className="flex items-center gap-2.5">
-                      <span className="font-mono text-[10px] uppercase font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded">
+                    <div className="flex items-center gap-3">
+                      <span className="font-mono text-[10px] uppercase font-bold text-emerald-800 bg-emerald-100 px-2.5 py-0.5 rounded">
                         {log.action}
                       </span>
                       <span className="font-medium text-[#1A201C]">{log.details}</span>
@@ -918,31 +1127,33 @@ export default function AdminDashboardPage() {
           </div>
         )}
 
-        {/* TAB 2: PROPERTIES & RESORTS */}
+        {/* =========================================
+            TAB: STAYS & RESORTS
+            ========================================= */}
         {activeTab === "properties" && (
-          <div className="bg-white rounded-3xl p-6 border border-[#E0E7E2] shadow-xs space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#F0EFEB]">
+          <div className="bg-white rounded-3xl p-8 border border-[#E2E8E4] shadow-xs space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-[#F0EFEB]">
               <div>
-                <h2 className="text-lg font-bold text-[#173D32]">Sanctuaries & Resorts Moderation</h2>
-                <p className="text-xs text-[#596A61]">
+                <h2 className="text-xl font-serif font-bold text-[#173D32]">Sanctuaries & Resorts Moderation</h2>
+                <p className="text-xs text-[#596A61] mt-0.5">
                   Review, approve, suspend, or feature accommodation listings across Karnataka.
                 </p>
               </div>
-              <div className="flex items-center gap-2.5">
+              <div className="flex items-center gap-3">
                 <div className="relative">
-                  <Search className="w-4 h-4 absolute left-3 top-2.5 text-[#596A61]" />
+                  <Search className="w-4 h-4 absolute left-3.5 top-3 text-[#596A61]" />
                   <input
                     type="text"
                     value={propSearch}
                     onChange={(e) => setPropSearch(e.target.value)}
-                    placeholder="Search by stay, host, destination..."
-                    className="pl-9 pr-3 py-2 text-xs rounded-xl border border-[#D5E0D8] focus:outline-none focus:border-[#173D32] w-64"
+                    placeholder="Search stay, host, destination..."
+                    className="pl-9.5 pr-4 py-2.5 text-xs rounded-xl border border-[#D5E0D8] focus:outline-none focus:border-[#173D32] w-64"
                   />
                 </div>
                 <select
                   value={propStatusFilter}
                   onChange={(e) => setPropStatusFilter(e.target.value)}
-                  className="px-3 py-2 text-xs rounded-xl border border-[#D5E0D8] bg-white text-[#173D32] font-semibold focus:outline-none"
+                  className="px-3.5 py-2.5 text-xs rounded-xl border border-[#D5E0D8] bg-white text-[#173D32] font-semibold focus:outline-none"
                 >
                   <option value="all">All Statuses</option>
                   <option value="approved">Approved</option>
@@ -956,19 +1167,19 @@ export default function AdminDashboardPage() {
               <table className="w-full text-left text-xs">
                 <thead>
                   <tr className="border-b border-[#E0E7E2] text-[#596A61] uppercase tracking-wider text-[10px]">
-                    <th className="py-3 px-3">Sanctuary Name</th>
-                    <th className="py-3 px-3">Host Org</th>
-                    <th className="py-3 px-3">Destination</th>
-                    <th className="py-3 px-3">Status</th>
-                    <th className="py-3 px-3">Featured</th>
-                    <th className="py-3 px-3 text-right">Moderation Actions</th>
+                    <th className="py-3.5 px-4">Sanctuary Name</th>
+                    <th className="py-3.5 px-4">Host Org</th>
+                    <th className="py-3.5 px-4">Destination</th>
+                    <th className="py-3.5 px-4">Status</th>
+                    <th className="py-3.5 px-4">Featured</th>
+                    <th className="py-3.5 px-4 text-right">Moderation Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#F0EFEB]">
                   {filteredProperties.map((p) => (
-                    <tr key={p.id} className="hover:bg-[#F9FBF9] transition-colors">
-                      <td className="py-3 px-3">
-                        <div className="font-bold text-[#173D32] flex items-center gap-1.5">
+                    <tr key={p.id} className="hover:bg-[#FAFAF8] transition-colors">
+                      <td className="py-4 px-4">
+                        <div className="font-bold text-[#173D32] flex items-center gap-2">
                           {p.name}
                           <Link
                             href={`/stays/${p.slug}`}
@@ -976,31 +1187,31 @@ export default function AdminDashboardPage() {
                             title="Preview public listing"
                             className="text-[#596A61] hover:text-[#173D32]"
                           >
-                            <ExternalLink className="w-3 h-3" />
+                            <ExternalLink className="w-3.5 h-3.5" />
                           </Link>
                         </div>
-                        <div className="text-[10px] text-[#596A61] font-mono">{p.slug}</div>
+                        <div className="text-[10px] text-[#596A61] font-mono mt-0.5">{p.slug}</div>
                       </td>
-                      <td className="py-3 px-3 text-[#202722] font-medium">{p.organizationName}</td>
-                      <td className="py-3 px-3 text-[#596A61]">{p.destinationName}</td>
-                      <td className="py-3 px-3">
+                      <td className="py-4 px-4 text-[#202722] font-medium">{p.organizationName}</td>
+                      <td className="py-4 px-4 text-[#596A61]">{p.destinationName}</td>
+                      <td className="py-4 px-4">
                         <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
                             p.status === "Approved"
                               ? "bg-emerald-100 text-emerald-800"
                               : p.status === "UnderReview"
-                              ? "bg-amber-100 text-amber-800"
+                              ? "bg-amber-100 text-amber-900"
                               : "bg-red-100 text-red-800"
                           }`}
                         >
                           {p.status}
                         </span>
                       </td>
-                      <td className="py-3 px-3">
+                      <td className="py-4 px-4">
                         <button
                           type="button"
                           onClick={() => handleToggleFeatured(p.id, p.isFeatured)}
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold transition-all ${
+                          className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold transition-all ${
                             p.isFeatured
                               ? "bg-amber-100 text-amber-900 border border-amber-300"
                               : "bg-gray-100 text-gray-500 hover:bg-gray-200"
@@ -1009,13 +1220,13 @@ export default function AdminDashboardPage() {
                           {p.isFeatured ? "★ Featured" : "Standard"}
                         </button>
                       </td>
-                      <td className="py-3 px-3 text-right">
-                        <div className="flex items-center justify-end gap-1.5">
+                      <td className="py-4 px-4 text-right">
+                        <div className="flex items-center justify-end gap-2">
                           {p.status !== "Approved" && (
                             <button
                               type="button"
                               onClick={() => openModerationModal(p.id, p.name, "Approved")}
-                              className="px-2.5 py-1 bg-[#173D32] hover:bg-[#204e40] text-white rounded-lg text-[11px] font-bold"
+                              className="px-3 py-1.5 bg-[#173D32] hover:bg-[#204e40] text-white rounded-lg text-xs font-bold transition-colors cursor-pointer"
                             >
                               Approve
                             </button>
@@ -1024,7 +1235,7 @@ export default function AdminDashboardPage() {
                             <button
                               type="button"
                               onClick={() => openModerationModal(p.id, p.name, "UnderReview")}
-                              className="px-2.5 py-1 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-lg text-[11px] font-bold"
+                              className="px-3 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-lg text-xs font-bold transition-colors cursor-pointer"
                             >
                               Review
                             </button>
@@ -1033,7 +1244,7 @@ export default function AdminDashboardPage() {
                             <button
                               type="button"
                               onClick={() => openModerationModal(p.id, p.name, "Suspended")}
-                              className="px-2.5 py-1 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 rounded-lg text-[11px] font-bold"
+                              className="px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 rounded-lg text-xs font-bold transition-colors cursor-pointer"
                             >
                               Suspend
                             </button>
@@ -1048,39 +1259,41 @@ export default function AdminDashboardPage() {
           </div>
         )}
 
-        {/* TAB 3: HOST ORGANIZATIONS */}
+        {/* =========================================
+            TAB: HOST ORGANIZATIONS
+            ========================================= */}
         {activeTab === "organizations" && (
-          <div className="bg-white rounded-3xl p-6 border border-[#E0E7E2] shadow-xs space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#F0EFEB]">
+          <div className="bg-white rounded-3xl p-8 border border-[#E2E8E4] shadow-xs space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-[#F0EFEB]">
               <div>
-                <h2 className="text-lg font-bold text-[#173D32]">Host Partner Organizations</h2>
-                <p className="text-xs text-[#596A61]">
+                <h2 className="text-xl font-serif font-bold text-[#173D32]">Host Partner Organizations</h2>
+                <p className="text-xs text-[#596A61] mt-0.5">
                   KYC compliance, host identity verification, registered tax IDs, and property counts.
                 </p>
               </div>
               <div className="relative">
-                <Search className="w-4 h-4 absolute left-3 top-2.5 text-[#596A61]" />
+                <Search className="w-4 h-4 absolute left-3.5 top-3 text-[#596A61]" />
                 <input
                   type="text"
                   value={orgSearch}
                   onChange={(e) => setOrgSearch(e.target.value)}
                   placeholder="Search organizations..."
-                  className="pl-9 pr-3 py-2 text-xs rounded-xl border border-[#D5E0D8] focus:outline-none focus:border-[#173D32] w-64"
+                  className="pl-9.5 pr-4 py-2.5 text-xs rounded-xl border border-[#D5E0D8] focus:outline-none focus:border-[#173D32] w-64"
                 />
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {filteredOrgs.map((org) => (
                 <div
                   key={org.id}
-                  className="p-5 rounded-2xl bg-[#F9FBF9] border border-[#E0E7E2] hover:border-emerald-500/50 transition-all flex flex-col justify-between"
+                  className="p-6 rounded-3xl bg-[#FAFAF8] border border-[#E2E8E4] hover:border-emerald-500/50 transition-all flex flex-col justify-between"
                 >
                   <div>
-                    <div className="flex items-start justify-between gap-2">
-                      <h3 className="font-bold text-sm text-[#173D32]">{org.name}</h3>
+                    <div className="flex items-start justify-between gap-3">
+                      <h3 className="font-serif font-bold text-base text-[#173D32]">{org.name}</h3>
                       <span
-                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                        className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
                           org.isVerified
                             ? "bg-emerald-100 text-emerald-800"
                             : "bg-amber-100 text-amber-800"
@@ -1090,12 +1303,12 @@ export default function AdminDashboardPage() {
                       </span>
                     </div>
 
-                    <div className="mt-3 space-y-1.5 text-xs text-[#596A61]">
-                      <div className="flex items-center gap-1.5">
+                    <div className="mt-4 space-y-2 text-xs text-[#596A61]">
+                      <div className="flex items-center gap-2">
                         <Mail className="w-3.5 h-3.5" />
                         <span>{org.contactEmail || "No email on file"}</span>
                       </div>
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex items-center gap-2">
                         <Phone className="w-3.5 h-3.5" />
                         <span>{org.contactPhone || "No phone on file"}</span>
                       </div>
@@ -1107,14 +1320,14 @@ export default function AdminDashboardPage() {
                     </div>
                   </div>
 
-                  <div className="mt-5 pt-3 border-t border-[#E8EFEA] flex items-center justify-between">
-                    <span className="text-[11px] font-semibold text-[#596A61]">
+                  <div className="mt-6 pt-4 border-t border-[#E8ECE8] flex items-center justify-between">
+                    <span className="text-xs font-semibold text-[#596A61]">
                       {org.propertyCount ?? 0} Stays Assigned
                     </span>
                     <button
                       type="button"
                       onClick={() => handleToggleOrgVerification(org.id, org.name)}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors ${
+                      className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
                         org.isVerified
                           ? "bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200"
                           : "bg-[#173D32] text-white hover:bg-[#204e40]"
@@ -1129,31 +1342,33 @@ export default function AdminDashboardPage() {
           </div>
         )}
 
-        {/* TAB 4: BOOKINGS LEDGER */}
+        {/* =========================================
+            TAB: BOOKINGS LEDGER
+            ========================================= */}
         {activeTab === "bookings" && (
-          <div className="bg-white rounded-3xl p-6 border border-[#E0E7E2] shadow-xs space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#F0EFEB]">
+          <div className="bg-white rounded-3xl p-8 border border-[#E2E8E4] shadow-xs space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-[#F0EFEB]">
               <div>
-                <h2 className="text-lg font-bold text-[#173D32]">Platform Bookings & Transactions</h2>
-                <p className="text-xs text-[#596A61]">
+                <h2 className="text-xl font-serif font-bold text-[#173D32]">Platform Bookings & Transactions</h2>
+                <p className="text-xs text-[#596A61] mt-0.5">
                   Platform-wide reservations ledger, guest itinerary dates, payment settlement, and manual override.
                 </p>
               </div>
-              <div className="flex items-center gap-2.5">
+              <div className="flex items-center gap-3">
                 <div className="relative">
-                  <Search className="w-4 h-4 absolute left-3 top-2.5 text-[#596A61]" />
+                  <Search className="w-4 h-4 absolute left-3.5 top-3 text-[#596A61]" />
                   <input
                     type="text"
                     value={bookingSearch}
                     onChange={(e) => setBookingSearch(e.target.value)}
-                    placeholder="Search by ref, guest, stay..."
-                    className="pl-9 pr-3 py-2 text-xs rounded-xl border border-[#D5E0D8] focus:outline-none focus:border-[#173D32] w-64"
+                    placeholder="Search ref, guest, stay..."
+                    className="pl-9.5 pr-4 py-2.5 text-xs rounded-xl border border-[#D5E0D8] focus:outline-none focus:border-[#173D32] w-64"
                   />
                 </div>
                 <select
                   value={bookingStatusFilter}
                   onChange={(e) => setBookingStatusFilter(e.target.value)}
-                  className="px-3 py-2 text-xs rounded-xl border border-[#D5E0D8] bg-white text-[#173D32] font-semibold focus:outline-none"
+                  className="px-3.5 py-2.5 text-xs rounded-xl border border-[#D5E0D8] bg-white text-[#173D32] font-semibold focus:outline-none"
                 >
                   <option value="all">All Statuses</option>
                   <option value="confirmed">Confirmed</option>
@@ -1167,30 +1382,30 @@ export default function AdminDashboardPage() {
               <table className="w-full text-left text-xs">
                 <thead>
                   <tr className="border-b border-[#E0E7E2] text-[#596A61] uppercase tracking-wider text-[10px]">
-                    <th className="py-3 px-3">Reference</th>
-                    <th className="py-3 px-3">Sanctuary</th>
-                    <th className="py-3 px-3">Guest Details</th>
-                    <th className="py-3 px-3">Dates</th>
-                    <th className="py-3 px-3">Amount</th>
-                    <th className="py-3 px-3">Status</th>
-                    <th className="py-3 px-3 text-right">Action</th>
+                    <th className="py-3.5 px-4">Reference</th>
+                    <th className="py-3.5 px-4">Sanctuary</th>
+                    <th className="py-3.5 px-4">Guest Details</th>
+                    <th className="py-3.5 px-4">Dates</th>
+                    <th className="py-3.5 px-4">Amount</th>
+                    <th className="py-3.5 px-4">Status</th>
+                    <th className="py-3.5 px-4 text-right">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#F0EFEB]">
                   {filteredBookings.map((b) => (
-                    <tr key={b.id} className="hover:bg-[#F9FBF9] transition-colors">
-                      <td className="py-3 px-3 font-mono font-bold text-[#173D32]">
+                    <tr key={b.id} className="hover:bg-[#FAFAF8] transition-colors">
+                      <td className="py-4 px-4 font-mono font-bold text-[#173D32]">
                         #{b.bookingReference}
                       </td>
-                      <td className="py-3 px-3">
+                      <td className="py-4 px-4">
                         <div className="font-bold text-[#202722]">{b.propertyName}</div>
                         <div className="text-[10px] text-[#596A61]">{b.organizationName}</div>
                       </td>
-                      <td className="py-3 px-3">
+                      <td className="py-4 px-4">
                         <div className="font-medium text-[#1A201C]">{b.primaryGuestName}</div>
                         <div className="text-[10px] text-[#596A61]">{b.primaryGuestEmail}</div>
                       </td>
-                      <td className="py-3 px-3 text-[#596A61]">
+                      <td className="py-4 px-4 text-[#596A61]">
                         {new Date(b.checkInDate).toLocaleDateString("en-IN", {
                           month: "short",
                           day: "numeric",
@@ -1201,12 +1416,12 @@ export default function AdminDashboardPage() {
                           day: "numeric",
                         })}
                       </td>
-                      <td className="py-3 px-3 font-bold text-[#173D32]">
+                      <td className="py-4 px-4 font-bold text-[#173D32]">
                         {formatPrice(b.totalAmount)}
                       </td>
-                      <td className="py-3 px-3">
+                      <td className="py-4 px-4">
                         <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
                             b.status === "Confirmed"
                               ? "bg-emerald-100 text-emerald-800"
                               : b.status === "Completed"
@@ -1217,7 +1432,7 @@ export default function AdminDashboardPage() {
                           {b.status}
                         </span>
                       </td>
-                      <td className="py-3 px-3 text-right">
+                      <td className="py-4 px-4 text-right">
                         <button
                           type="button"
                           onClick={() =>
@@ -1228,7 +1443,7 @@ export default function AdminDashboardPage() {
                               targetStatus: b.status,
                             })
                           }
-                          className="px-2.5 py-1 rounded-lg border border-[#D5E0D8] hover:bg-[#EBF1ED] text-[11px] font-bold text-[#173D32]"
+                          className="px-3 py-1 rounded-lg border border-[#D5E0D8] hover:bg-[#EBF1ED] text-xs font-bold text-[#173D32] transition-colors cursor-pointer"
                         >
                           Override
                         </button>
@@ -1241,31 +1456,33 @@ export default function AdminDashboardPage() {
           </div>
         )}
 
-        {/* TAB 5: USER DIRECTORY & ROLES */}
+        {/* =========================================
+            TAB: USER DIRECTORY
+            ========================================= */}
         {activeTab === "users" && (
-          <div className="bg-white rounded-3xl p-6 border border-[#E0E7E2] shadow-xs space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#F0EFEB]">
+          <div className="bg-white rounded-3xl p-8 border border-[#E2E8E4] shadow-xs space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-[#F0EFEB]">
               <div>
-                <h2 className="text-lg font-bold text-[#173D32]">Platform User Directory & Role Governance</h2>
-                <p className="text-xs text-[#596A61]">
+                <h2 className="text-xl font-serif font-bold text-[#173D32]">Platform User Directory & Role Governance</h2>
+                <p className="text-xs text-[#596A61] mt-0.5">
                   Elevate or demote user permissions (Customer, OrgMember, PlatformAdmin).
                 </p>
               </div>
-              <div className="flex items-center gap-2.5">
+              <div className="flex items-center gap-3">
                 <div className="relative">
-                  <Search className="w-4 h-4 absolute left-3 top-2.5 text-[#596A61]" />
+                  <Search className="w-4 h-4 absolute left-3.5 top-3 text-[#596A61]" />
                   <input
                     type="text"
                     value={userSearch}
                     onChange={(e) => setUserSearch(e.target.value)}
                     placeholder="Search users..."
-                    className="pl-9 pr-3 py-2 text-xs rounded-xl border border-[#D5E0D8] focus:outline-none focus:border-[#173D32] w-64"
+                    className="pl-9.5 pr-4 py-2.5 text-xs rounded-xl border border-[#D5E0D8] focus:outline-none focus:border-[#173D32] w-64"
                   />
                 </div>
                 <select
                   value={userRoleFilter}
                   onChange={(e) => setUserRoleFilter(e.target.value)}
-                  className="px-3 py-2 text-xs rounded-xl border border-[#D5E0D8] bg-white text-[#173D32] font-semibold focus:outline-none"
+                  className="px-3.5 py-2.5 text-xs rounded-xl border border-[#D5E0D8] bg-white text-[#173D32] font-semibold focus:outline-none"
                 >
                   <option value="all">All Roles</option>
                   <option value="Customer">Customer</option>
@@ -1279,25 +1496,25 @@ export default function AdminDashboardPage() {
               <table className="w-full text-left text-xs">
                 <thead>
                   <tr className="border-b border-[#E0E7E2] text-[#596A61] uppercase tracking-wider text-[10px]">
-                    <th className="py-3 px-3">User</th>
-                    <th className="py-3 px-3">Contact</th>
-                    <th className="py-3 px-3">Current Role</th>
-                    <th className="py-3 px-3">Bookings</th>
-                    <th className="py-3 px-3">Joined Date</th>
-                    <th className="py-3 px-3 text-right">Governance Action</th>
+                    <th className="py-3.5 px-4">User</th>
+                    <th className="py-3.5 px-4">Contact</th>
+                    <th className="py-3.5 px-4">Current Role</th>
+                    <th className="py-3.5 px-4">Bookings</th>
+                    <th className="py-3.5 px-4">Joined Date</th>
+                    <th className="py-3.5 px-4 text-right">Governance Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#F0EFEB]">
                   {filteredUsers.map((u) => (
-                    <tr key={u.id} className="hover:bg-[#F9FBF9] transition-colors">
-                      <td className="py-3 px-3">
+                    <tr key={u.id} className="hover:bg-[#FAFAF8] transition-colors">
+                      <td className="py-4 px-4">
                         <div className="font-bold text-[#173D32]">{u.fullName || "Unnamed User"}</div>
                         <div className="text-[10px] text-[#596A61]">{u.email}</div>
                       </td>
-                      <td className="py-3 px-3 text-[#596A61]">{u.phoneNumber || "No phone"}</td>
-                      <td className="py-3 px-3">
+                      <td className="py-4 px-4 text-[#596A61]">{u.phoneNumber || "No phone"}</td>
+                      <td className="py-4 px-4">
                         <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
                             u.role === "PlatformAdmin"
                               ? "bg-purple-100 text-purple-900 border border-purple-300"
                               : u.role === "OrgMember"
@@ -1312,17 +1529,17 @@ export default function AdminDashboardPage() {
                             : "👤 Customer"}
                         </span>
                       </td>
-                      <td className="py-3 px-3 font-semibold text-[#173D32]">
+                      <td className="py-4 px-4 font-semibold text-[#173D32]">
                         {u.totalBookings ?? 0}
                       </td>
-                      <td className="py-3 px-3 text-[#596A61] font-mono text-[11px]">
+                      <td className="py-4 px-4 text-[#596A61] font-mono text-[11px]">
                         {new Date(u.createdAtUtc).toLocaleDateString("en-IN")}
                       </td>
-                      <td className="py-3 px-3 text-right">
+                      <td className="py-4 px-4 text-right">
                         <select
                           value={u.role}
                           onChange={(e) => handleUserRoleChange(u.id, e.target.value)}
-                          className="px-2.5 py-1 text-xs rounded-lg border border-[#D5E0D8] bg-white text-[#173D32] font-semibold focus:outline-none"
+                          className="px-3 py-1.5 text-xs rounded-xl border border-[#D5E0D8] bg-white text-[#173D32] font-semibold focus:outline-none cursor-pointer"
                         >
                           <option value="Customer">Customer</option>
                           <option value="OrgMember">OrgMember (Host)</option>
@@ -1337,20 +1554,22 @@ export default function AdminDashboardPage() {
           </div>
         )}
 
-        {/* TAB 6: REVIEWS MODERATION */}
+        {/* =========================================
+            TAB: REVIEWS MODERATION
+            ========================================= */}
         {activeTab === "reviews" && (
-          <div className="bg-white rounded-3xl p-6 border border-[#E0E7E2] shadow-xs space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#F0EFEB]">
+          <div className="bg-white rounded-3xl p-8 border border-[#E2E8E4] shadow-xs space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-[#F0EFEB]">
               <div>
-                <h2 className="text-lg font-bold text-[#173D32]">Guest Reviews & Ratings</h2>
-                <p className="text-xs text-[#596A61]">
+                <h2 className="text-xl font-serif font-bold text-[#173D32]">Guest Reviews & Ratings</h2>
+                <p className="text-xs text-[#596A61] mt-0.5">
                   Filter and moderate guest reviews to maintain high community trust.
                 </p>
               </div>
               <select
                 value={reviewFilter}
                 onChange={(e) => setReviewFilter(e.target.value)}
-                className="px-3 py-2 text-xs rounded-xl border border-[#D5E0D8] bg-white text-[#173D32] font-semibold focus:outline-none"
+                className="px-3.5 py-2.5 text-xs rounded-xl border border-[#D5E0D8] bg-white text-[#173D32] font-semibold focus:outline-none"
               >
                 <option value="all">All Reviews</option>
                 <option value="approved">Approved</option>
@@ -1359,34 +1578,34 @@ export default function AdminDashboardPage() {
               </select>
             </div>
 
-            <div className="space-y-3">
+            <div className="space-y-4">
               {filteredReviews.length === 0 ? (
-                <div className="py-12 text-center text-xs text-[#596A61]">
+                <div className="py-14 text-center text-xs text-[#596A61]">
                   No reviews match the selected filter.
                 </div>
               ) : (
                 filteredReviews.map((r) => (
                   <div
                     key={r.id}
-                    className="p-4 rounded-2xl bg-[#F9FBF9] border border-[#E0E7E2] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    className="p-5 rounded-2xl bg-[#FAFAF8] border border-[#E2E8E4] flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                   >
                     <div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2.5">
                         <span className="font-bold text-xs text-[#173D32]">{r.propertyName}</span>
                         <div className="flex items-center text-amber-500 text-xs">
                           {Array.from({ length: r.rating || 5 }).map((_, i) => (
                             <Star key={i} className="w-3.5 h-3.5 fill-amber-500" />
                           ))}
                         </div>
-                        <span className="text-[10px] text-[#596A61]">by {r.customerName}</span>
+                        <span className="text-[11px] text-[#596A61]">by {r.customerName}</span>
                       </div>
-                      <p className="text-xs text-[#202722] mt-1.5 italic">
+                      <p className="text-xs text-[#202722] mt-2 italic leading-relaxed">
                         "{r.comment}"
                       </p>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 shrink-0">
                       <span
-                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                        className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
                           r.status === "Approved"
                             ? "bg-emerald-100 text-emerald-800"
                             : "bg-amber-100 text-amber-800"
@@ -1398,7 +1617,7 @@ export default function AdminDashboardPage() {
                         <button
                           type="button"
                           onClick={() => handleReviewModeration(r.id, "Approved")}
-                          className="px-2.5 py-1 bg-[#173D32] text-white rounded-lg text-xs font-bold hover:bg-[#204e40]"
+                          className="px-3 py-1.5 bg-[#173D32] text-white rounded-lg text-xs font-bold hover:bg-[#204e40] transition-colors cursor-pointer"
                         >
                           Publish
                         </button>
@@ -1407,7 +1626,7 @@ export default function AdminDashboardPage() {
                         <button
                           type="button"
                           onClick={() => handleReviewModeration(r.id, "Rejected")}
-                          className="px-2.5 py-1 bg-red-50 text-red-700 border border-red-200 rounded-lg text-xs font-bold hover:bg-red-100"
+                          className="px-3 py-1.5 bg-red-50 text-red-700 border border-red-200 rounded-lg text-xs font-bold hover:bg-red-100 transition-colors cursor-pointer"
                         >
                           Censor
                         </button>
@@ -1420,112 +1639,33 @@ export default function AdminDashboardPage() {
           </div>
         )}
 
-        {/* TAB 7: DESTINATIONS CATALOG */}
-        {activeTab === "destinations" && (
-          <div className="bg-white rounded-3xl p-6 border border-[#E0E7E2] shadow-xs space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#F0EFEB]">
-              <div>
-                <h2 className="text-lg font-bold text-[#173D32]">Regional Destinations Catalog</h2>
-                <p className="text-xs text-[#596A61]">
-                  Launch and curate destination clusters across Uttara Kannada and Western Ghats.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsAddDestOpen(true)}
-                className="px-4 py-2 rounded-xl bg-[#173D32] hover:bg-[#204e40] text-white text-xs font-bold flex items-center gap-1.5 shadow-sm"
-              >
-                <Plus className="w-4 h-4" />
-                <span>Add Regional Destination</span>
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              {[
-                {
-                  name: "Joida",
-                  slug: "joida",
-                  district: "Uttara Kannada",
-                  desc: "Silent evergreen canopy, Supa backwaters, hornbill sanctuaries.",
-                  img: "https://images.unsplash.com/photo-1544644181-1484b3fdfc62?auto=format&fit=crop&w=800&q=80",
-                },
-                {
-                  name: "Dandeli",
-                  slug: "dandeli",
-                  district: "Uttara Kannada",
-                  desc: "Grade 3 Kali river white rapids, teak forests, and wildlife safari.",
-                  img: "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=800&q=80",
-                },
-                {
-                  name: "Gokarna",
-                  slug: "gokarna",
-                  district: "Uttara Kannada",
-                  desc: "Om beach cliffside trails, sacred Mahabaleshwar temple shores.",
-                  img: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=800&q=80",
-                },
-                {
-                  name: "Karwar",
-                  slug: "karwar",
-                  district: "Uttara Kannada",
-                  desc: "Kurumgad island dolphin bay, Rabindranath Tagore beach & estuaries.",
-                  img: "https://images.unsplash.com/photo-1510414842594-a61752af3337?auto=format&fit=crop&w=800&q=80",
-                },
-              ].map((dest) => (
-                <div
-                  key={dest.slug}
-                  className="rounded-2xl border border-[#E0E7E2] overflow-hidden bg-[#F9FBF9] flex flex-col justify-between"
-                >
-                  <div className="h-36 relative overflow-hidden">
-                    <img
-                      src={dest.img}
-                      alt={dest.name}
-                      className="w-full h-full object-cover hover:scale-105 transition-transform duration-500"
-                    />
-                    <span className="absolute top-2.5 right-2.5 bg-black/60 text-white text-[10px] font-bold px-2 py-0.5 rounded-full backdrop-blur-xs">
-                      {dest.district}
-                    </span>
-                  </div>
-                  <div className="p-4 flex-1 flex flex-col justify-between">
-                    <div>
-                      <h3 className="font-bold text-sm text-[#173D32]">{dest.name}</h3>
-                      <p className="text-xs text-[#596A61] mt-1 line-clamp-2">{dest.desc}</p>
-                    </div>
-                    <div className="mt-4 pt-2 border-t border-[#E8EFEA] flex items-center justify-between text-[11px] font-mono text-emerald-800 font-bold">
-                      <span>/{dest.slug}</span>
-                      <span className="text-[10px] bg-emerald-100 px-2 py-0.5 rounded-full">Active</span>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* TAB 8: AUDIT LOGS */}
+        {/* =========================================
+            TAB: AUDIT LOGS
+            ========================================= */}
         {activeTab === "audit" && (
-          <div className="bg-white rounded-3xl p-6 border border-[#E0E7E2] shadow-xs space-y-4">
-            <div className="pb-4 border-b border-[#F0EFEB]">
-              <h2 className="text-lg font-bold text-[#173D32]">Immutable Security Audit Trail</h2>
-              <p className="text-xs text-[#596A61]">
+          <div className="bg-white rounded-3xl p-8 border border-[#E2E8E4] shadow-xs space-y-5">
+            <div className="pb-5 border-b border-[#F0EFEB]">
+              <h2 className="text-xl font-serif font-bold text-[#173D32]">Immutable Security Audit Trail</h2>
+              <p className="text-xs text-[#596A61] mt-0.5">
                 Complete tamper-evident chronology of moderation updates, destination creations, and role changes.
               </p>
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-2.5">
               {auditLogs.map((log) => (
                 <div
                   key={log.id}
-                  className="p-3.5 rounded-2xl bg-[#F9FBF9] border border-[#E0E7E2] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                  className="p-4 rounded-2xl bg-[#FAFAF8] border border-[#E2E8E4] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
                 >
                   <div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono text-[10px] uppercase font-bold text-purple-900 bg-purple-100 px-2 py-0.5 rounded">
+                    <div className="flex items-center gap-2.5">
+                      <span className="font-mono text-[10px] uppercase font-bold text-purple-900 bg-purple-100 px-2.5 py-0.5 rounded">
                         {log.action}
                       </span>
                       <span className="font-bold text-[#173D32]">{log.entityName}</span>
                       <span className="text-[10px] text-[#596A61] font-mono">#{log.entityId}</span>
                     </div>
-                    <p className="text-xs text-[#202722] mt-1 font-medium">{log.details}</p>
+                    <p className="text-xs text-[#202722] mt-1.5 font-medium">{log.details}</p>
                   </div>
                   <span className="text-[11px] font-mono text-[#596A61] whitespace-nowrap">
                     {new Date(log.timestampUtc).toLocaleString("en-IN")}
@@ -1585,14 +1725,14 @@ export default function AdminDashboardPage() {
                 <button
                   type="button"
                   onClick={() => setModModal((prev) => ({ ...prev, isOpen: false }))}
-                  className="flex-1 py-2 rounded-xl border border-[#D5E0D8] text-xs font-bold text-[#596A61]"
+                  className="flex-1 py-2.5 rounded-xl border border-[#D5E0D8] text-xs font-bold text-[#596A61]"
                 >
                   Cancel
                 </button>
                 <button
                   type="button"
                   onClick={submitModeration}
-                  className="flex-1 py-2 rounded-xl bg-[#173D32] hover:bg-[#204e40] text-white text-xs font-bold"
+                  className="flex-1 py-2.5 rounded-xl bg-[#173D32] hover:bg-[#204e40] text-white text-xs font-bold cursor-pointer"
                 >
                   Confirm Status
                 </button>
@@ -1605,7 +1745,7 @@ export default function AdminDashboardPage() {
       {/* MODAL: BOOKING STATUS OVERRIDE */}
       {bookingModal.isOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div className="bg-white rounded-3xl p-6 max-w-sm w-full shadow-2xl border border-[#D5E0D8]">
+          <div className="bg-white rounded-3xl p-6 sm:p-7 max-w-sm w-full shadow-2xl border border-[#D5E0D8]">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-base font-bold text-[#173D32]">
                 Override #{bookingModal.reference}
@@ -1639,14 +1779,14 @@ export default function AdminDashboardPage() {
                 <button
                   type="button"
                   onClick={() => setBookingModal((prev) => ({ ...prev, isOpen: false }))}
-                  className="flex-1 py-2 rounded-xl border border-[#D5E0D8] text-xs font-bold text-[#596A61]"
+                  className="flex-1 py-2.5 rounded-xl border border-[#D5E0D8] text-xs font-bold text-[#596A61]"
                 >
                   Cancel
                 </button>
                 <button
                   type="button"
                   onClick={submitBookingStatus}
-                  className="flex-1 py-2 rounded-xl bg-[#173D32] hover:bg-[#204e40] text-white text-xs font-bold"
+                  className="flex-1 py-2.5 rounded-xl bg-[#173D32] hover:bg-[#204e40] text-white text-xs font-bold cursor-pointer"
                 >
                   Apply Override
                 </button>
@@ -1667,7 +1807,7 @@ export default function AdminDashboardPage() {
               </button>
             </div>
 
-            <form onSubmit={handleAddDestination} className="space-y-3 text-xs">
+            <form onSubmit={handleAddDestination} className="space-y-3.5 text-xs">
               <div>
                 <label className="block font-bold text-[#173D32] mb-1">Destination Name</label>
                 <input
@@ -1676,7 +1816,7 @@ export default function AdminDashboardPage() {
                   value={destName}
                   onChange={(e) => setDestName(e.target.value)}
                   placeholder="e.g. Sirsi or Kumta"
-                  className="w-full px-3 py-2 rounded-xl border border-[#D5E0D8] text-[#1A201C] focus:outline-none focus:border-[#173D32]"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#D5E0D8] text-[#1A201C] focus:outline-none focus:border-[#173D32]"
                 />
               </div>
 
@@ -1687,7 +1827,7 @@ export default function AdminDashboardPage() {
                     type="text"
                     value={destDistrict}
                     onChange={(e) => setDestDistrict(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-[#D5E0D8] text-[#1A201C]"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#D5E0D8] text-[#1A201C]"
                   />
                 </div>
                 <div>
@@ -1696,7 +1836,7 @@ export default function AdminDashboardPage() {
                     type="text"
                     value={destState}
                     onChange={(e) => setDestState(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-[#D5E0D8] text-[#1A201C]"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#D5E0D8] text-[#1A201C]"
                   />
                 </div>
               </div>
@@ -1708,7 +1848,7 @@ export default function AdminDashboardPage() {
                   value={destImage}
                   onChange={(e) => setDestImage(e.target.value)}
                   placeholder="https://images.unsplash.com/..."
-                  className="w-full px-3 py-2 rounded-xl border border-[#D5E0D8] text-[#1A201C]"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#D5E0D8] text-[#1A201C]"
                 />
               </div>
 
@@ -1719,7 +1859,7 @@ export default function AdminDashboardPage() {
                   value={destDesc}
                   onChange={(e) => setDestDesc(e.target.value)}
                   placeholder="Sanctuary highlights, canopy description..."
-                  className="w-full px-3 py-2 rounded-xl border border-[#D5E0D8] text-[#1A201C]"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#D5E0D8] text-[#1A201C]"
                 />
               </div>
 
@@ -1734,7 +1874,7 @@ export default function AdminDashboardPage() {
                 <button
                   type="submit"
                   disabled={isCreatingDest}
-                  className="flex-1 py-2.5 rounded-xl bg-[#173D32] hover:bg-[#204e40] text-white text-xs font-bold flex items-center justify-center gap-1.5"
+                  className="flex-1 py-2.5 rounded-xl bg-[#173D32] hover:bg-[#204e40] text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   {isCreatingDest ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
                   <span>Create Destination</span>
