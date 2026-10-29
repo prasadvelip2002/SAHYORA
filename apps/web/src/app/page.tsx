@@ -400,6 +400,112 @@ function AutoSlideExperienceCard({
 // BESPOKE TOUR CATEGORIES INTERACTIVE SLIDER
 // Smooth, draggable, arrow-controlled carousel with working dots
 // -------------------------------------------------------------
+// -------------------------------------------------------------
+// INDIVIDUAL TOUR CATEGORY CARD WITH SMOOTH IMAGE TRANSITIONS
+// -------------------------------------------------------------
+function TourCategoryCard({
+  cat,
+  cardIdx,
+  isKn,
+}: {
+  cat: {
+    title: string;
+    subtitle: string;
+    badge: string;
+    href: string;
+    images: string[];
+    icon: any;
+  };
+  cardIdx: number;
+  isKn: boolean;
+}) {
+  const [currentImgIdx, setCurrentImgIdx] = useState(0);
+  const Icon = cat.icon;
+
+  useEffect(() => {
+    if (!cat.images || cat.images.length <= 1) return;
+    // Stagger across cards (3000ms, 3500ms, 4000ms...) for natural, beautiful transition flow
+    const intervalTime = 3000 + (cardIdx % 5) * 500;
+    const timer = setInterval(() => {
+      setCurrentImgIdx((prev) => (prev + 1) % cat.images.length);
+    }, intervalTime);
+    return () => clearInterval(timer);
+  }, [cat.images, cardIdx]);
+
+  return (
+    <Link
+      href={cat.href}
+      className="group relative w-64 sm:w-72 aspect-[4/5] rounded-[32px] overflow-hidden shrink-0 snap-start bg-[#173D32] border border-[#D8DFD9]/80 shadow-md hover:shadow-2xl hover:-translate-y-2 transition-all duration-500 ease-out flex flex-col justify-between p-6 cursor-pointer select-none"
+    >
+      {/* Background Images with Layered Cross-Fade Transition */}
+      <div className="absolute inset-0 z-0 overflow-hidden">
+        {cat.images.map((img, i) => (
+          <img
+            key={img}
+            src={img}
+            alt={`${cat.title} - ${i + 1}`}
+            className={`absolute inset-0 w-full h-full object-cover transition-all duration-1000 ease-in-out ${
+              currentImgIdx === i ? "opacity-100 scale-100" : "opacity-0 scale-105 pointer-events-none"
+            } group-hover:scale-110 transition-transform duration-700 ease-out`}
+            onError={(e) => {
+              (e.target as HTMLImageElement).src =
+                "https://images.unsplash.com/photo-1544644181-1484b3fdfc62?auto=format&fit=crop&w=600&q=80";
+            }}
+          />
+        ))}
+        {/* Cinematic dark gradient overlay for text readability */}
+        <div className="absolute inset-0 bg-gradient-to-t from-[#0A1B14]/98 via-[#0A1B14]/40 to-black/25 group-hover:from-[#0A1B14]/95 transition-colors duration-300" />
+      </div>
+
+      {/* Top Tag & Icon + Image Transition Progress Dots */}
+      <div className="relative z-10 flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <span className="text-[10px] font-extrabold uppercase tracking-widest px-3 py-1 rounded-full bg-white/20 backdrop-blur-md text-white border border-white/25 shadow-xs">
+            {cat.badge}
+          </span>
+          {cat.images.length > 1 && (
+            <div className="flex items-center gap-1 bg-black/40 backdrop-blur-md px-2 py-1 rounded-full border border-white/20">
+              {cat.images.map((_, dotIdx) => (
+                <button
+                  key={dotIdx}
+                  type="button"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setCurrentImgIdx(dotIdx);
+                  }}
+                  className={`h-1 rounded-full transition-all duration-500 cursor-pointer ${
+                    currentImgIdx === dotIdx ? "w-3 bg-[#65E6B5]" : "w-1 bg-white/40 hover:bg-white/70"
+                  }`}
+                  aria-label={`Show image ${dotIdx + 1}`}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="w-9 h-9 rounded-full bg-white/20 backdrop-blur-md text-white flex items-center justify-center group-hover:bg-[#65E6B5] group-hover:text-[#173D32] transition-all duration-300 shadow-sm">
+          <Icon className="w-4 h-4" />
+        </div>
+      </div>
+
+      {/* Bottom Content */}
+      <div className="relative z-10 space-y-1.5">
+        <h3 className="text-lg sm:text-xl font-serif font-bold text-white group-hover:text-[#65E6B5] transition-colors leading-snug">
+          {cat.title}
+        </h3>
+        <p className="text-xs text-white/85 line-clamp-2 font-light leading-relaxed">
+          {cat.subtitle}
+        </p>
+        <div className="pt-2 flex items-center gap-1.5 text-xs font-bold text-[#65E6B5] group-hover:text-white transition-colors">
+          <span>{isKn ? "ವಿವರಗಳನ್ನು ನೋಡಿ" : "Explore Stays"}</span>
+          <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1.5 transition-transform" />
+        </div>
+      </div>
+    </Link>
+  );
+}
+
 function TourCategoriesSlider({
   categories,
   isKn,
@@ -478,55 +584,14 @@ function TourCategoriesSlider({
         onScroll={handleScroll}
         className="flex items-stretch gap-5 overflow-x-auto scroll-smooth snap-x snap-mandatory scrollbar-none pb-4 pt-1 px-1 -mx-1"
       >
-        {categories.map((cat, idx) => {
-          const Icon = cat.icon;
-
-          return (
-            <Link
-              key={cat.title}
-              href={cat.href}
-              className="group relative w-64 sm:w-72 aspect-[4/5] rounded-[32px] overflow-hidden shrink-0 snap-start bg-[#173D32] border border-[#D8DFD9]/80 shadow-md hover:shadow-2xl hover:-translate-y-2 transition-all duration-500 ease-out flex flex-col justify-between p-6 cursor-pointer"
-            >
-              {/* Image */}
-              <div className="absolute inset-0 z-0">
-                <img
-                  src={cat.images[0]}
-                  alt={cat.title}
-                  className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700 ease-out"
-                  onError={(e) => {
-                    (e.target as HTMLImageElement).src =
-                      "https://images.unsplash.com/photo-1544644181-1484b3fdfc62?auto=format&fit=crop&w=600&q=80";
-                  }}
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#0A1B14]/98 via-[#0A1B14]/40 to-black/20 group-hover:from-[#0A1B14]/95 transition-colors duration-300" />
-              </div>
-
-              {/* Top Tag & Icon */}
-              <div className="relative z-10 flex items-center justify-between">
-                <span className="text-[10px] font-extrabold uppercase tracking-widest px-3 py-1 rounded-full bg-white/20 backdrop-blur-md text-white border border-white/25 shadow-xs">
-                  {cat.badge}
-                </span>
-                <div className="w-9 h-9 rounded-full bg-white/20 backdrop-blur-md text-white flex items-center justify-center group-hover:bg-[#65E6B5] group-hover:text-[#173D32] transition-all duration-300 shadow-sm">
-                  <Icon className="w-4 h-4" />
-                </div>
-              </div>
-
-              {/* Bottom Content */}
-              <div className="relative z-10 space-y-1.5">
-                <h3 className="text-lg sm:text-xl font-serif font-bold text-white group-hover:text-[#65E6B5] transition-colors leading-snug">
-                  {cat.title}
-                </h3>
-                <p className="text-xs text-white/85 line-clamp-2 font-light leading-relaxed">
-                  {cat.subtitle}
-                </p>
-                <div className="pt-2 flex items-center gap-1.5 text-xs font-bold text-[#65E6B5] group-hover:text-white transition-colors">
-                  <span>{isKn ? "ವಿವರಗಳನ್ನು ನೋಡಿ" : "Explore Stays"}</span>
-                  <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
-                </div>
-              </div>
-            </Link>
-          );
-        })}
+        {categories.map((cat, idx) => (
+          <TourCategoryCard
+            key={cat.title}
+            cat={cat}
+            cardIdx={idx}
+            isKn={isKn}
+          />
+        ))}
       </div>
 
       {/* Interactive Clickable Pagination Dots */}
@@ -569,8 +634,21 @@ function TopDestinationsSpotlight({
   isKn: boolean;
 }) {
   const [activeIndex, setActiveIndex] = useState(0);
+  const [activeImgIdx, setActiveImgIdx] = useState(0);
 
   const activeDest = destinations[activeIndex] || destinations[0];
+
+  useEffect(() => {
+    setActiveImgIdx(0);
+  }, [activeIndex]);
+
+  useEffect(() => {
+    if (!activeDest.images || activeDest.images.length <= 1) return;
+    const timer = setInterval(() => {
+      setActiveImgIdx((prev) => (prev + 1) % activeDest.images.length);
+    }, 4500);
+    return () => clearInterval(timer);
+  }, [activeDest]);
 
   const handlePrev = () => {
     setActiveIndex((prev) => (prev === 0 ? destinations.length - 1 : prev - 1));
@@ -620,18 +698,24 @@ function TopDestinationsSpotlight({
         
         {/* LEFT 8 COLS: BIG CINEMATIC MASTER STAGE */}
         <div className="lg:col-span-8 relative rounded-[36px] overflow-hidden min-h-[460px] sm:min-h-[520px] flex flex-col justify-between p-6 sm:p-10 border border-white/20 shadow-2xl bg-[#0A1B14] group">
-          {/* Main Photo with Ken Burns transition */}
-          <img
-            key={activeDest.images[0]}
-            src={activeDest.images[0]}
-            alt={activeDest.name}
-            className="absolute inset-0 w-full h-full object-cover transition-all duration-1000 ease-in-out scale-102 group-hover:scale-106 animate-in fade-in"
-            onError={(e) => {
-              (e.target as HTMLImageElement).src =
-                "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1200&q=80";
-            }}
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#0A1B14]/98 via-[#0A1B14]/40 to-black/30 pointer-events-none" />
+          {/* Main Photos with Smooth Layered Cross-Fade Transition */}
+          <div className="absolute inset-0 z-0 overflow-hidden">
+            {activeDest.images.map((img, i) => (
+              <img
+                key={img}
+                src={img}
+                alt={`${activeDest.name} - ${i + 1}`}
+                className={`absolute inset-0 w-full h-full object-cover transition-all duration-1000 ease-in-out ${
+                  activeImgIdx === i ? "opacity-100 scale-100" : "opacity-0 scale-105 pointer-events-none"
+                } group-hover:scale-106`}
+                onError={(e) => {
+                  (e.target as HTMLImageElement).src =
+                    "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1200&q=80";
+                }}
+              />
+            ))}
+            <div className="absolute inset-0 bg-gradient-to-t from-[#0A1B14]/98 via-[#0A1B14]/40 to-black/30 pointer-events-none" />
+          </div>
 
           {/* Top Bar Badges */}
           <div className="relative z-10 flex flex-wrap items-center justify-between gap-3">
@@ -642,6 +726,21 @@ function TopDestinationsSpotlight({
               <span className="px-3 py-1 rounded-full text-xs font-semibold bg-black/40 backdrop-blur-md text-white border border-white/20">
                 {activeDest.district}
               </span>
+              {activeDest.images.length > 1 && (
+                <div className="flex items-center gap-1.5 bg-black/50 backdrop-blur-md px-2.5 py-1 rounded-full border border-white/20">
+                  {activeDest.images.map((_, dotI) => (
+                    <button
+                      key={dotI}
+                      type="button"
+                      onClick={() => setActiveImgIdx(dotI)}
+                      className={`h-1.5 rounded-full transition-all duration-500 cursor-pointer ${
+                        activeImgIdx === dotI ? "w-4 bg-[#65E6B5]" : "w-1.5 bg-white/40 hover:bg-white/70"
+                      }`}
+                      aria-label={`View photo ${dotI + 1}`}
+                    />
+                  ))}
+                </div>
+              )}
             </div>
 
             <span className="px-3.5 py-1 rounded-full text-xs font-mono font-bold bg-white/20 backdrop-blur-md text-white border border-white/25">
@@ -1202,7 +1301,7 @@ export default function HomePage() {
           </div>
         ) : filteredStays.length > 0 ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {filteredStays.slice(0, 8).map((property) => (
+            {filteredStays.slice(0, 4).map((property) => (
               <PropertyCard key={property.id} property={property} />
             ))}
           </div>
