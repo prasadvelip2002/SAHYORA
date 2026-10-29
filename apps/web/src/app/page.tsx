@@ -86,6 +86,315 @@ const HERO_VIDEOS = [
   },
 ];
 
+// Automatic Sliding Category Card with Crossfade Transitions
+function AutoSlideCategoryCard({
+  cat,
+  interval = 4000,
+}: {
+  cat: {
+    title: string;
+    subtitle: string;
+    badge: string;
+    href: string;
+    icon: React.ElementType;
+    images: string[];
+  };
+  interval?: number;
+}) {
+  const [currentIdx, setCurrentIdx] = useState(0);
+  const [isHovered, setIsHovered] = useState(false);
+  const Icon = cat.icon;
+
+  useEffect(() => {
+    if (cat.images.length <= 1) return;
+    const timer = setInterval(() => {
+      if (!isHovered) {
+        setCurrentIdx((prev) => (prev === cat.images.length - 1 ? 0 : prev + 1));
+      }
+    }, interval);
+    return () => clearInterval(timer);
+  }, [cat.images.length, isHovered, interval]);
+
+  return (
+    <Link
+      href={cat.href}
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={() => setIsHovered(false)}
+      className="group relative rounded-[26px] overflow-hidden aspect-[4/5] flex flex-col justify-between p-4 sm:p-5 border border-[#D8DFD9]/80 shadow-sm hover:shadow-[0_20px_40px_-10px_rgba(23,61,50,0.2)] transition-all duration-300"
+    >
+      {/* Background Auto-sliding Crossfade Images */}
+      {cat.images.map((img, i) => (
+        <div
+          key={i}
+          className={`absolute inset-0 transition-opacity duration-1000 ease-in-out ${
+            currentIdx === i ? "opacity-100 scale-100" : "opacity-0 scale-105 pointer-events-none"
+          }`}
+        >
+          <img
+            src={img}
+            alt={`${cat.title} - ${i + 1}`}
+            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out"
+            onError={(e) => {
+              (e.target as HTMLImageElement).src =
+                "https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=600&q=80";
+            }}
+          />
+        </div>
+      ))}
+
+      {/* Dark Vignette Overlay */}
+      <div className="absolute inset-0 bg-gradient-to-t from-[#0A1B14]/95 via-[#0A1B14]/35 to-black/20 group-hover:from-[#0A1B14]/98 transition-colors duration-300 pointer-events-none" />
+
+      {/* Top Badge & Slide Indicators */}
+      <div className="relative z-10 flex items-center justify-between">
+        <span className="text-[9px] sm:text-[10px] font-extrabold uppercase tracking-widest px-2.5 py-0.5 rounded-full bg-white/20 backdrop-blur-md text-white border border-white/25 shadow-xs">
+          {cat.badge}
+        </span>
+        <div className="w-8 h-8 rounded-full bg-white/20 backdrop-blur-md text-white flex items-center justify-center group-hover:bg-[#65E6B5] group-hover:text-[#173D32] transition-all duration-300 shadow-sm">
+          <Icon className="w-4 h-4" />
+        </div>
+      </div>
+
+      {/* Bottom Title, Subtitle & Mini Progress Dots */}
+      <div className="relative z-10 space-y-1.5">
+        <h3 className="text-sm sm:text-base font-serif font-bold text-white group-hover:text-[#65E6B5] transition-colors leading-snug">
+          {cat.title}
+        </h3>
+        <p className="text-[11px] text-white/85 line-clamp-2 font-light leading-relaxed">
+          {cat.subtitle}
+        </p>
+
+        {/* Slide Indicator Dots */}
+        {cat.images.length > 1 && (
+          <div className="flex items-center gap-1 pt-1">
+            {cat.images.map((_, dotI) => (
+              <span
+                key={dotI}
+                className={`h-1 rounded-full transition-all duration-300 ${
+                  currentIdx === dotI ? "w-3 bg-[#65E6B5]" : "w-1 bg-white/40"
+                }`}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+    </Link>
+  );
+}
+
+// Automatic Sliding Destination Card with Smooth Crossfade & Ken Burns
+function AutoSlideDestinationCard({
+  dest,
+  interval = 4200,
+  exploreLabel,
+}: {
+  dest: {
+    slug: string;
+    name: string;
+    district: string;
+    description: string;
+    propertiesCount: string;
+    isLaunchHub?: boolean;
+    images: string[];
+  };
+  interval?: number;
+  exploreLabel: string;
+}) {
+  const [currentIdx, setCurrentIdx] = useState(0);
+  const [isHovered, setIsHovered] = useState(false);
+
+  useEffect(() => {
+    if (dest.images.length <= 1) return;
+    const timer = setInterval(() => {
+      if (!isHovered) {
+        setCurrentIdx((prev) => (prev === dest.images.length - 1 ? 0 : prev + 1));
+      }
+    }, interval);
+    return () => clearInterval(timer);
+  }, [dest.images.length, isHovered, interval]);
+
+  return (
+    <Link
+      href={`/destinations/${dest.slug}`}
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={() => setIsHovered(false)}
+      className="group relative rounded-[30px] overflow-hidden aspect-[3/4] flex flex-col justify-between p-6 border border-[#D8DFD9]/80 shadow-sm hover:shadow-[0_20px_40px_-10px_rgba(23,61,50,0.2)] transition-all duration-300"
+    >
+      {/* Background Auto-sliding Crossfade Images */}
+      {dest.images.map((img, i) => (
+        <div
+          key={i}
+          className={`absolute inset-0 transition-opacity duration-1000 ease-in-out ${
+            currentIdx === i ? "opacity-100 scale-100" : "opacity-0 scale-105 pointer-events-none"
+          }`}
+        >
+          <img
+            src={img}
+            alt={`${dest.name} - ${i + 1}`}
+            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out"
+            onError={(e) => {
+              (e.target as HTMLImageElement).src =
+                "https://images.unsplash.com/photo-1473448912268-2022ce9509d8?auto=format&fit=crop&w=800&q=80";
+            }}
+          />
+        </div>
+      ))}
+
+      {/* Dark Vignette Overlay */}
+      <div className="absolute inset-0 bg-gradient-to-t from-[#0A1B14]/95 via-[#0A1B14]/40 to-black/20 group-hover:from-[#0A1B14]/98 transition-colors duration-300 pointer-events-none" />
+
+      {/* Top Tag & Slide Indicators */}
+      <div className="relative z-10 flex items-center justify-between">
+        <span className="text-[10px] font-extrabold uppercase tracking-widest px-3 py-1 rounded-full bg-black/40 backdrop-blur-md text-white border border-white/20 shadow-xs">
+          {dest.propertiesCount}
+        </span>
+        {dest.isLaunchHub && (
+          <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full bg-[#65E6B5] text-[#173D32] shadow-sm">
+            Launch Hub
+          </span>
+        )}
+      </div>
+
+      {/* Bottom Information & Progress Indicators */}
+      <div className="relative z-10 space-y-1.5">
+        <div className="flex items-center justify-between">
+          <div className="text-[10px] uppercase font-bold text-[#65E6B5] tracking-widest">
+            {dest.district}
+          </div>
+          {dest.images.length > 1 && (
+            <div className="flex items-center gap-1 bg-black/40 backdrop-blur-md px-1.5 py-0.5 rounded-full border border-white/20">
+              {dest.images.map((_, dotI) => (
+                <span
+                  key={dotI}
+                  className={`h-1 rounded-full transition-all duration-300 ${
+                    currentIdx === dotI ? "w-3 bg-[#65E6B5]" : "w-1 bg-white/50"
+                  }`}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+
+        <h3 className="text-xl sm:text-2xl font-serif font-bold text-white group-hover:text-[#65E6B5] transition-colors leading-tight">
+          {dest.name}
+        </h3>
+        <p className="text-xs text-white/85 font-light line-clamp-2 leading-relaxed">
+          {dest.description}
+        </p>
+
+        <div className="pt-2 flex items-center gap-1.5 text-xs font-bold text-white group-hover:text-[#65E6B5] transition-colors">
+          <span>{exploreLabel}</span>
+          <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1.5 transition-transform duration-300" />
+        </div>
+      </div>
+    </Link>
+  );
+}
+
+// Automatic Sliding Experience Card with Dynamic Track
+function AutoSlideExperienceCard({
+  exp,
+  interval = 3600,
+  staysWithExpLabel,
+}: {
+  exp: {
+    title: string;
+    description: string;
+    badge: string;
+    location: string;
+    duration: string;
+    images: string[];
+  };
+  interval?: number;
+  staysWithExpLabel: string;
+}) {
+  const [currentIdx, setCurrentIdx] = useState(0);
+  const [isHovered, setIsHovered] = useState(false);
+
+  useEffect(() => {
+    if (exp.images.length <= 1) return;
+    const timer = setInterval(() => {
+      if (!isHovered) {
+        setCurrentIdx((prev) => (prev === exp.images.length - 1 ? 0 : prev + 1));
+      }
+    }, interval);
+    return () => clearInterval(timer);
+  }, [exp.images.length, isHovered, interval]);
+
+  return (
+    <div
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={() => setIsHovered(false)}
+      className="bg-[#0A1B14]/70 backdrop-blur-md rounded-2xl overflow-hidden border border-white/10 hover:border-[#65E6B5]/60 flex flex-col justify-between group transition-all duration-300 shadow-md"
+    >
+      <div className="relative aspect-[16/10] overflow-hidden select-none">
+        {/* Sliding Images Track */}
+        <div
+          className="flex w-full h-full transition-transform duration-700 ease-in-out"
+          style={{ transform: `translateX(-${currentIdx * 100}%)` }}
+        >
+          {exp.images.map((img, i) => (
+            <div key={i} className="min-w-full h-full relative shrink-0">
+              <img
+                src={img}
+                alt={`${exp.title} - ${i + 1}`}
+                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+                onError={(e) => {
+                  (e.target as HTMLImageElement).src =
+                    "https://images.unsplash.com/photo-1530866495561-507c9faab2ed?auto=format&fit=crop&w=800&q=80";
+                }}
+              />
+            </div>
+          ))}
+        </div>
+
+        {/* Top Floating Badge & Slide Dots */}
+        <div className="absolute top-3 left-3 right-3 flex items-center justify-between z-10 pointer-events-none">
+          <span className="text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full bg-white/20 backdrop-blur-md text-white border border-white/20">
+            {exp.badge}
+          </span>
+          {exp.images.length > 1 && (
+            <div className="flex items-center gap-1 bg-black/50 backdrop-blur-md px-1.5 py-0.5 rounded-full border border-white/20">
+              {exp.images.map((_, dotI) => (
+                <span
+                  key={dotI}
+                  className={`h-1 rounded-full transition-all duration-300 ${
+                    currentIdx === dotI ? "w-2.5 bg-[#65E6B5]" : "w-1 bg-white/50"
+                  }`}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="p-4 space-y-2 flex-1 flex flex-col justify-between">
+        <div>
+          <div className="flex items-center gap-2 text-[10px] text-[#65E6B5] font-semibold mb-1">
+            <span>{exp.location}</span>
+            <span>•</span>
+            <span>{exp.duration}</span>
+          </div>
+          <h3 className="text-sm font-serif font-bold text-white group-hover:text-[#65E6B5] transition-colors leading-snug">
+            {exp.title}
+          </h3>
+          <p className="text-xs text-[#B5C4BC] mt-1 font-light leading-relaxed">
+            {exp.description}
+          </p>
+        </div>
+
+        <Link
+          href={`/explore?destination=dandeli`}
+          className="pt-3 inline-flex items-center gap-1.5 text-xs font-bold text-[#65E6B5] hover:text-white transition-colors"
+        >
+          <span>{staysWithExpLabel}</span>
+          <ArrowUpRight className="w-3.5 h-3.5" />
+        </Link>
+      </div>
+    </div>
+  );
+}
+
 export default function HomePage() {
   const { t, formatPrice, language } = useLanguage();
   const [destinations, setDestinations] = useState<Destination[]>([]);
@@ -161,38 +470,94 @@ export default function HomePage() {
         );
 
   const categoryIcons = [Waves, Coffee, Compass, Trees, Zap];
+  const categoryImagesGroup = [
+    [
+      "https://images.unsplash.com/photo-1544551763-46a013bb70d5?auto=format&fit=crop&w=600&q=80",
+      "https://images.unsplash.com/photo-1530866495561-507c9faab2ed?auto=format&fit=crop&w=600&q=80",
+      "https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=600&q=80",
+    ],
+    [
+      "https://images.unsplash.com/photo-1518780664697-55e3ad937233?auto=format&fit=crop&w=600&q=80",
+      "https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=600&q=80",
+      "https://images.unsplash.com/photo-1544644181-1484b3fdfc62?auto=format&fit=crop&w=600&q=80",
+    ],
+    [
+      "https://images.unsplash.com/photo-1522069169874-c58ec4b76be5?auto=format&fit=crop&w=600&q=80",
+      "https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?auto=format&fit=crop&w=600&q=80",
+      "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=600&q=80",
+    ],
+    [
+      "https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=600&q=80",
+      "https://images.unsplash.com/photo-1441974231531-c6227db76b6e?auto=format&fit=crop&w=600&q=80",
+      "https://images.unsplash.com/photo-1473448912268-2022ce9509d8?auto=format&fit=crop&w=600&q=80",
+    ],
+    [
+      "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=600&q=80",
+      "https://images.unsplash.com/photo-1510312305653-8ed496efae75?auto=format&fit=crop&w=600&q=80",
+      "https://images.unsplash.com/photo-1530866495561-507c9faab2ed?auto=format&fit=crop&w=600&q=80",
+    ],
+  ];
+
   const discoveryCategories = t.home.curatedCategories.items.map((cat, idx) => ({
     ...cat,
-    image: [
-      "https://images.unsplash.com/photo-1544644181-1484b3fdfc62?auto=format&fit=crop&w=600&q=80",
-      "https://images.unsplash.com/photo-1518780664697-55e3ad937233?auto=format&fit=crop&w=600&q=80",
-      "https://images.unsplash.com/photo-1522069169874-c58ec4b76be5?auto=format&fit=crop&w=600&q=80",
-      "https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=600&q=80",
-      "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=600&q=80",
-    ][idx % 5],
+    images: categoryImagesGroup[idx % categoryImagesGroup.length],
     icon: categoryIcons[idx % categoryIcons.length],
   }));
 
-  const destinationImages = [
-    "https://images.unsplash.com/photo-1473448912268-2022ce9509d8?auto=format&fit=crop&w=800&q=80",
-    "https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=800&q=80",
-    "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=800&q=80",
-    "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=800&q=80",
+  const destinationImagesGroup = [
+    [
+      "https://images.unsplash.com/photo-1544551763-46a013bb70d5?auto=format&fit=crop&w=800&q=80",
+      "https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=800&q=80",
+      "https://images.unsplash.com/photo-1473448912268-2022ce9509d8?auto=format&fit=crop&w=800&q=80",
+    ],
+    [
+      "https://images.unsplash.com/photo-1530866495561-507c9faab2ed?auto=format&fit=crop&w=800&q=80",
+      "https://images.unsplash.com/photo-1518780664697-55e3ad937233?auto=format&fit=crop&w=800&q=80",
+      "https://images.unsplash.com/photo-1441974231531-c6227db76b6e?auto=format&fit=crop&w=800&q=80",
+    ],
+    [
+      "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=800&q=80",
+      "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=800&q=80",
+      "https://images.unsplash.com/photo-1510312305653-8ed496efae75?auto=format&fit=crop&w=800&q=80",
+    ],
+    [
+      "https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=800&q=80",
+      "https://images.unsplash.com/photo-1476514525535-07fb3b4ae5f1?auto=format&fit=crop&w=800&q=80",
+      "https://images.unsplash.com/photo-1520255870062-bd79d3865de7?auto=format&fit=crop&w=800&q=80",
+    ],
   ];
+
   const destinationsShowcase = t.home.destinationsSection.items.map((dest, idx) => ({
     ...dest,
-    image: destinationImages[idx % destinationImages.length],
+    images: destinationImagesGroup[idx % destinationImagesGroup.length],
   }));
 
-  const experienceImages = [
-    "https://images.unsplash.com/photo-1530866495561-507c9faab2ed?auto=format&fit=crop&w=800&q=80",
-    "https://images.unsplash.com/photo-1544644181-1484b3fdfc62?auto=format&fit=crop&w=800&q=80",
-    "https://images.unsplash.com/photo-1518780664697-55e3ad937233?auto=format&fit=crop&w=800&q=80",
-    "https://images.unsplash.com/photo-1473448912268-2022ce9509d8?auto=format&fit=crop&w=800&q=80",
+  const experienceImagesGroup = [
+    [
+      "https://images.unsplash.com/photo-1530866495561-507c9faab2ed?auto=format&fit=crop&w=800&q=80",
+      "https://images.unsplash.com/photo-1544551763-46a013bb70d5?auto=format&fit=crop&w=800&q=80",
+      "https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=800&q=80",
+    ],
+    [
+      "https://images.unsplash.com/photo-1544644181-1484b3fdfc62?auto=format&fit=crop&w=800&q=80",
+      "https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=800&q=80",
+      "https://images.unsplash.com/photo-1473448912268-2022ce9509d8?auto=format&fit=crop&w=800&q=80",
+    ],
+    [
+      "https://images.unsplash.com/photo-1518780664697-55e3ad937233?auto=format&fit=crop&w=800&q=80",
+      "https://images.unsplash.com/photo-1441974231531-c6227db76b6e?auto=format&fit=crop&w=800&q=80",
+      "https://images.unsplash.com/photo-1522069169874-c58ec4b76be5?auto=format&fit=crop&w=800&q=80",
+    ],
+    [
+      "https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?auto=format&fit=crop&w=800&q=80",
+      "https://images.unsplash.com/photo-1476514525535-07fb3b4ae5f1?auto=format&fit=crop&w=800&q=80",
+      "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=800&q=80",
+    ],
   ];
+
   const experiencesList = t.home.experiencesSection.items.map((exp, idx) => ({
     ...exp,
-    image: experienceImages[idx % experienceImages.length],
+    images: experienceImagesGroup[idx % experienceImagesGroup.length],
   }));
 
   const travelerReviews = t.home.reviewsSection.items;
@@ -417,49 +782,15 @@ export default function HomePage() {
           </Link>
         </div>
 
-        {/* Visual Category Cards Grid */}
+        {/* Visual Category Cards Grid with Automatic Image Transitions */}
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3.5 sm:gap-4">
-          {discoveryCategories.map((cat) => {
-            const Icon = cat.icon;
-            return (
-              <Link
-                key={cat.title}
-                href={cat.href}
-                className="group relative rounded-[26px] overflow-hidden aspect-[4/5] flex flex-col justify-between p-4 sm:p-5 border border-[#D8DFD9]/80 shadow-sm hover:shadow-[0_20px_40px_-10px_rgba(23,61,50,0.2)] transition-all duration-300"
-              >
-                {/* Background Image */}
-                <img
-                  src={cat.image}
-                  alt={cat.title}
-                  onError={(e) => {
-                    e.currentTarget.src = "https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=600&q=80";
-                  }}
-                  className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#0A1B14]/95 via-[#0A1B14]/35 to-black/20 group-hover:from-[#0A1B14]/98 transition-colors duration-300" />
-
-                {/* Top Badge */}
-                <div className="relative z-10 flex items-center justify-between">
-                  <span className="text-[9px] sm:text-[10px] font-extrabold uppercase tracking-widest px-2.5 py-0.5 rounded-full bg-white/20 backdrop-blur-md text-white border border-white/25 shadow-xs">
-                    {cat.badge}
-                  </span>
-                  <div className="w-8 h-8 rounded-full bg-white/20 backdrop-blur-md text-white flex items-center justify-center group-hover:bg-[#65E6B5] group-hover:text-[#173D32] transition-all duration-300 shadow-sm">
-                    <Icon className="w-4 h-4" />
-                  </div>
-                </div>
-
-                {/* Bottom Title & Subtitle */}
-                <div className="relative z-10 space-y-1">
-                  <h3 className="text-sm sm:text-base font-serif font-bold text-white group-hover:text-[#65E6B5] transition-colors leading-snug">
-                    {cat.title}
-                  </h3>
-                  <p className="text-[11px] text-white/85 line-clamp-2 font-light leading-relaxed">
-                    {cat.subtitle}
-                  </p>
-                </div>
-              </Link>
-            );
-          })}
+          {discoveryCategories.map((cat, idx) => (
+            <AutoSlideCategoryCard
+              key={cat.title}
+              cat={cat}
+              interval={3800 + (idx % 3) * 500}
+            />
+          ))}
         </div>
       </section>
 
@@ -562,53 +893,15 @@ export default function HomePage() {
           </p>
         </div>
 
-        {/* Destination Grid */}
+        {/* Destination Grid with Automatic Smooth Sliding */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          {destinationsShowcase.map((dest) => (
-            <Link
+          {destinationsShowcase.map((dest, idx) => (
+            <AutoSlideDestinationCard
               key={dest.slug}
-              href={`/destinations/${dest.slug}`}
-              className="group relative rounded-[30px] overflow-hidden aspect-[3/4] flex flex-col justify-between p-6 border border-[#D8DFD9]/80 shadow-sm hover:shadow-[0_20px_40px_-10px_rgba(23,61,50,0.2)] transition-all duration-300"
-            >
-              <img
-                src={dest.image}
-                alt={dest.name}
-                onError={(e) => {
-                  e.currentTarget.src = "https://images.unsplash.com/photo-1473448912268-2022ce9509d8?auto=format&fit=crop&w=800&q=80";
-                }}
-                className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#0A1B14]/95 via-[#0A1B14]/40 to-black/20 group-hover:from-[#0A1B14]/98 transition-colors duration-300" />
-
-              {/* Top Tag */}
-              <div className="relative z-10 flex items-center justify-between">
-                <span className="text-[10px] font-extrabold uppercase tracking-widest px-3 py-1 rounded-full bg-black/40 backdrop-blur-md text-white border border-white/20 shadow-xs">
-                  {dest.propertiesCount}
-                </span>
-                {dest.isLaunchHub && (
-                  <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full bg-[#65E6B5] text-[#173D32] shadow-sm">
-                    {t.home.destinationsSection.launchCenter}
-                  </span>
-                )}
-              </div>
-
-              {/* Bottom Information */}
-              <div className="relative z-10 space-y-1.5">
-                <div className="text-[10px] uppercase font-bold text-[#65E6B5] tracking-widest">
-                  {dest.district}
-                </div>
-                <h3 className="text-xl sm:text-2xl font-serif font-bold text-white group-hover:text-[#65E6B5] transition-colors leading-tight">
-                  {dest.name}
-                </h3>
-                <p className="text-xs text-white/85 font-light line-clamp-2 leading-relaxed">
-                  {dest.description}
-                </p>
-                <div className="pt-2 flex items-center gap-1.5 text-xs font-bold text-white group-hover:text-[#65E6B5] transition-colors">
-                  <span>{t.home.destinationsSection.exploreBtn}</span>
-                  <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1.5 transition-transform duration-300" />
-                </div>
-              </div>
-            </Link>
+              dest={dest}
+              interval={4000 + (idx % 4) * 400}
+              exploreLabel={t.home.destinationsSection.exploreBtn}
+            />
           ))}
         </div>
       </section>
@@ -633,47 +926,15 @@ export default function HomePage() {
             </p>
           </div>
 
+          {/* Experiences Grid with Automatic Smooth Sliding */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 relative z-10">
-            {experiencesList.map((exp) => (
-              <div
+            {experiencesList.map((exp, idx) => (
+              <AutoSlideExperienceCard
                 key={exp.title}
-                className="bg-[#0A1B14]/70 backdrop-blur-md rounded-2xl overflow-hidden border border-white/10 hover:border-[#65E6B5]/60 flex flex-col justify-between group transition-all duration-300 shadow-md"
-              >
-                <div className="relative aspect-[16/10] overflow-hidden">
-                  <img
-                    src={exp.image}
-                    alt={exp.title}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                  />
-                  <span className="absolute top-3 left-3 text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full bg-white/20 backdrop-blur-md text-white border border-white/20">
-                    {exp.badge}
-                  </span>
-                </div>
-
-                <div className="p-4 space-y-2 flex-1 flex flex-col justify-between">
-                  <div>
-                    <div className="flex items-center gap-2 text-[10px] text-[#65E6B5] font-semibold mb-1">
-                      <span>{exp.location}</span>
-                      <span>•</span>
-                      <span>{exp.duration}</span>
-                    </div>
-                    <h3 className="text-sm font-serif font-bold text-white group-hover:text-[#65E6B5] transition-colors leading-snug">
-                      {exp.title}
-                    </h3>
-                    <p className="text-xs text-[#B5C4BC] mt-1 font-light leading-relaxed">
-                      {exp.description}
-                    </p>
-                  </div>
-
-                  <Link
-                    href={`/explore?destination=dandeli`}
-                    className="pt-3 inline-flex items-center gap-1.5 text-xs font-bold text-[#65E6B5] hover:text-white transition-colors"
-                  >
-                    <span>{t.home.experiencesSection.staysWithExp}</span>
-                    <ArrowUpRight className="w-3.5 h-3.5" />
-                  </Link>
-                </div>
-              </div>
+                exp={exp}
+                interval={3500 + (idx % 4) * 400}
+                staysWithExpLabel={t.home.experiencesSection.staysWithExp}
+              />
             ))}
           </div>
 

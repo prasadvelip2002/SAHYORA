@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { PropertySummary } from "@/types";
 import { useLanguage } from "@/context/LanguageContext";
@@ -16,7 +16,9 @@ import {
   Sparkles,
   ArrowUpRight,
   ShieldCheck,
-  Trees
+  Trees,
+  ChevronLeft,
+  ChevronRight
 } from "lucide-react";
 import AuthModal from "@/components/AuthModal";
 
@@ -31,8 +33,66 @@ export default function PropertyCard({ property, isSavedInitial = false, querySt
   const { user } = useAuth();
   const [isSaved, setIsSaved] = useState(isSavedInitial);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
+  const [currentImgIndex, setCurrentImgIndex] = useState(0);
+  const [isHovered, setIsHovered] = useState(false);
 
   const stayUrl = `/stays/${property.slug}${queryString ? `?${queryString}` : ""}`;
+
+  // Curated multi-image gallery for automatic sliding transitions
+  const propertyGallery = useMemo(() => {
+    const list: string[] = [];
+    if (property.primaryImageUrl) list.push(property.primaryImageUrl);
+
+    const complementaryShots = [
+      "https://images.unsplash.com/photo-1544644181-1484b3fdfc62?auto=format&fit=crop&w=800&q=80",
+      "https://images.unsplash.com/photo-1518780664697-55e3ad937233?auto=format&fit=crop&w=800&q=80",
+      "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80",
+      "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=800&q=80",
+      "https://images.unsplash.com/photo-1473448912268-2022ce9509d8?auto=format&fit=crop&w=800&q=80",
+      "https://images.unsplash.com/photo-1522069169874-c58ec4b76be5?auto=format&fit=crop&w=800&q=80",
+      "https://images.unsplash.com/photo-1544551763-46a013bb70d5?auto=format&fit=crop&w=800&q=80",
+      "https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=800&q=80",
+    ];
+
+    const seed =
+      (property.id.charCodeAt(0) || 7) +
+      (property.id.charCodeAt(property.id.length - 1) || 13);
+    const img1 = complementaryShots[seed % complementaryShots.length];
+    const img2 = complementaryShots[(seed + 3) % complementaryShots.length];
+
+    if (!list.includes(img1)) list.push(img1);
+    if (!list.includes(img2)) list.push(img2);
+
+    return list.length > 0
+      ? list
+      : ["https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80"];
+  }, [property.id, property.primaryImageUrl]);
+
+  // Automatic image sliding with smooth timing
+  useEffect(() => {
+    if (propertyGallery.length <= 1) return;
+
+    const intervalTime = 3400 + ((property.id.charCodeAt(0) || 0) % 4) * 400;
+    const interval = setInterval(() => {
+      if (!isHovered) {
+        setCurrentImgIndex((prev) => (prev === propertyGallery.length - 1 ? 0 : prev + 1));
+      }
+    }, intervalTime);
+
+    return () => clearInterval(interval);
+  }, [propertyGallery.length, isHovered, property.id]);
+
+  const prevSlide = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setCurrentImgIndex((prev) => (prev === 0 ? propertyGallery.length - 1 : prev - 1));
+  };
+
+  const nextSlide = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setCurrentImgIndex((prev) => (prev === propertyGallery.length - 1 ? 0 : prev + 1));
+  };
 
   const handleToggleSave = async (e: React.MouseEvent) => {
     e.preventDefault();
@@ -51,27 +111,43 @@ export default function PropertyCard({ property, isSavedInitial = false, querySt
     }
   };
 
-  const imageSrc =
-    property.primaryImageUrl ||
-    "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80";
-
   return (
     <>
-      <div className="group relative bg-white rounded-[26px] border border-[#D8DFD9] overflow-hidden shadow-[0_4px_25px_rgba(23,61,50,0.05)] hover:shadow-[0_20px_45px_-10px_rgba(23,61,50,0.14)] transition-all duration-300 flex flex-col luxury-card">
-        {/* 1. Image Container */}
-        <Link href={stayUrl} className="relative aspect-[16/10] w-full overflow-hidden block bg-[#E8EFEA]/60">
-          <img
-            src={imageSrc}
-            alt={property.name}
-            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out"
-            loading="lazy"
-          />
+      <div
+        onMouseEnter={() => setIsHovered(true)}
+        onMouseLeave={() => setIsHovered(false)}
+        className="group relative bg-white rounded-[26px] border border-[#D8DFD9] overflow-hidden shadow-[0_4px_25px_rgba(23,61,50,0.05)] hover:shadow-[0_20px_45px_-10px_rgba(23,61,50,0.14)] transition-all duration-300 flex flex-col luxury-card"
+      >
+        {/* 1. Automatic Sliding Image Deck Container */}
+        <div className="relative aspect-[16/10] w-full overflow-hidden block bg-[#E8EFEA]/60 select-none">
+          
+          {/* Sliding Track */}
+          <Link
+            href={stayUrl}
+            className="flex w-full h-full transition-transform duration-700 ease-in-out"
+            style={{ transform: `translateX(-${currentImgIndex * 100}%)` }}
+          >
+            {propertyGallery.map((imgSrc, idx) => (
+              <div key={idx} className="min-w-full h-full relative shrink-0">
+                <img
+                  src={imgSrc}
+                  alt={`${property.name} - ${idx + 1}`}
+                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out"
+                  loading="lazy"
+                  onError={(e) => {
+                    (e.target as HTMLImageElement).src =
+                      "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80";
+                  }}
+                />
+              </div>
+            ))}
+          </Link>
 
           {/* Vignette Layer for Text Legibility */}
-          <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-black/25 opacity-80 group-hover:opacity-60 transition-opacity duration-300" />
+          <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-black/25 opacity-80 group-hover:opacity-60 transition-opacity duration-300 pointer-events-none" />
 
           {/* Top Floating Badges */}
-          <div className="absolute top-3.5 left-3.5 flex flex-wrap gap-1.5 items-center z-10 max-w-[calc(100%-60px)]">
+          <div className="absolute top-3.5 left-3.5 flex flex-wrap gap-1.5 items-center z-10 max-w-[calc(100%-60px)] pointer-events-none">
             <span className="px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-white/95 backdrop-blur-md text-[#173D32] shadow-sm">
               {translateCategory(property.categoryName, language)}
             </span>
@@ -88,7 +164,7 @@ export default function PropertyCard({ property, isSavedInitial = false, querySt
           <button
             type="button"
             onClick={handleToggleSave}
-            className="absolute top-3.5 right-3.5 p-2 rounded-full bg-white/90 backdrop-blur-md text-[#202722] hover:text-red-500 shadow-sm transition-all duration-200 hover:scale-110 active:scale-95 z-10"
+            className="absolute top-3.5 right-3.5 p-2 rounded-full bg-white/90 backdrop-blur-md text-[#202722] hover:text-red-500 shadow-sm transition-all duration-200 hover:scale-110 active:scale-95 z-20 cursor-pointer"
             title={isSaved ? (language === "kn" ? "ಮೆಚ್ಚಿನವುಗಳಿಂದ ತೆಗೆದುಹಾಕಿ" : "Remove from saved") : (language === "kn" ? "ಉಳಿಸಿ" : "Save stay")}
           >
             <Heart
@@ -98,12 +174,50 @@ export default function PropertyCard({ property, isSavedInitial = false, querySt
             />
           </button>
 
-          {/* Bottom Destination Tag */}
-          <div className="absolute bottom-3 left-3.5 flex items-center gap-1.5 text-white text-xs font-semibold drop-shadow-md">
-            <MapPin className="w-3.5 h-3.5 text-[#65E6B5] shrink-0" />
-            <span>{translateDestination(property.destinationName, language)}, {t.propertyCard.karnataka}</span>
+          {/* Manual Left/Right Arrows on Card Hover */}
+          {propertyGallery.length > 1 && (
+            <>
+              <button
+                type="button"
+                onClick={prevSlide}
+                aria-label="Previous Image"
+                className="absolute left-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-black/60 hover:bg-[#173D32] text-white flex items-center justify-center backdrop-blur-md transition-all opacity-0 group-hover:opacity-100 shadow-md cursor-pointer z-20"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={nextSlide}
+                aria-label="Next Image"
+                className="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-black/60 hover:bg-[#173D32] text-white flex items-center justify-center backdrop-blur-md transition-all opacity-0 group-hover:opacity-100 shadow-md cursor-pointer z-20"
+              >
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </>
+          )}
+
+          {/* Bottom Destination Tag & Slide Pagination Dots */}
+          <div className="absolute bottom-3 left-3.5 right-3.5 flex items-center justify-between z-10 pointer-events-none">
+            <div className="flex items-center gap-1.5 text-white text-xs font-semibold drop-shadow-md truncate mr-2">
+              <MapPin className="w-3.5 h-3.5 text-[#65E6B5] shrink-0" />
+              <span className="truncate">{translateDestination(property.destinationName, language)}, {t.propertyCard.karnataka}</span>
+            </div>
+
+            {/* Slide Pagination Indicator */}
+            {propertyGallery.length > 1 && (
+              <div className="flex items-center gap-1 shrink-0 bg-black/40 backdrop-blur-md px-1.5 py-0.5 rounded-full border border-white/20">
+                {propertyGallery.map((_, dotIdx) => (
+                  <span
+                    key={dotIdx}
+                    className={`h-1 rounded-full transition-all duration-300 ${
+                      currentImgIndex === dotIdx ? "w-3 bg-[#65E6B5]" : "w-1 bg-white/60"
+                    }`}
+                  />
+                ))}
+              </div>
+            )}
           </div>
-        </Link>
+        </div>
 
         {/* 2. Content Body */}
         <div className="p-5 flex-1 flex flex-col justify-between space-y-3.5">
