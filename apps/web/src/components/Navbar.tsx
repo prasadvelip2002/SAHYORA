@@ -163,22 +163,15 @@ export default function Navbar() {
                 <Heart className="w-4 h-4" />
               </Link>
 
-              {/* Sanctuary Wallet Button (Live Balance & One-Click Drawer) */}
+              {/* Sanctuary Wallet Icon Button (Clean icon matching Wishlist & Notifications) */}
               <button
                 type="button"
                 onClick={openWallet}
-                className="flex items-center gap-1.5 px-2.5 py-1 sm:px-3 sm:py-1 rounded-full bg-white hover:bg-[#173D32] text-[#173D32] hover:text-[#65E6B5] border border-[#DCE4DF] hover:border-[#173D32] shadow-2xs hover:shadow-xs transition-all duration-200 cursor-pointer group"
+                className="w-8 h-8 text-[#596A61] hover:text-[#173D32] hover:bg-white rounded-full border border-transparent hover:border-[#DCE4DF] transition-all flex items-center justify-center shadow-none hover:shadow-2xs cursor-pointer relative"
                 title={isKn ? "ಆವೋರ ನಿಸರ್ಗ ವಾಲೆಟ್" : "Aavora Sanctuary Wallet"}
               >
-                <div className="relative">
-                  <Wallet className="w-3.5 h-3.5 text-emerald-700 group-hover:text-[#65E6B5] transition-colors" />
-                  <span className="absolute -top-1 -right-1 w-1.5 h-1.5 bg-emerald-500 rounded-full ring-1 ring-white" />
-                </div>
-                <span className="text-[11px] sm:text-xs font-bold font-mono tracking-tight whitespace-nowrap">
-                  {isKn
-                    ? toKannadaDigits(`₹${totalBalance.toLocaleString("en-IN")}`)
-                    : `₹${totalBalance.toLocaleString("en-IN")}`}
-                </span>
+                <Wallet className="w-4 h-4" />
+                <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 bg-emerald-500 rounded-full" />
               </button>
 
               {/* Notifications Icon (When signed in on desktop) */}
@@ -195,17 +188,17 @@ export default function Navbar() {
                 </Link>
               )}
 
-              {/* Desktop User Account Pill (Hidden on mobile to preserve layout) */}
+              {/* User Account Pill (Visible on sm and desktop) */}
               {user ? (
-                <div className="relative group hidden lg:block">
+                <div className="relative group hidden sm:block shrink-0">
                   <button
                     type="button"
-                    className="flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full border border-[#DCE4DF] bg-white hover:border-[#173D32] transition-all text-xs font-bold text-[#173D32] shadow-2xs cursor-pointer"
+                    className="flex items-center gap-1.5 sm:gap-2 pl-1.5 pr-2.5 sm:pr-3 py-1 rounded-full border border-[#DCE4DF] bg-white hover:border-[#173D32] transition-all text-xs font-bold text-[#173D32] shadow-2xs cursor-pointer shrink-0"
                   >
                     <div className="w-7 h-7 rounded-full bg-[#173D32] text-[#65E6B5] flex items-center justify-center text-xs font-serif font-black shadow-inner">
                       {user.fullName.charAt(0).toUpperCase()}
                     </div>
-                    <span className="max-w-[90px] xl:max-w-[120px] truncate">
+                    <span className="whitespace-nowrap font-bold text-[#173D32]">
                       {user.fullName.split(" ")[0]}
                     </span>
                     <ChevronDown className="w-3.5 h-3.5 text-[#596A61] group-hover:rotate-180 transition-transform duration-200" />
@@ -314,11 +307,11 @@ export default function Navbar() {
                 </button>
               )}
 
-              {/* Mobile User Avatar (When logged in on mobile) */}
+              {/* Mobile User Avatar (When logged in on mobile < sm) */}
               {user && (
                 <Link
                   href="/account/profile"
-                  className="lg:hidden w-7 h-7 rounded-full bg-[#173D32] text-[#65E6B5] flex items-center justify-center text-xs font-serif font-black shadow-inner shrink-0"
+                  className="sm:hidden w-7 h-7 rounded-full bg-[#173D32] text-[#65E6B5] flex items-center justify-center text-xs font-serif font-black shadow-inner shrink-0"
                   title="My Profile"
                 >
                   {user.fullName.charAt(0).toUpperCase()}
