@@ -20,3 +20,4 @@ services:
         value: AavoraApi
       - key: JWT_AUDIENCE
         value: AavoraWeb
+

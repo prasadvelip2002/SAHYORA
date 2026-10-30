@@ -436,7 +436,7 @@ function TourCategoryCard({
 
   return (
     <div
-      className="group relative w-56 sm:w-60 lg:w-64 aspect-[4/5] rounded-[32px] overflow-hidden bg-[#173D32] border border-[#D8DFD9]/80 shadow-md flex flex-col justify-between p-5 sm:p-6 select-none"
+      className="group relative w-[76vw] max-w-[270px] sm:w-60 lg:w-64 aspect-[4/5] rounded-[28px] sm:rounded-[32px] overflow-hidden bg-[#173D32] border border-[#D8DFD9]/80 shadow-md flex flex-col justify-between p-4 sm:p-6 select-none shrink-0"
     >
       {/* Background Images with Layered Cross-Fade Transition */}
       <div className="absolute inset-0 z-0 overflow-hidden">
@@ -540,10 +540,24 @@ function TourCategoriesSlider({
     setCenterIndex((prev) => (prev === categories.length - 1 ? 0 : prev + 1));
   };
 
+  // Center active card smoothly in view when centerIndex changes
+  useEffect(() => {
+    if (trackRef.current) {
+      const activeCard = trackRef.current.querySelector(`[data-card-index="${centerIndex}"]`) as HTMLElement;
+      if (activeCard) {
+        activeCard.scrollIntoView({
+          behavior: "smooth",
+          block: "nearest",
+          inline: "center",
+        });
+      }
+    }
+  }, [centerIndex]);
+
   return (
     <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full py-8">
       {/* Centered Cursive Subtitle & Serif Header */}
-      <div className="text-center max-w-xl mx-auto mb-8 sm:mb-12 space-y-1.5">
+      <div className="text-center max-w-xl mx-auto mb-6 sm:mb-12 space-y-1.5">
         <span className="font-serif italic text-base sm:text-xl text-emerald-800 tracking-wide font-normal block">
           {isKn ? "ನಿಮಗಾಗಿ ಆಯ್ದ ಅದ್ಭುತ ನಿಸರ್ಗ ತಾಣಗಳು" : "Wonderful Place For You"}
         </span>
@@ -553,51 +567,72 @@ function TourCategoriesSlider({
         <div className="w-16 h-0.5 bg-gradient-to-r from-transparent via-[#173D32] to-transparent mx-auto mt-2" />
       </div>
 
-      {/* Arched Fanned 5-Card Deck Container */}
-      <div
-        ref={trackRef}
-        className="relative flex items-center justify-center pt-4 pb-8 overflow-x-auto lg:overflow-visible scrollbar-none px-4"
-      >
-        <div className="flex items-center justify-center gap-3 sm:gap-4 lg:gap-5 min-w-max lg:min-w-0">
-          {categories.map((cat, idx) => {
-            // Distance from current active center card
-            const diff = idx - centerIndex;
-            const isCenter = diff === 0;
+      {/* Interactive Carousel Container with Floating Arrow Navigation */}
+      <div className="relative max-w-full mx-auto px-1 sm:px-4">
+        {/* Navigation Arrow Controls */}
+        <button
+          type="button"
+          onClick={handlePrev}
+          aria-label="Previous Category"
+          className="absolute left-0 sm:left-2 top-1/2 -translate-y-1/2 z-30 w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-white/95 backdrop-blur-md shadow-md border border-[#D8DFD9] flex items-center justify-center text-[#173D32] hover:bg-[#173D32] hover:text-white transition-all active:scale-90 cursor-pointer"
+        >
+          <ChevronLeft className="w-4 h-4 sm:w-5 sm:h-5" />
+        </button>
+        <button
+          type="button"
+          onClick={handleNext}
+          aria-label="Next Category"
+          className="absolute right-0 sm:right-2 top-1/2 -translate-y-1/2 z-30 w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-white/95 backdrop-blur-md shadow-md border border-[#D8DFD9] flex items-center justify-center text-[#173D32] hover:bg-[#173D32] hover:text-white transition-all active:scale-90 cursor-pointer"
+        >
+          <ChevronRight className="w-4 h-4 sm:w-5 sm:h-5" />
+        </button>
 
-            // Arched fan angles and vertical shifts (5 cards: -6°, -3°, 0°, 3°, 6°)
-            let transformClass = "rotate-0 translate-y-0 scale-100 z-10";
-            if (diff === -1) {
-              transformClass = "-rotate-3 md:-rotate-2 translate-y-1.5 scale-100 z-10";
-            } else if (diff === 1) {
-              transformClass = "rotate-3 md:rotate-2 translate-y-1.5 scale-100 z-10";
-            } else if (diff <= -2) {
-              transformClass = "-rotate-6 md:-rotate-4 translate-y-4 scale-95 z-0";
-            } else if (diff >= 2) {
-              transformClass = "rotate-6 md:rotate-4 translate-y-4 scale-95 z-0";
-            } else if (isCenter) {
-              transformClass = "rotate-0 -translate-y-3 scale-105 z-20 shadow-2xl";
-            }
+        {/* Scrollable Track with Snap on Mobile & Arched Deck on Desktop */}
+        <div
+          ref={trackRef}
+          className="relative flex items-center justify-start sm:justify-center pt-2 sm:pt-4 pb-8 overflow-x-auto scrollbar-none px-6 sm:px-4 snap-x snap-mandatory"
+        >
+          <div className="flex items-center justify-center gap-3 sm:gap-4 lg:gap-5 min-w-max sm:min-w-0 mx-auto">
+            {categories.map((cat, idx) => {
+              const diff = idx - centerIndex;
+              const isCenter = diff === 0;
 
-            return (
-              <div
-                key={cat.title}
-                onClick={() => setCenterIndex(idx)}
-                className={`transform transition-all duration-500 ease-out ${transformClass} hover:rotate-0 hover:-translate-y-5 hover:scale-105 hover:z-30 hover:shadow-2xl cursor-pointer`}
-              >
-                <TourCategoryCard
-                  cat={cat}
-                  cardIdx={idx}
-                  isCenter={isCenter}
-                  isKn={isKn}
-                />
-              </div>
-            );
-          })}
+              // Arched fan angles on desktop; clean, aligned mobile cards
+              let transformClass = "scale-95 opacity-70 sm:opacity-100";
+              if (diff === -1) {
+                transformClass = "scale-95 sm:-rotate-3 md:-rotate-2 sm:translate-y-1.5 z-10 opacity-80 sm:opacity-100";
+              } else if (diff === 1) {
+                transformClass = "scale-95 sm:rotate-3 md:rotate-2 sm:translate-y-1.5 z-10 opacity-80 sm:opacity-100";
+              } else if (diff <= -2) {
+                transformClass = "scale-90 sm:-rotate-6 md:-rotate-4 sm:translate-y-4 z-0 opacity-60 sm:opacity-95";
+              } else if (diff >= 2) {
+                transformClass = "scale-90 sm:rotate-6 md:rotate-4 sm:translate-y-4 z-0 opacity-60 sm:opacity-95";
+              } else if (isCenter) {
+                transformClass = "scale-100 sm:scale-105 sm:-translate-y-3 z-20 shadow-2xl opacity-100";
+              }
+
+              return (
+                <div
+                  key={cat.title}
+                  data-card-index={idx}
+                  onClick={() => setCenterIndex(idx)}
+                  className={`snap-center shrink-0 transform transition-all duration-500 ease-out ${transformClass} hover:rotate-0 hover:-translate-y-2 sm:hover:-translate-y-5 hover:scale-105 hover:z-30 hover:shadow-2xl cursor-pointer`}
+                >
+                  <TourCategoryCard
+                    cat={cat}
+                    cardIdx={idx}
+                    isCenter={isCenter}
+                    isKn={isKn}
+                  />
+                </div>
+              );
+            })}
+          </div>
         </div>
       </div>
 
       {/* Interactive Pagination Dots (Matching Screenshot) */}
-      <div className="flex items-center justify-center gap-2 pt-2 sm:pt-4">
+      <div className="flex items-center justify-center gap-2 pt-1 sm:pt-4">
         {categories.map((_, i) => (
           <button
             key={i}
@@ -864,11 +899,116 @@ function TopDestinationsSpotlight({
   );
 }
 
+const FALLBACK_SANCTUARY_STAYS: PropertySummary[] = [
+  {
+    id: "fb-1",
+    name: "Kali Wilderness Riverfront Retreat",
+    slug: "kali-wilderness-riverfront-retreat",
+    tagline: "Direct Kali River access with private timber deck & campfire",
+    categoryName: "Riverside Cottages",
+    categorySlug: "cottages",
+    destinationName: "Joida",
+    destinationSlug: "joida",
+    addressLine: "Near Kali Riverbank, Joida Taluk, Dandeli Region",
+    primaryImageUrl: "https://images.unsplash.com/photo-1544644181-1484b3fdfc62?auto=format&fit=crop&w=1200&q=80",
+    startingPrice: 3800,
+    averageRating: 4.9,
+    reviewCount: 38,
+    isInstantBookable: true,
+    amenities: ["Kali River Access", "Timber Verandah", "Home Cooked Meals", "Campfire", "Kayaking"],
+  },
+  {
+    id: "fb-2",
+    name: "Dandeli Canopy Starlit Treehouse",
+    slug: "dandeli-canopy-starlit-treehouse",
+    tagline: "Perched 30 feet high amid dense teak trees and hornbill nests",
+    categoryName: "Treehouses",
+    categorySlug: "nature-stays",
+    destinationName: "Dandeli",
+    destinationSlug: "dandeli",
+    addressLine: "Bailpar Forest Buffer, Dandeli, Karnataka",
+    primaryImageUrl: "https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?auto=format&fit=crop&w=1200&q=80",
+    startingPrice: 4600,
+    averageRating: 4.95,
+    reviewCount: 47,
+    isInstantBookable: true,
+    amenities: ["Canopy Views", "Stargazing Deck", "Guided Birding", "Organic Breakfast"],
+  },
+  {
+    id: "fb-3",
+    name: "Supa Backwaters Island Glamping",
+    slug: "supa-backwaters-island-glamping",
+    tagline: "Luxury waterproof safari bell tents on the edge of calm waters",
+    categoryName: "Glamping",
+    categorySlug: "glamping",
+    destinationName: "Supa",
+    destinationSlug: "supa",
+    addressLine: "Supa Dam Backwater Periphery, Uttara Kannada",
+    primaryImageUrl: "https://images.unsplash.com/photo-1510312305653-8ed496efae75?auto=format&fit=crop&w=1200&q=80",
+    startingPrice: 3200,
+    averageRating: 4.88,
+    reviewCount: 29,
+    isInstantBookable: true,
+    amenities: ["Waterfront Tent", "Sunset Kayak", "Barbecue Setup", "Telescope Deck"],
+  },
+  {
+    id: "fb-4",
+    name: "Joida Heritage Spice Plantation Homestay",
+    slug: "joida-heritage-spice-plantation-homestay",
+    tagline: "Centuries-old ancestral Malnad courtyard with authentic Havyaka food",
+    categoryName: "Homestays",
+    categorySlug: "homestays",
+    destinationName: "Joida",
+    destinationSlug: "joida",
+    addressLine: "Ulavi Road, Joida, Uttara Kannada, Karnataka",
+    primaryImageUrl: "https://images.unsplash.com/photo-1587061949409-02df41d5e562?auto=format&fit=crop&w=1200&q=80",
+    startingPrice: 2400,
+    averageRating: 4.92,
+    reviewCount: 54,
+    isInstantBookable: true,
+    amenities: ["Spice Walk", "Courtyard Dining", "Host Prepared Feast", "Forest Stream Trail"],
+  },
+  {
+    id: "fb-5",
+    name: "Anshi Rainforest Secret Haven",
+    slug: "anshi-rainforest-secret-haven",
+    tagline: "Total digital detox sanctuary surrounded by evergreen monsoon woods",
+    categoryName: "Nature Stays",
+    categorySlug: "nature-stays",
+    destinationName: "Anshi",
+    destinationSlug: "anshi",
+    addressLine: "Anshi National Park Foothills, Uttara Kannada",
+    primaryImageUrl: "https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=1200&q=80",
+    startingPrice: 3500,
+    averageRating: 4.85,
+    reviewCount: 31,
+    isInstantBookable: true,
+    amenities: ["Forest Immersion", "Waterfall Trek", "Solar Powered", "Pure Spring Water"],
+  },
+  {
+    id: "fb-6",
+    name: "Gokarna Coastal Palm Grove Stay",
+    slug: "gokarna-coastal-palm-grove-stay",
+    tagline: "Rustic terracotta cottages 3 minutes walk from secluded Kudle beach",
+    categoryName: "Beach Stays",
+    categorySlug: "cottages",
+    destinationName: "Gokarna",
+    destinationSlug: "gokarna",
+    addressLine: "Near Kudle Beach Trail, Gokarna, Karnataka",
+    primaryImageUrl: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1200&q=80",
+    startingPrice: 2900,
+    averageRating: 4.9,
+    reviewCount: 63,
+    isInstantBookable: true,
+    amenities: ["Beach Trail", "Palm Shaded Yard", "Hammocks", "Seafood Kitchen"],
+  },
+];
+
 export default function HomePage() {
   const { t, formatPrice, language } = useLanguage();
   const [destinations, setDestinations] = useState<Destination[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
-  const [allStays, setAllStays] = useState<PropertySummary[]>([]);
+  const [allStays, setAllStays] = useState<PropertySummary[]>(FALLBACK_SANCTUARY_STAYS);
   const [activeCategory, setActiveCategory] = useState<string>("all");
   const [loading, setLoading] = useState(true);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
@@ -912,15 +1052,20 @@ export default function HomePage() {
     async function loadData() {
       try {
         const [dests, cats, staysRes] = await Promise.all([
-          getDestinations(),
-          getCategories(),
-          searchProperties({ pageSize: 8 }),
+          getDestinations().catch(() => []),
+          getCategories().catch(() => []),
+          searchProperties({ pageSize: 8 }).catch(() => ({ items: [], totalCount: 0 })),
         ]);
-        setDestinations(dests);
-        setCategories(cats);
-        setAllStays(staysRes.items);
+        if (dests && dests.length > 0) setDestinations(dests);
+        if (cats && cats.length > 0) setCategories(cats);
+        if (staysRes && staysRes.items && staysRes.items.length > 0) {
+          setAllStays(staysRes.items);
+        } else {
+          setAllStays(FALLBACK_SANCTUARY_STAYS);
+        }
       } catch (err) {
         console.error("Failed to load home page discovery data", err);
+        setAllStays(FALLBACK_SANCTUARY_STAYS);
       } finally {
         setLoading(false);
       }

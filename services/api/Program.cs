@@ -18,19 +18,28 @@ if (!string.IsNullOrWhiteSpace(port))
 // 1. Database Configuration (PostgreSQL - Supports Local & Neon Dual Mode)
 var activeDb = builder.Configuration["ActiveDatabase"]
                ?? Environment.GetEnvironmentVariable("ACTIVE_DATABASE")
-               ?? "Local";
+               ?? "Neon";
 
-var rawConnectionString = Environment.GetEnvironmentVariable("DATABASE_URL")
-    ?? (activeDb.Equals("Neon", StringComparison.OrdinalIgnoreCase)
-        ? builder.Configuration.GetConnectionString("NeonConnection")
-        : builder.Configuration.GetConnectionString("LocalConnection")
-          ?? builder.Configuration.GetConnectionString("DefaultConnection"));
+var envDbUrl = Environment.GetEnvironmentVariable("DATABASE_URL");
+// If DATABASE_URL is empty, invalid, or has placeholder ep-cool-resonance, automatically fall back to NeonConnection
+if (!string.IsNullOrWhiteSpace(envDbUrl) && envDbUrl.Contains("ep-cool-resonance"))
+{
+    Console.WriteLine("[AAVORA Database] Placeholder database detected, falling back to production NeonConnection.");
+    envDbUrl = null;
+}
+
+var rawConnectionString = !string.IsNullOrWhiteSpace(envDbUrl)
+    ? envDbUrl
+    : (builder.Configuration.GetConnectionString("NeonConnection")
+       ?? builder.Configuration.GetConnectionString("LocalConnection")
+       ?? builder.Configuration.GetConnectionString("DefaultConnection"));
 
 var connectionString = NormalizeConnectionString(rawConnectionString);
 
 if (string.IsNullOrWhiteSpace(connectionString))
 {
-    connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
+    connectionString = builder.Configuration.GetConnectionString("NeonConnection")
+                       ?? builder.Configuration.GetConnectionString("DefaultConnection")
                        ?? "Host=localhost;Port=5432;Database=aavora_db;Username=postgres;Password=postgres;";
 }
 

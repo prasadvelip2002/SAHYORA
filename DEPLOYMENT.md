@@ -85,3 +85,4 @@ The backend is containerized via `services/api/Dockerfile` and configured with `
 - [ ] Vercel frontend loads sanctuary stays, activities, and booking modal
 - [ ] CORS allows communication between Vercel (`*.vercel.app`) and Render
 - [ ] Super Admin portal (`/admin`) loads live graphs and statistics
+
