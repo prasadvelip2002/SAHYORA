@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: aavora-api
+    runtime: docker
+    dockerfilePath: ./services/api/Dockerfile
+    dockerContext: .
+    plan: free
+    region: singapore
+    healthCheckPath: /health
+    envVars:
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      - key: ACTIVE_DATABASE
+        value: Neon
+      - key: DATABASE_URL
+        value: Host=13.251.213.89;Port=5432;Database=neondb;Username=neondb_owner;Password=npg_A38DqaMiylpw;SSL Mode=Require;Trust Server Certificate=true;Options=endpoint=ep-crimson-breeze-azxjwkvc;Command Timeout=60;Timeout=60;Keepalive=30;
+      - key: JWT_SECRET
+        value: AavoraMasterSecretKeyForAccommodationBooking2026SecureLongString!
+      - key: JWT_ISSUER
+        value: AavoraApi
+      - key: JWT_AUDIENCE
+        value: AavoraWeb

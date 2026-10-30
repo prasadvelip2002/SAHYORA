@@ -8,15 +8,23 @@ using Aavora.Api.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Configure dynamic listening port for Render / Cloud hosting environments
+var port = Environment.GetEnvironmentVariable("PORT");
+if (!string.IsNullOrWhiteSpace(port))
+{
+    builder.WebHost.UseUrls($"http://0.0.0.0:{port}");
+}
+
 // 1. Database Configuration (PostgreSQL - Supports Local & Neon Dual Mode)
 var activeDb = builder.Configuration["ActiveDatabase"]
                ?? Environment.GetEnvironmentVariable("ACTIVE_DATABASE")
                ?? "Local";
 
-var rawConnectionString = activeDb.Equals("Neon", StringComparison.OrdinalIgnoreCase)
-    ? builder.Configuration.GetConnectionString("NeonConnection")
-    : builder.Configuration.GetConnectionString("LocalConnection")
-      ?? builder.Configuration.GetConnectionString("DefaultConnection");
+var rawConnectionString = Environment.GetEnvironmentVariable("DATABASE_URL")
+    ?? (activeDb.Equals("Neon", StringComparison.OrdinalIgnoreCase)
+        ? builder.Configuration.GetConnectionString("NeonConnection")
+        : builder.Configuration.GetConnectionString("LocalConnection")
+          ?? builder.Configuration.GetConnectionString("DefaultConnection"));
 
 var connectionString = NormalizeConnectionString(rawConnectionString);
 
@@ -67,12 +75,27 @@ builder.Services.AddControllers()
         options.JsonSerializerOptions.PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase;
     });
 
-// 5. CORS for Next.js Web Client
+// 5. CORS for Next.js Web Client (supports Localhost, Vercel preview & production domains)
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AavoraCorsPolicy", policy =>
     {
-        policy.WithOrigins("http://localhost:3000", "http://127.0.0.1:3000")
+        policy.SetIsOriginAllowed(origin =>
+              {
+                  if (string.IsNullOrWhiteSpace(origin)) return false;
+                  try
+                  {
+                      var uri = new Uri(origin);
+                      return uri.Host == "localhost" ||
+                             uri.Host == "127.0.0.1" ||
+                             uri.Host.EndsWith(".vercel.app", StringComparison.OrdinalIgnoreCase) ||
+                             uri.Host.EndsWith("aavora.in", StringComparison.OrdinalIgnoreCase);
+                  }
+                  catch
+                  {
+                      return false;
+                  }
+              })
               .AllowAnyHeader()
               .AllowAnyMethod()
               .AllowCredentials();
