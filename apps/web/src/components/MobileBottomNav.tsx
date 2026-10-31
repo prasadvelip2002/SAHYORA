@@ -14,8 +14,8 @@ export default function MobileBottomNav() {
   const { t, language } = useLanguage();
   const [isAuthOpen, setIsAuthOpen] = useState(false);
 
-  // Hide mobile bottom nav on owner/admin dashboard to preserve workspace
-  if (pathname.startsWith("/owner") || pathname.startsWith("/admin")) {
+  // Hide mobile bottom nav on owner/admin dashboard and stay detail pages to let booking CTA bar take the bottom
+  if (pathname.startsWith("/owner") || pathname.startsWith("/admin") || pathname.startsWith("/stays/")) {
     return null;
   }
 

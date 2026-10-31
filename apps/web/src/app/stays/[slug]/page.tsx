@@ -772,9 +772,9 @@ export default function PropertyDetailPage({ params }: { params: Promise<{ slug:
 
           </div>
 
-          {/* Right Column: Floating Interactive Booking Widget */}
-          <div className="hidden lg:block">
-            <div className="sticky top-28 glass-panel p-7 rounded-[32px] shadow-2xl border border-white/80 space-y-6">
+          {/* Right Column / Mobile Booking Section: Interactive Booking Widget */}
+          <div className="w-full lg:w-96 shrink-0 mt-8 lg:mt-0">
+            <div className="lg:sticky lg:top-28 glass-panel p-5 sm:p-7 rounded-[32px] shadow-2xl border border-white/80 space-y-5 sm:space-y-6">
               
               <div className="flex items-baseline justify-between pb-4 border-b border-sage-border/60">
                 <div className="flex flex-col gap-0.5">
@@ -898,13 +898,18 @@ export default function PropertyDetailPage({ params }: { params: Promise<{ slug:
         </div>
 
         {/* Sticky Mobile Bottom CTA Bar */}
-        <div className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-xl border-t border-sage-border p-4 flex items-center justify-between shadow-xl pb-safe">
+        <div className="lg:hidden fixed bottom-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-xl border-t border-sage-border px-4 py-3 flex items-center justify-between shadow-[0_-8px_30px_rgba(23,61,50,0.15)] pb-safe">
           <div>
-            <span className="text-xl font-serif font-black text-forest-green block">
-              {formatPrice(quote?.totalPayable || selectedUnit?.baseNightlyRate || 0)}
-            </span>
-            <span className="text-[10px] text-slate-muted font-medium">
-              {quote ? t.stayDetail.nightsTotal(quote.totalNights) : t.propertyCard.perNight}
+            <div className="flex items-baseline gap-1">
+              <span className="text-xl font-serif font-black text-forest-green block">
+                {formatPrice(quote?.totalPayable || selectedUnit?.baseNightlyRate || 0)}
+              </span>
+              <span className="text-[10px] text-slate-muted font-normal">
+                {quote ? t.stayDetail.nightsTotal(quote.totalNights) : t.stayDetail.perNight}
+              </span>
+            </div>
+            <span className="text-[10px] text-emerald-800 font-bold block">
+              {checkIn && checkOut ? `${checkIn.slice(5)} to ${checkOut.slice(5)}` : "Instant Confirmation"} • {guests} {guests === 1 ? "Guest" : "Guests"}
             </span>
           </div>
 
@@ -912,9 +917,21 @@ export default function PropertyDetailPage({ params }: { params: Promise<{ slug:
             type="button"
             onClick={handleBookingSubmit}
             disabled={isBookingSubmitting}
-            className="px-6 py-2.5 bg-forest-green text-white text-xs font-bold rounded-full shadow-md"
+            className="px-5 py-2.5 bg-gradient-to-r from-forest-green via-forest-light to-forest-green hover:from-forest-dark hover:to-forest-dark text-white font-serif font-bold text-xs rounded-full shadow-md flex items-center gap-1.5 cursor-pointer btn-spring"
           >
-            {property.isInstantBookable ? t.stayDetail.reserveNow : t.stayDetail.requestStay}
+            {isBookingSubmitting ? (
+              <>
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                <span>{t.stayDetail.lockingInventory}</span>
+              </>
+            ) : property.isInstantBookable ? (
+              <>
+                <Zap className="w-3.5 h-3.5 fill-current text-amber-300" />
+                <span>{t.stayDetail.reserveInstantly}</span>
+              </>
+            ) : (
+              <span>{t.stayDetail.requestReservation}</span>
+            )}
           </button>
         </div>
 
