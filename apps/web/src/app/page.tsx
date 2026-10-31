@@ -326,7 +326,7 @@ function AutoSlideExperienceCard({
     <div
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
-      className="bg-[#0A1B14]/80 backdrop-blur-md rounded-3xl overflow-hidden border border-white/10 hover:border-[#65E6B5]/60 hover:shadow-[0_22px_45px_-10px_rgba(101,230,181,0.15)] hover:-translate-y-2 flex flex-col justify-between group transition-all duration-500 shadow-md shimmer-hover"
+      className="bg-[#0A1B14]/80 backdrop-blur-md rounded-3xl overflow-hidden border border-white/10 hover:border-[#65E6B5]/60 hover:shadow-[0_22px_45px_-10px_rgba(101,230,181,0.15)] hover:-translate-y-2 flex flex-col justify-between group transition-all duration-500 shadow-md shimmer-hover min-w-[280px] sm:min-w-0 snap-center shrink-0"
     >
       <div className="relative aspect-[16/10] overflow-hidden select-none">
         {/* Sliding Images Track */}
@@ -709,7 +709,7 @@ function TopDestinationsSpotlight({
         </div>
 
         {/* Quick Switcher Pills */}
-        <div className="flex flex-wrap items-center gap-1.5 bg-white p-1.5 rounded-full border border-[#D8DFD9] shadow-2xs">
+        <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none max-w-full bg-white p-1.5 rounded-full border border-[#D8DFD9] shadow-2xs">
           {destinations.map((d, idx) => {
             const isActive = idx === activeIndex;
             return (
@@ -833,7 +833,7 @@ function TopDestinationsSpotlight({
         </div>
 
         {/* RIGHT 4 COLS: INTERACTIVE DESTINATION SELECTOR RAIL */}
-        <div className="lg:col-span-4 flex flex-col justify-between gap-3">
+        <div className="hidden lg:flex lg:col-span-4 flex-col justify-between gap-3">
           {destinations.map((dest, idx) => {
             const isActive = idx === activeIndex;
 
@@ -1178,11 +1178,11 @@ export default function HomePage() {
   const faqs = t.home.faqSection.items;
 
   return (
-    <div className="flex flex-col gap-14 sm:gap-24 pb-28 bg-[#F8F6F0]">
+    <div className="flex flex-col gap-10 sm:gap-24 pb-20 sm:pb-28 bg-[#F8F6F0]">
       
       {/* 1. CINEMATIC VIDEO HERO SECTION */}
-      <section className="relative px-3 sm:px-6 lg:px-8 max-w-7xl mx-auto w-full pt-3 sm:pt-6">
-        <div className="relative rounded-[32px] sm:rounded-[48px] overflow-hidden shadow-2xl border border-[#D8DFD9]" style={{ minHeight: "640px" }}>
+      <section className="relative px-3 sm:px-6 lg:px-8 max-w-7xl mx-auto w-full pt-2 sm:pt-6">
+        <div className="relative rounded-[28px] sm:rounded-[48px] overflow-hidden shadow-2xl border border-[#D8DFD9] min-h-[480px] sm:min-h-[640px]">
           
           {/* === CINEMATIC VIDEO BACKGROUND === */}
           <div className="absolute inset-0 z-0 hero-video-container">
@@ -1229,7 +1229,7 @@ export default function HomePage() {
           </div>
 
           {/* === VIDEO CONTROLS (bottom-right) === */}
-          <div className="absolute bottom-5 right-5 z-20 flex items-center gap-2">
+          <div className="absolute bottom-3 sm:bottom-5 right-3 sm:right-5 z-20 flex items-center gap-2">
             {/* Scene indicator pills */}
             <div className="hidden sm:flex items-center gap-1.5">
               {HERO_VIDEOS.map((v, i) => (
@@ -1269,7 +1269,7 @@ export default function HomePage() {
           </div>
 
           {/* === SCENE LABEL (top-left) === */}
-          <div className="absolute top-5 left-5 z-20">
+          <div className="absolute top-3 sm:top-5 left-3 sm:left-5 z-20">
             <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/25 backdrop-blur-md border border-white/15">
               <div className="w-1.5 h-1.5 rounded-full bg-[#65E6B5] animate-pulse" />
               <span className="text-[10px] font-semibold text-white/90 uppercase tracking-widest">
@@ -1279,7 +1279,7 @@ export default function HomePage() {
           </div>
 
           {/* Hero Content */}
-          <div className="relative z-10 px-3 sm:px-8 lg:px-12 pt-16 sm:pt-28 pb-32 sm:pb-44 max-w-5xl xl:max-w-6xl mx-auto text-center space-y-5 sm:space-y-6">
+          <div className="relative z-10 px-3 sm:px-8 lg:px-12 pt-12 sm:pt-24 pb-14 sm:pb-36 max-w-5xl xl:max-w-6xl mx-auto text-center space-y-4 sm:space-y-6">
             
             {/* Top Nature Badge */}
             <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-black/40 backdrop-blur-md border border-[#65E6B5]/30 text-[10px] sm:text-xs font-semibold uppercase tracking-[0.22em] text-[#65E6B5] shadow-lg">
@@ -1288,7 +1288,7 @@ export default function HomePage() {
             </div>
 
             {/* Editorial Display Headline */}
-            <h1 className="text-4xl sm:text-6xl lg:text-7xl font-sans font-bold tracking-tight text-white leading-[1.14] drop-shadow-[0_4px_30px_rgba(0,0,0,0.75)] max-w-4xl mx-auto">
+            <h1 className="text-2xl sm:text-5xl lg:text-7xl font-sans font-bold tracking-tight text-white leading-tight sm:leading-[1.14] drop-shadow-[0_4px_30px_rgba(0,0,0,0.75)] max-w-4xl mx-auto">
               {t.home.heroHeadline1} <br />
               <span className="font-serif italic font-normal text-transparent bg-clip-text bg-gradient-to-r from-[#65E6B5] via-[#A3F3D3] to-[#65E6B5] drop-shadow-md">
                 {t.home.heroHeadline2}
@@ -1296,12 +1296,12 @@ export default function HomePage() {
             </h1>
 
             {/* Subtitle */}
-            <p className="text-sm sm:text-base lg:text-lg text-white/90 font-sans font-normal leading-relaxed max-w-2xl mx-auto drop-shadow-[0_2px_14px_rgba(0,0,0,0.7)] px-2 tracking-wide">
+            <p className="hidden sm:block text-sm sm:text-base lg:text-lg text-white/90 font-sans font-normal leading-relaxed max-w-2xl mx-auto drop-shadow-[0_2px_14px_rgba(0,0,0,0.7)] px-2 tracking-wide">
               {t.home.heroSubtitle}
             </p>
 
             {/* Twin Action CTA Pills (Inspired by @uiuxikbal adventure landing) */}
-            <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+            <div className="hidden sm:flex flex-wrap items-center justify-center gap-3 pt-1">
               <Link
                 href="/explore"
                 className="px-6 py-2.5 sm:py-3 rounded-full bg-[#65E6B5] hover:bg-white text-[#0A1B14] font-bold text-xs sm:text-sm flex items-center gap-2 shadow-xl hover:shadow-[0_10px_25px_rgba(101,230,181,0.4)] transition-all hover:scale-105 active:scale-95 group/heroBtn"
@@ -1319,7 +1319,7 @@ export default function HomePage() {
             </div>
 
             {/* Quick Trending Tags (Placed cleanly above SearchWidget so dropdowns never overlap) */}
-            <div className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 pt-1 pb-1 text-xs text-white/90">
+            <div className="hidden md:flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 pt-1 pb-1 text-xs text-white/90">
               <span className="font-bold text-white text-[11px] sm:text-xs">{t.home.quickSearch}</span>
               {t.home.quickChips.map((chip) => (
                 <Link
@@ -1333,7 +1333,7 @@ export default function HomePage() {
             </div>
 
             {/* Centered Search Capsule */}
-            <div className="pt-2 sm:pt-4 pb-8 sm:pb-14 w-full relative z-30">
+            <div className="pt-1 sm:pt-4 pb-3 sm:pb-14 w-full relative z-30">
               <SearchWidget />
             </div>
           </div>
@@ -1341,52 +1341,52 @@ export default function HomePage() {
       </section>
 
       {/* 2. THE AAVORA TRUST & ASSURANCE PILLARS */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full -mt-6 sm:-mt-12 relative z-20">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 p-5 sm:p-7 bg-white/95 backdrop-blur-md rounded-[32px] border border-[#D8DFD9]/80 shadow-[0_20px_45px_rgba(23,61,50,0.08)]">
+      <section className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 w-full -mt-8 sm:-mt-12 relative z-20">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 p-3.5 sm:p-7 bg-white/95 backdrop-blur-md rounded-[24px] sm:rounded-[32px] border border-[#D8DFD9]/80 shadow-[0_20px_45px_rgba(23,61,50,0.08)]">
           
-          <div className="group flex items-start gap-4 p-4 rounded-2xl hover:bg-[#F8F6F0] hover:-translate-y-1 transition-all duration-300 border border-transparent hover:border-[#173D32]/10">
-            <div className="w-11 h-11 rounded-2xl bg-[#E8EFEA] text-[#173D32] flex items-center justify-center shrink-0 border border-[#D8DFD9] group-hover:bg-[#173D32] group-hover:text-[#65E6B5] transition-all duration-300 shadow-2xs">
+          <div className="group flex flex-col sm:flex-row items-start gap-2.5 sm:gap-4 p-2.5 sm:p-4 rounded-xl sm:rounded-2xl hover:bg-[#F8F6F0] hover:-translate-y-1 transition-all duration-300 border border-transparent hover:border-[#173D32]/10">
+            <div className="w-8 h-8 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-[#E8EFEA] text-[#173D32] flex items-center justify-center shrink-0 border border-[#D8DFD9] group-hover:bg-[#173D32] group-hover:text-[#65E6B5] transition-all duration-300 shadow-2xs">
               <ShieldCheck className="w-5 h-5" />
             </div>
             <div>
-              <h4 className="text-sm font-serif font-bold text-[#202722] group-hover:text-[#173D32] transition-colors">{t.home.pillars.vettedTitle}</h4>
-              <p className="text-xs text-[#596A61] mt-1 leading-relaxed">
+              <h4 className="text-xs sm:text-sm font-serif font-bold text-[#202722] group-hover:text-[#173D32] transition-colors">{t.home.pillars.vettedTitle}</h4>
+              <p className="hidden sm:block text-xs text-[#596A61] mt-1 leading-relaxed">
                 {t.home.pillars.vettedDesc}
               </p>
             </div>
           </div>
 
-          <div className="group flex items-start gap-4 p-3.5 rounded-2xl hover:bg-[#F8F6F0] transition-all duration-300">
-            <div className="w-11 h-11 rounded-2xl bg-[#E8EFEA] text-[#173D32] flex items-center justify-center shrink-0 border border-[#D8DFD9] group-hover:bg-[#173D32] group-hover:text-[#65E6B5] transition-all duration-300 shadow-2xs">
+          <div className="group flex flex-col sm:flex-row items-start gap-2.5 sm:gap-4 p-2.5 sm:p-3.5 rounded-xl sm:rounded-2xl hover:bg-[#F8F6F0] transition-all duration-300">
+            <div className="w-8 h-8 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-[#E8EFEA] text-[#173D32] flex items-center justify-center shrink-0 border border-[#D8DFD9] group-hover:bg-[#173D32] group-hover:text-[#65E6B5] transition-all duration-300 shadow-2xs">
               <Lock className="w-5 h-5" />
             </div>
             <div>
-              <h4 className="text-sm font-serif font-bold text-[#202722] group-hover:text-[#173D32] transition-colors">{t.home.pillars.dateLockTitle}</h4>
-              <p className="text-xs text-[#596A61] mt-1 leading-relaxed">
+              <h4 className="text-xs sm:text-sm font-serif font-bold text-[#202722] group-hover:text-[#173D32] transition-colors">{t.home.pillars.dateLockTitle}</h4>
+              <p className="hidden sm:block text-xs text-[#596A61] mt-1 leading-relaxed">
                 {t.home.pillars.dateLockDesc}
               </p>
             </div>
           </div>
 
-          <div className="group flex items-start gap-4 p-3.5 rounded-2xl hover:bg-[#F8F6F0] transition-all duration-300">
-            <div className="w-11 h-11 rounded-2xl bg-[#E8EFEA] text-[#173D32] flex items-center justify-center shrink-0 border border-[#D8DFD9] group-hover:bg-[#173D32] group-hover:text-[#65E6B5] transition-all duration-300 shadow-2xs">
+          <div className="group flex flex-col sm:flex-row items-start gap-2.5 sm:gap-4 p-2.5 sm:p-3.5 rounded-xl sm:rounded-2xl hover:bg-[#F8F6F0] transition-all duration-300">
+            <div className="w-8 h-8 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-[#E8EFEA] text-[#173D32] flex items-center justify-center shrink-0 border border-[#D8DFD9] group-hover:bg-[#173D32] group-hover:text-[#65E6B5] transition-all duration-300 shadow-2xs">
               <Award className="w-5 h-5" />
             </div>
             <div>
-              <h4 className="text-sm font-serif font-bold text-[#202722] group-hover:text-[#173D32] transition-colors">{t.home.pillars.directHostTitle}</h4>
-              <p className="text-xs text-[#596A61] mt-1 leading-relaxed">
+              <h4 className="text-xs sm:text-sm font-serif font-bold text-[#202722] group-hover:text-[#173D32] transition-colors">{t.home.pillars.directHostTitle}</h4>
+              <p className="hidden sm:block text-xs text-[#596A61] mt-1 leading-relaxed">
                 {t.home.pillars.directHostDesc}
               </p>
             </div>
           </div>
 
-          <div className="group flex items-start gap-4 p-3.5 rounded-2xl hover:bg-[#F8F6F0] transition-all duration-300">
-            <div className="w-11 h-11 rounded-2xl bg-[#E8EFEA] text-[#173D32] flex items-center justify-center shrink-0 border border-[#D8DFD9] group-hover:bg-[#173D32] group-hover:text-amber-300 transition-all duration-300 shadow-2xs">
+          <div className="group flex flex-col sm:flex-row items-start gap-2.5 sm:gap-4 p-2.5 sm:p-3.5 rounded-xl sm:rounded-2xl hover:bg-[#F8F6F0] transition-all duration-300">
+            <div className="w-8 h-8 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-[#E8EFEA] text-[#173D32] flex items-center justify-center shrink-0 border border-[#D8DFD9] group-hover:bg-[#173D32] group-hover:text-amber-300 transition-all duration-300 shadow-2xs">
               <Sparkles className="w-5 h-5 text-amber-600 group-hover:text-amber-300" />
             </div>
             <div>
-              <h4 className="text-sm font-serif font-bold text-[#202722] group-hover:text-[#173D32] transition-colors">{t.home.pillars.transparentPricingTitle}</h4>
-              <p className="text-xs text-[#596A61] mt-1 leading-relaxed">
+              <h4 className="text-xs sm:text-sm font-serif font-bold text-[#202722] group-hover:text-[#173D32] transition-colors">{t.home.pillars.transparentPricingTitle}</h4>
+              <p className="hidden sm:block text-xs text-[#596A61] mt-1 leading-relaxed">
                 {t.home.pillars.transparentPricingDesc}
               </p>
             </div>
@@ -1413,7 +1413,7 @@ export default function HomePage() {
           </div>
 
           {/* Category Filter Tabs */}
-          <div className="flex flex-wrap items-center gap-1.5 bg-white p-1 rounded-full border border-[#D8DFD9] shadow-2xs">
+          <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none max-w-full bg-white p-1 rounded-full border border-[#D8DFD9] shadow-2xs">
             {t.home.featuredSection.tabs.map((tab) => (
               <button
                 key={tab.id}
@@ -1510,7 +1510,7 @@ export default function HomePage() {
           </div>
 
           {/* Experiences Grid with Automatic Smooth Sliding */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 relative z-10">
+          <div className="flex sm:grid sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5 overflow-x-auto sm:overflow-visible pb-3 sm:pb-0 scrollbar-none snap-x snap-mandatory relative z-10 -mx-2 px-2 sm:mx-0 sm:px-0">
             {experiencesList.map((exp, idx) => (
               <AutoSlideExperienceCard
                 key={exp.title}
@@ -1556,11 +1556,11 @@ export default function HomePage() {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="flex md:grid md:grid-cols-3 gap-4 sm:gap-6 overflow-x-auto md:overflow-visible pb-3 md:pb-0 scrollbar-none snap-x snap-mandatory -mx-2 px-2 sm:mx-0 sm:px-0">
           {travelerReviews.map((rev, idx) => (
             <div
               key={idx}
-              className="bg-white p-6 rounded-3xl border border-[#D8DFD9] shadow-sm hover:shadow-md transition-shadow space-y-4 flex flex-col justify-between"
+              className="bg-white p-5 sm:p-6 rounded-3xl border border-[#D8DFD9] shadow-sm hover:shadow-md transition-shadow space-y-4 flex flex-col justify-between min-w-[280px] md:min-w-0 snap-center shrink-0"
             >
               <div className="space-y-3">
                 <div className="flex items-center gap-1 text-amber-500">
