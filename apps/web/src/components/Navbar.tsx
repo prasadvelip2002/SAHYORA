@@ -163,11 +163,11 @@ export default function Navbar() {
                 <Heart className="w-4 h-4" />
               </Link>
 
-              {/* Sanctuary Wallet Icon Button (Clean icon matching Wishlist & Notifications) */}
+              {/* Sanctuary Wallet Icon Button (Clean icon matching Wishlist & Notifications, visible on sm+) */}
               <button
                 type="button"
                 onClick={openWallet}
-                className="w-8 h-8 text-[#596A61] hover:text-[#173D32] hover:bg-white rounded-full border border-transparent hover:border-[#DCE4DF] transition-all flex items-center justify-center shadow-none hover:shadow-2xs cursor-pointer relative"
+                className="w-8 h-8 text-[#596A61] hover:text-[#173D32] hover:bg-white rounded-full border border-transparent hover:border-[#DCE4DF] transition-all hidden sm:flex items-center justify-center shadow-none hover:shadow-2xs cursor-pointer relative shrink-0"
                 title={isKn ? "ಆವೋರ ನಿಸರ್ಗ ವಾಲೆಟ್" : "Aavora Sanctuary Wallet"}
               >
                 <Wallet className="w-4 h-4" />
@@ -193,15 +193,16 @@ export default function Navbar() {
                 <div className="relative group shrink-0">
                   <button
                     type="button"
-                    className="flex items-center gap-1.5 sm:gap-2 pl-1.5 pr-2.5 sm:pr-3 py-1 rounded-full border border-[#DCE4DF] bg-white hover:border-[#173D32] transition-all text-xs font-bold text-[#173D32] shadow-2xs hover:shadow-xs cursor-pointer shrink-0"
+                    className="flex items-center gap-1.5 p-0.5 sm:pl-1.5 sm:pr-2.5 sm:py-1 rounded-full border border-[#DCE4DF] bg-white hover:border-[#173D32] transition-all text-xs font-bold text-[#173D32] shadow-2xs hover:shadow-xs cursor-pointer shrink-0"
+                    title={user.fullName}
                   >
                     <div className="w-7 h-7 rounded-full bg-[#173D32] text-[#65E6B5] flex items-center justify-center text-xs font-serif font-black shadow-inner shrink-0">
                       {user.fullName.charAt(0).toUpperCase()}
                     </div>
-                    <span className="font-bold text-[#173D32] text-xs max-w-[75px] sm:max-w-[100px] truncate">
+                    <span className="hidden sm:inline-block font-bold text-[#173D32] text-xs max-w-[85px] sm:max-w-[100px] truncate">
                       {user.fullName.split(" ")[0]}
                     </span>
-                    <ChevronDown className="w-3.5 h-3.5 text-[#596A61] group-hover:rotate-180 transition-transform duration-200 shrink-0" />
+                    <ChevronDown className="hidden sm:inline-block w-3.5 h-3.5 text-[#596A61] group-hover:rotate-180 transition-transform duration-200 shrink-0" />
                   </button>
 
                   {/* Dropdown Menu */}
@@ -301,9 +302,9 @@ export default function Navbar() {
                   type="button"
                   suppressHydrationWarning
                   onClick={() => setIsAuthModalOpen(true)}
-                  className="hidden sm:inline-flex px-4.5 py-2 rounded-full bg-gradient-to-r from-[#173D32] to-[#244D3E] hover:from-[#244D3E] hover:to-[#2d6655] text-white text-xs font-bold tracking-wide shadow-sm hover:shadow-md btn-spring shimmer-hover transition-all"
+                  className="inline-flex items-center px-3 sm:px-4.5 py-1.5 sm:py-2 rounded-full bg-gradient-to-r from-[#173D32] to-[#244D3E] hover:from-[#244D3E] hover:to-[#2d6655] text-white text-[11px] sm:text-xs font-bold tracking-wide shadow-xs hover:shadow-md btn-spring shimmer-hover transition-all whitespace-nowrap shrink-0"
                 >
-                  <span suppressHydrationWarning>{t.nav.signIn}</span>
+                  <span suppressHydrationWarning>{language === "kn" ? "ಸೈನ್ ಅಪ್" : "Sign Up"}</span>
                 </button>
               )}
 

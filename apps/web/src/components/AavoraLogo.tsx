@@ -115,11 +115,11 @@ export default function AavoraLogo({
   const isLight = theme === "light";
 
   const sizeDimensions = {
-    xs: { mark: 26, text: "text-lg", sub: "text-[8px]" },
-    sm: { mark: 32, text: "text-xl", sub: "text-[9px]" },
-    md: { mark: 38, text: "text-2xl", sub: "text-[10px]" },
-    lg: { mark: 46, text: "text-3xl", sub: "text-xs" },
-    xl: { mark: 56, text: "text-4xl", sub: "text-sm" },
+    xs: { mark: 24, text: "text-base sm:text-lg", sub: "text-[8px]" },
+    sm: { mark: 30, text: "text-lg sm:text-xl", sub: "text-[9px]" },
+    md: { mark: 34, text: "text-xl sm:text-2xl", sub: "text-[10px]" },
+    lg: { mark: 44, text: "text-2xl sm:text-3xl", sub: "text-xs" },
+    xl: { mark: 54, text: "text-3xl sm:text-4xl", sub: "text-sm" },
   }[size];
 
   let language = "en";
@@ -131,7 +131,7 @@ export default function AavoraLogo({
   }
 
   const content = (
-    <div className={`inline-flex items-center gap-3 group select-none ${className}`}>
+    <div className={`inline-flex items-center gap-2 sm:gap-3 group select-none ${className}`}>
       {/* Custom Vector Mark */}
       <AavoraMark size={sizeDimensions.mark} theme={theme} />
 
