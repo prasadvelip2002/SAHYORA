@@ -414,10 +414,22 @@ export default function PropertyDetailPage({ params }: { params: Promise<{ slug:
       return;
     }
 
-    if (!property || !selectedUnit || !quote) return;
+    if (!property || !selectedUnit) return;
 
     setIsBookingSubmitting(true);
     try {
+      let activeQuote = quote;
+      if (!activeQuote) {
+        activeQuote = await calculateQuote({
+          propertyId: property.id,
+          unitId: selectedUnit.id,
+          checkIn,
+          checkOut,
+          guests,
+        });
+        setQuote(activeQuote);
+      }
+
       const booking = await createBooking({
         propertyId: property.id,
         unitId: selectedUnit.id,
@@ -438,7 +450,7 @@ export default function PropertyDetailPage({ params }: { params: Promise<{ slug:
         checkInDate: checkIn,
         checkOutDate: checkOut,
         guests,
-        totalAmount: quote.totalPayable,
+        totalAmount: activeQuote.totalPayable,
       });
     } catch (err: any) {
       alert(err.message || "Unable to complete reservation.");
@@ -857,7 +869,7 @@ export default function PropertyDetailPage({ params }: { params: Promise<{ slug:
               <form onSubmit={handleBookingSubmit} className="space-y-3">
                 <button
                   type="submit"
-                  disabled={isBookingSubmitting || !quote?.isAvailable}
+                  disabled={isBookingSubmitting}
                   className="w-full py-4 px-4 bg-gradient-to-r from-forest-green via-forest-light to-forest-green hover:from-forest-dark hover:to-forest-dark text-white font-serif font-bold text-sm rounded-2xl shadow-lg hover:shadow-xl transition-all flex items-center justify-center gap-2 disabled:opacity-50 btn-spring shimmer-hover cursor-pointer"
                 >
                   {isBookingSubmitting ? (

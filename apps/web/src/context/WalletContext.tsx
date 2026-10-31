@@ -31,62 +31,13 @@ interface WalletContextType {
   deductFunds: (amount: number, description: string, descriptionKn?: string) => Promise<boolean>;
 }
 
-const INITIAL_TRANSACTIONS: WalletTransaction[] = [
-  {
-    id: "tx-1",
-    type: "credit",
-    category: "cashback",
-    title: "Monsoon River Rafting Cashback",
-    titleKn: "ಮಳೆಗಾಲದ ರಿವರ್ ರಾಫ್ಟಿಂಗ್ ಕ್ಯಾಶ್‌ಬ್ಯಾಕ್",
-    description: "2% Instant cashback credited for Dandeli Rapid booking",
-    amount: 350,
-    date: "Today, 02:40 PM",
-    status: "completed",
-    referenceId: "AAV-CB-90214",
-  },
-  {
-    id: "tx-2",
-    type: "credit",
-    category: "topup",
-    title: "UPI Fast Top-Up",
-    titleKn: "ಯುಪಿಐ ತ್ವರಿತ ಟಾಪ್-ಅಪ್",
-    description: "Loaded via Google Pay (HDFC Bank ••4821)",
-    amount: 1500,
-    date: "Yesterday, 06:15 PM",
-    status: "completed",
-    referenceId: "AAV-TX-88301",
-  },
-  {
-    id: "tx-3",
-    type: "debit",
-    category: "booking",
-    title: "Devbagh Island Eco-Cottage Booking",
-    titleKn: "ದೇವಭಾಗ್ ಐಲ್ಯಾಂಡ್ ಇಕೋ-ಕಾಟೇಜ್ ಮುಂಗಡ",
-    description: "Advance lock deposit for 2 Nights stay",
-    amount: 2100,
-    date: "24 Oct 2026, 11:30 AM",
-    status: "completed",
-    referenceId: "AAV-BK-77412",
-  },
-  {
-    id: "tx-4",
-    type: "credit",
-    category: "refund",
-    title: "Sanctuary Welcome Bonus",
-    titleKn: "ಆವೋರ ಸ್ವಾಗತ ಬೋನಸ್",
-    description: "Welcome travel credits for verified Western Ghats explorer",
-    amount: 500,
-    date: "20 Oct 2026, 09:00 AM",
-    status: "completed",
-    referenceId: "AAV-WB-10023",
-  },
-];
+const INITIAL_TRANSACTIONS: WalletTransaction[] = [];
 
 const WalletContext = createContext<WalletContextType | undefined>(undefined);
 
 export function WalletProvider({ children }: { children: React.ReactNode }) {
-  const [balance, setBalance] = useState<number>(2500);
-  const [rewardCredits, setRewardCredits] = useState<number>(500);
+  const [balance, setBalance] = useState<number>(0);
+  const [rewardCredits, setRewardCredits] = useState<number>(0);
   const [transactions, setTransactions] = useState<WalletTransaction[]>(INITIAL_TRANSACTIONS);
   const [isWalletOpen, setIsWalletOpen] = useState<boolean>(false);
 
@@ -96,6 +47,14 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
       const saved = localStorage.getItem("aavora_wallet_data");
       if (saved) {
         const parsed = JSON.parse(saved);
+        // Clear old default 3000 demo balance (2500 cash + 500 bonus)
+        if (parsed.balance === 2500 && parsed.rewardCredits === 500) {
+          localStorage.removeItem("aavora_wallet_data");
+          setBalance(0);
+          setRewardCredits(0);
+          setTransactions([]);
+          return;
+        }
         if (typeof parsed.balance === "number") setBalance(parsed.balance);
         if (typeof parsed.rewardCredits === "number") setRewardCredits(parsed.rewardCredits);
         if (Array.isArray(parsed.transactions)) setTransactions(parsed.transactions);
