@@ -10,6 +10,12 @@ import {
   NotificationItem,
   OwnerDashboardStats
 } from "@/types";
+import {
+  FALLBACK_DESTINATIONS,
+  FALLBACK_CATEGORIES,
+  FALLBACK_SANCTUARIES,
+  getFallbackPropertyDetail
+} from "@/lib/fallbackData";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5183/api/v1";
 
@@ -58,13 +64,86 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
   return response.json();
 }
 
+// Helper: Filter seeded fallback sanctuaries when backend API is offline or on cloud preview
+function filterFallbackSanctuaries(params: SearchParams = {}) {
+  let list = [...FALLBACK_SANCTUARIES];
+
+  if (params.destination && params.destination.trim()) {
+    const d = params.destination.toLowerCase().trim();
+    list = list.filter(
+      (p) =>
+        p.destinationSlug.toLowerCase().includes(d) ||
+        p.destinationName.toLowerCase().includes(d) ||
+        d.includes(p.destinationSlug.toLowerCase())
+    );
+  }
+
+  if (params.category && params.category.trim() && params.category !== "all") {
+    const c = params.category.toLowerCase().trim();
+    list = list.filter(
+      (p) =>
+        p.categorySlug.toLowerCase().includes(c) ||
+        p.categoryName.toLowerCase().includes(c)
+    );
+  }
+
+  if (params.minPrice) {
+    list = list.filter((p) => p.startingPrice >= (params.minPrice || 0));
+  }
+
+  if (params.maxPrice) {
+    list = list.filter((p) => p.startingPrice <= (params.maxPrice || 999999));
+  }
+
+  if (params.instantOnly) {
+    list = list.filter((p) => p.isInstantBookable);
+  }
+
+  if (params.amenities) {
+    const required = params.amenities.split(",").map((a) => a.trim().toLowerCase());
+    list = list.filter((p) =>
+      required.every((req) =>
+        p.amenities.some((a) => a.toLowerCase().includes(req))
+      )
+    );
+  }
+
+  if (params.sortBy === "price_asc") {
+    list.sort((a, b) => a.startingPrice - b.startingPrice);
+  } else if (params.sortBy === "price_desc") {
+    list.sort((a, b) => b.startingPrice - a.startingPrice);
+  } else if (params.sortBy === "rating") {
+    list.sort((a, b) => b.averageRating - a.averageRating);
+  }
+
+  return {
+    total: list.length,
+    page: params.page || 1,
+    pageSize: params.pageSize || 60,
+    totalPages: 1,
+    items: list,
+  };
+}
+
 // --- Public Discovery ---
 export async function getDestinations(): Promise<Destination[]> {
-  return request<Destination[]>("/destinations");
+  try {
+    const res = await request<Destination[]>("/destinations");
+    if (res && res.length > 0) return res;
+    return FALLBACK_DESTINATIONS;
+  } catch {
+    return FALLBACK_DESTINATIONS;
+  }
 }
 
 export async function getCategories(): Promise<Category[]> {
-  return request<Category[]>("/categories");
+  try {
+    const res = await request<Category[]>("/categories");
+    if (res && res.length > 0) return res;
+    return FALLBACK_CATEGORIES;
+  } catch {
+    return FALLBACK_CATEGORIES;
+  }
 }
 
 export interface SearchParams {
@@ -103,11 +182,36 @@ export async function searchProperties(params: SearchParams = {}): Promise<{
   if (params.page) query.set("page", params.page.toString());
   if (params.pageSize) query.set("pageSize", params.pageSize.toString());
 
-  return request(`/properties?${query.toString()}`);
+  try {
+    const res = await request<{
+      total: number;
+      page: number;
+      pageSize: number;
+      totalPages: number;
+      items: PropertySummary[];
+    }>(`/properties?${query.toString()}`);
+
+    if (res && res.items && res.items.length > 0) {
+      return res;
+    }
+    return filterFallbackSanctuaries(params);
+  } catch {
+    return filterFallbackSanctuaries(params);
+  }
 }
 
 export async function getPropertyBySlug(slug: string): Promise<PropertyDetail> {
-  return request<PropertyDetail>(`/properties/${encodeURIComponent(slug)}`);
+  try {
+    const res = await request<PropertyDetail>(`/properties/${encodeURIComponent(slug)}`);
+    if (res && res.id) return res;
+    const fb = getFallbackPropertyDetail(slug);
+    if (fb) return fb;
+    throw new Error("Sanctuary not found");
+  } catch {
+    const fb = getFallbackPropertyDetail(slug);
+    if (fb) return fb;
+    throw new Error("Sanctuary not found");
+  }
 }
 
 // --- Auth ---
