@@ -133,7 +133,7 @@ export default function RazorpayModal({
 
     try {
       // Step 0: Check Aavora Wallet balance if chosen
-      if (selectedWallet === "aavora") {
+      if (activeTab === "wallet" && selectedWallet === "aavora") {
         if (totalBalance < booking.totalAmount) {
           throw new Error(
             `Insufficient Sanctuary Wallet balance (${formatPrice(totalBalance)}). Please top up your wallet or select UPI/Card.`
@@ -150,7 +150,7 @@ export default function RazorpayModal({
       await new Promise((r) => setTimeout(r, 1200));
 
       // Deduct from wallet if Aavora wallet was chosen
-      if (selectedWallet === "aavora") {
+      if (activeTab === "wallet" && selectedWallet === "aavora") {
         await deductFunds(booking.totalAmount, `Booking for ${booking.propertyName}`);
       }
 
