@@ -293,11 +293,11 @@ function ExploreContent() {
         </div>
 
         {/* MAIN LAYOUT: STICKY SIDEBAR + PROPERTY GRID */}
-        <div className={isFullWidth ? "block" : "grid grid-cols-1 lg:grid-cols-4 gap-8 items-start"}>
+        <div className={isFullWidth ? "block" : "flex flex-col lg:flex-row items-start gap-6 lg:gap-8"}>
           
           {/* DESKTOP STICKY SIDEBAR FILTERS (Pinned cleanly beside the long list of stays) */}
           {!isFullWidth && (
-            <aside className="hidden lg:block sticky top-24 self-start space-y-6 glass-panel p-6 sm:p-7 rounded-[32px] border border-white/90 shadow-sm max-h-[calc(100vh-6.5rem)] overflow-y-auto scrollbar-none">
+            <aside className="hidden lg:block w-72 xl:w-80 shrink-0 sticky top-24 self-start space-y-5 bg-white/95 backdrop-blur-md p-5 sm:p-6 rounded-[28px] border border-[#DCE4DF] shadow-[0_4px_24px_rgba(23,61,50,0.04)] max-h-[calc(100vh-6.5rem)] overflow-y-auto scrollbar-none">
               {/* Header with Clear All */}
               <div className="flex items-center justify-between pb-4 border-b border-sage-border/60">
                 <div className="flex items-center gap-2 font-bold text-sm text-forest-green">
@@ -333,71 +333,6 @@ function ExploreContent() {
                     </option>
                   ))}
                 </select>
-              </div>
-
-              {/* Quick Regional Destination Cards inside Sidebar */}
-              <div>
-                <label className="block text-[10px] font-black uppercase tracking-wider text-slate-muted mb-2">
-                  {language === "kn" ? "ಕರ್ನಾಟಕ ಮುಖ್ಯ ಕೇಂದ್ರಗಳು" : "Karnataka Launch Hubs"}
-                </label>
-                <div className="space-y-1.5">
-                  {[
-                    {
-                      slug: "joida",
-                      name: language === "kn" ? "ಜೋಯಿಡಾ" : "Joida",
-                      desc: language === "kn" ? "ಸೂಪಾ ನಿತ್ಯಹರಿದ್ವರ್ಣ ಅರಣ್ಯ" : "Supa Evergreen Canopy",
-                      count: 13,
-                    },
-                    {
-                      slug: "dandeli",
-                      name: language === "kn" ? "ದಾಂಡೇಲಿ" : "Dandeli",
-                      desc: language === "kn" ? "ಕಾಳಿ ರ‍್ಯಾಪಿಡ್ಸ್ & ತೇಗದ ಕಾಡು" : "Kali Rapids & Teak Forest",
-                      count: 12,
-                    },
-                    {
-                      slug: "gokarna",
-                      name: language === "kn" ? "ಗೋಕರ್ಣ" : "Gokarna",
-                      desc: language === "kn" ? "ಓಂ ಬೀಚ್ ಕಡಿದಾದ ಬೆಟ್ಟ" : "Om Beach Cliffside",
-                      count: 10,
-                    },
-                    {
-                      slug: "karwar",
-                      name: language === "kn" ? "ಕಾರವಾರ" : "Karwar",
-                      desc: language === "kn" ? "ಕೂರ್ಮಗಡ ದ್ವೀಪ & ಸಾಗರ ಕೊಲ್ಲಿ" : "Kurumgad Island & Bay",
-                      count: 8,
-                    },
-                  ].map((h) => {
-                    const active = destination.toLowerCase() === h.slug.toLowerCase();
-                    const displayCount = language === "kn" ? toKannadaDigits(h.count) : h.count;
-
-                    return (
-                      <button
-                        key={h.slug}
-                        type="button"
-                        onClick={() => handleDestinationChange(active ? "" : h.slug)}
-                        className={`w-full p-2.5 rounded-xl border text-left text-xs transition-all duration-300 hover:translate-x-1 flex items-center justify-between cursor-pointer ${
-                          active
-                            ? "bg-[#173D32] text-white border-[#173D32] shadow-xs"
-                            : "bg-white hover:bg-[#F2EFE9] border-sage-border/70 text-[#202722]"
-                        }`}
-                      >
-                        <div>
-                          <div className="font-bold">{h.name}</div>
-                          <div className={`text-[10px] ${active ? "text-emerald-200" : "text-slate-muted"}`}>
-                            {h.desc}
-                          </div>
-                        </div>
-                        <span
-                          className={`text-[10px] font-mono px-2 py-0.5 rounded-full ${
-                            active ? "bg-emerald-950 text-[#65E6B5]" : "bg-[#EBF1ED] text-forest-green"
-                          }`}
-                        >
-                          {displayCount}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
               </div>
 
               {/* Accommodation Category */}
@@ -567,7 +502,7 @@ function ExploreContent() {
           )}
 
           {/* PROPERTY GRID (Either 3 Columns beside sticky sidebar, OR 4 Columns full-width) */}
-          <main className={isFullWidth ? "w-full" : "lg:col-span-3 w-full"}>
+          <main className="flex-1 min-w-0 w-full">
             {/* Active Filter Chips */}
             {activeFiltersCount > 0 && (
               <div className="flex flex-wrap gap-2 items-center mb-6">
@@ -613,7 +548,7 @@ function ExploreContent() {
                 className={`grid gap-6 ${
                   isFullWidth
                     ? "grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4"
-                    : "grid-cols-1 md:grid-cols-2 xl:grid-cols-3"
+                    : "grid-cols-1 sm:grid-cols-2 xl:grid-cols-3"
                 }`}
               >
                 {[1, 2, 3, 4, 5, 6].map((i) => (
