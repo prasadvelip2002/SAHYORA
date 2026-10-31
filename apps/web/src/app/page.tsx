@@ -327,23 +327,24 @@ function AutoSlideExperienceCard({
     <div
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
-      className="bg-[#0A1B14]/80 backdrop-blur-md rounded-3xl overflow-hidden border border-white/10 hover:border-[#65E6B5]/60 hover:shadow-[0_22px_45px_-10px_rgba(101,230,181,0.15)] hover:-translate-y-2 flex flex-col justify-between group transition-all duration-500 shadow-md shimmer-hover min-w-[280px] sm:min-w-0 snap-center shrink-0"
+      className="bg-[#0A1B14]/80 backdrop-blur-md rounded-3xl overflow-hidden border border-white/10 hover:border-[#65E6B5]/60 hover:shadow-[0_22px_45px_-10px_rgba(101,230,181,0.15)] hover:-translate-y-2 flex flex-col justify-between group transition-all duration-500 shadow-md shimmer-hover w-[280px] sm:w-auto shrink-0 snap-center"
     >
-      <div className="relative aspect-[16/10] overflow-hidden select-none">
+      <div className="relative w-full h-44 sm:h-48 overflow-hidden select-none shrink-0" style={{ height: "180px" }}>
         {/* Sliding Images Track */}
         <div
           className="flex w-full h-full transition-transform duration-700 ease-in-out"
-          style={{ transform: `translateX(-${currentIdx * 100}%)` }}
+          style={{ transform: `translateX(-${currentIdx * 100}%)`, height: "180px" }}
         >
           {exp.images.map((img, i) => (
-            <div key={i} className="min-w-full h-full relative shrink-0">
+            <div key={i} className="min-w-full h-full relative shrink-0" style={{ height: "180px" }}>
               <img
                 src={img}
                 alt={`${exp.title} - ${i + 1}`}
                 className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+                style={{ height: "180px", maxHeight: "180px" }}
                 onError={(e) => {
                   (e.target as HTMLImageElement).src =
-                    "https://images.unsplash.com/photo-1530866495561-507c9faab2ed?auto=format&fit=crop&w=800&q=80";
+                    "https://images.unsplash.com/photo-1530866495561-507c9faab2ed?auto=format&fit=crop&w=800&h=500&q=80";
                 }}
               />
             </div>
@@ -1046,24 +1047,24 @@ export default function HomePage() {
 
   const experienceImagesGroup = [
     [
-      "https://images.unsplash.com/photo-1530866495561-507c9faab2ed?auto=format&fit=crop&w=800&q=80",
-      "https://images.unsplash.com/photo-1544551763-46a013bb70d5?auto=format&fit=crop&w=800&q=80",
-      "https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=800&q=80",
+      "https://images.unsplash.com/photo-1530866495561-507c9faab2ed?auto=format&fit=crop&w=800&h=500&q=80",
+      "https://images.unsplash.com/photo-1510312305653-8ed496efae75?auto=format&fit=crop&w=800&h=500&q=80",
+      "https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=800&h=500&q=80",
     ],
     [
-      "https://images.unsplash.com/photo-1544644181-1484b3fdfc62?auto=format&fit=crop&w=800&q=80",
-      "https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=800&q=80",
-      "https://images.unsplash.com/photo-1473448912268-2022ce9509d8?auto=format&fit=crop&w=800&q=80",
+      "https://images.unsplash.com/photo-1544644181-1484b3fdfc62?auto=format&fit=crop&w=800&h=500&q=80",
+      "https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=800&h=500&q=80",
+      "https://images.unsplash.com/photo-1473448912268-2022ce9509d8?auto=format&fit=crop&w=800&h=500&q=80",
     ],
     [
-      "https://images.unsplash.com/photo-1518780664697-55e3ad937233?auto=format&fit=crop&w=800&q=80",
-      "https://images.unsplash.com/photo-1441974231531-c6227db76b6e?auto=format&fit=crop&w=800&q=80",
-      "https://images.unsplash.com/photo-1522069169874-c58ec4b76be5?auto=format&fit=crop&w=800&q=80",
+      "https://images.unsplash.com/photo-1518780664697-55e3ad937233?auto=format&fit=crop&w=800&h=500&q=80",
+      "https://images.unsplash.com/photo-1441974231531-c6227db76b6e?auto=format&fit=crop&w=800&h=500&q=80",
+      "https://images.unsplash.com/photo-1522069169874-c58ec4b76be5?auto=format&fit=crop&w=800&h=500&q=80",
     ],
     [
-      "https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?auto=format&fit=crop&w=800&q=80",
-      "https://images.unsplash.com/photo-1476514525535-07fb3b4ae5f1?auto=format&fit=crop&w=800&q=80",
-      "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=800&q=80",
+      "https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?auto=format&fit=crop&w=800&h=500&q=80",
+      "https://images.unsplash.com/photo-1476514525535-07fb3b4ae5f1?auto=format&fit=crop&w=800&h=500&q=80",
+      "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=800&h=500&q=80",
     ],
   ];
 
