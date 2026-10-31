@@ -555,7 +555,7 @@ function TourCategoriesSlider({
   }, [centerIndex]);
 
   return (
-    <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full py-8">
+    <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full py-8 overflow-hidden">
       {/* Centered Cursive Subtitle & Serif Header */}
       <div className="text-center max-w-xl mx-auto mb-6 sm:mb-12 space-y-1.5">
         <span className="font-serif italic text-base sm:text-xl text-emerald-800 tracking-wide font-normal block">
@@ -574,7 +574,7 @@ function TourCategoriesSlider({
           type="button"
           onClick={handlePrev}
           aria-label="Previous Category"
-          className="absolute left-0 sm:left-2 top-1/2 -translate-y-1/2 z-30 w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-white/95 backdrop-blur-md shadow-md border border-[#D8DFD9] flex items-center justify-center text-[#173D32] hover:bg-[#173D32] hover:text-white transition-all active:scale-90 cursor-pointer"
+          className="hidden sm:flex absolute left-2 top-1/2 -translate-y-1/2 z-30 w-10 h-10 rounded-full bg-white/95 backdrop-blur-md shadow-md border border-[#D8DFD9] items-center justify-center text-[#173D32] hover:bg-[#173D32] hover:text-white transition-all active:scale-90 cursor-pointer"
         >
           <ChevronLeft className="w-4 h-4 sm:w-5 sm:h-5" />
         </button>
@@ -582,7 +582,7 @@ function TourCategoriesSlider({
           type="button"
           onClick={handleNext}
           aria-label="Next Category"
-          className="absolute right-0 sm:right-2 top-1/2 -translate-y-1/2 z-30 w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-white/95 backdrop-blur-md shadow-md border border-[#D8DFD9] flex items-center justify-center text-[#173D32] hover:bg-[#173D32] hover:text-white transition-all active:scale-90 cursor-pointer"
+          className="hidden sm:flex absolute right-2 top-1/2 -translate-y-1/2 z-30 w-10 h-10 rounded-full bg-white/95 backdrop-blur-md shadow-md border border-[#D8DFD9] items-center justify-center text-[#173D32] hover:bg-[#173D32] hover:text-white transition-all active:scale-90 cursor-pointer"
         >
           <ChevronRight className="w-4 h-4 sm:w-5 sm:h-5" />
         </button>
@@ -696,7 +696,7 @@ function TopDestinationsSpotlight({
   };
 
   return (
-    <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full py-8">
+    <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full py-8 overflow-hidden">
       {/* Header: Cursive Subtitle + Editorial Title + Destination Selector Pills */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-8 pb-4 border-b border-[#D8DFD9]/60">
         <div>
@@ -734,7 +734,7 @@ function TopDestinationsSpotlight({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
         
         {/* LEFT 8 COLS: BIG CINEMATIC MASTER STAGE */}
-        <div className="lg:col-span-8 relative rounded-[36px] overflow-hidden min-h-[460px] sm:min-h-[520px] flex flex-col justify-between p-6 sm:p-10 border border-white/20 shadow-2xl bg-[#0A1B14] group">
+        <div className="lg:col-span-8 relative rounded-[28px] sm:rounded-[36px] overflow-hidden min-h-[380px] sm:min-h-[520px] flex flex-col justify-between p-4 sm:p-10 border border-white/20 shadow-2xl bg-[#0A1B14] group">
           {/* Main Photos with Smooth Layered Cross-Fade Transition */}
           <div className="absolute inset-0 z-0 overflow-hidden">
             {activeDest.images.map((img, i) => (
@@ -1182,10 +1182,10 @@ export default function HomePage() {
       
       {/* 1. CINEMATIC VIDEO HERO SECTION */}
       <section className="relative px-3 sm:px-6 lg:px-8 max-w-7xl mx-auto w-full pt-2 sm:pt-6">
-        <div className="relative rounded-[28px] sm:rounded-[48px] overflow-hidden shadow-2xl border border-[#D8DFD9] min-h-[480px] sm:min-h-[640px]">
+        <div className="relative rounded-[28px] sm:rounded-[48px] shadow-2xl border border-[#D8DFD9] min-h-[460px] sm:min-h-[640px]">
           
           {/* === CINEMATIC VIDEO BACKGROUND === */}
-          <div className="absolute inset-0 z-0 hero-video-container">
+          <div className="absolute inset-0 z-0 rounded-[28px] sm:rounded-[48px] overflow-hidden hero-video-container">
             {/* Fallback poster image — always visible beneath video */}
             <div
               className="absolute inset-0 bg-cover bg-center"

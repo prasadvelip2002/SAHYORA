@@ -160,14 +160,14 @@ export default function SearchWidget({
         onSubmit={handleSearch}
         className="relative w-full bg-white/95 backdrop-blur-xl rounded-[28px] lg:rounded-full p-2 lg:p-2.5 border border-[#D8DFD9] shadow-[0_22px_50px_-12px_rgba(23,61,50,0.16)] transition-all duration-300 hover:border-[#173D32]/35"
       >
-        <div className="flex flex-col lg:flex-row items-stretch lg:items-center">
+        <div className="flex flex-col gap-2 lg:gap-0 lg:flex-row items-stretch lg:items-center">
           
           {/* ======================================================== */}
           {/* 1. DESTINATION SEGMENT */}
           {/* ======================================================== */}
           <div
             ref={destPickerRef}
-            className="relative flex-[1.6] px-4 lg:px-5 py-2.5 lg:py-3 rounded-[20px] lg:rounded-full hover:bg-[#F6F4ED] transition-colors duration-200 cursor-pointer group text-left min-w-0"
+            className="relative flex-[1.6] px-3.5 lg:px-5 py-2.5 lg:py-3 rounded-2xl lg:rounded-full bg-[#F8F6F0]/70 lg:bg-transparent border border-[#E2DED5] lg:border-none hover:bg-[#F6F4ED] transition-colors duration-200 cursor-pointer group text-left min-w-0"
             onClick={() => setShowDestSuggestions(true)}
           >
             <label className="block text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#596A61] group-hover:text-[#173D32] transition-colors mb-0.5 cursor-pointer">
@@ -201,7 +201,7 @@ export default function SearchWidget({
             {/* Quick Suggestions Dropdown */}
             {showDestSuggestions && (
               <div
-                className="absolute left-0 top-full mt-3 w-[330px] sm:w-[390px] max-w-[94vw] bg-white rounded-2xl shadow-[0_25px_60px_-15px_rgba(23,61,50,0.22)] border border-[#D8DFD9] p-3.5 z-50 animate-in fade-in zoom-in-95"
+                className="absolute left-0 top-full mt-2 w-[330px] sm:w-[390px] max-w-[94vw] bg-white rounded-2xl shadow-[0_25px_60px_-15px_rgba(23,61,50,0.22)] border border-[#D8DFD9] p-3.5 z-50 animate-in fade-in zoom-in-95"
                 onClick={(e) => e.stopPropagation()}
               >
                 <div className="flex items-center justify-between px-3 py-1.5 border-b border-[#E8EFEA] mb-1.5">
@@ -259,71 +259,72 @@ export default function SearchWidget({
           <div className="w-px h-8 bg-[#E2DED5] my-auto hidden lg:block shrink-0" />
 
           {/* ======================================================== */}
-          {/* 2. CHECK-IN DATE SEGMENT */}
+          {/* MOBILE 2-COL GRID FOR DATES (SIDE-BY-SIDE ON MOBILE) */}
           {/* ======================================================== */}
-          <div
-            className="relative flex-1 px-4 lg:px-5 py-2.5 lg:py-3 rounded-[20px] lg:rounded-full hover:bg-[#F6F4ED] transition-colors duration-200 cursor-pointer group/checkin text-left min-w-0"
-            onClick={() => checkInInputRef.current?.showPicker?.()}
-          >
-            <label className="block text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#596A61] group-hover/checkin:text-[#173D32] transition-colors mb-0.5 cursor-pointer">
-              {t.searchWidget.checkIn}
-            </label>
-            <div className="flex items-center gap-2">
-              <Calendar className="w-4 h-4 text-[#173D32] shrink-0" />
-              <span className="text-xs sm:text-sm font-bold text-[#173D32] whitespace-nowrap">
-                {formatDisplayDate(checkIn)}
-              </span>
-            </div>
-
-            {/* Invisible Native Date Input (covers the entire box for 100% native click/picker support) */}
-            <input
-              ref={checkInInputRef}
-              type="date"
-              value={checkIn}
-              min={todayStr}
-              onChange={(e) => handleCheckInChange(e.target.value)}
-              className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
-              title="Select Check-In Date"
-            />
-          </div>
-
-          {/* Hairline Divider */}
-          <div className="w-px h-8 bg-[#E2DED5] my-auto hidden lg:block shrink-0" />
-
-          {/* ======================================================== */}
-          {/* 3. CHECK-OUT DATE & NIGHTS PILL SEGMENT */}
-          {/* ======================================================== */}
-          <div
-            className="relative flex-[1.1] px-4 lg:px-5 py-2.5 lg:py-3 rounded-[20px] lg:rounded-full hover:bg-[#F6F4ED] transition-colors duration-200 cursor-pointer group/checkout text-left min-w-0"
-            onClick={() => checkOutInputRef.current?.showPicker?.()}
-          >
-            <div className="flex items-center justify-between gap-1 mb-0.5">
-              <label className="block text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#596A61] group-hover/checkout:text-[#173D32] transition-colors cursor-pointer">
-                {t.searchWidget.checkOut}
+          <div className="grid grid-cols-2 lg:contents gap-2 lg:gap-0">
+            {/* 2. CHECK-IN DATE SEGMENT */}
+            <div
+              className="relative flex-1 px-3.5 lg:px-5 py-2.5 lg:py-3 rounded-2xl lg:rounded-full bg-[#F8F6F0]/70 lg:bg-transparent border border-[#E2DED5] lg:border-none hover:bg-[#F6F4ED] transition-colors duration-200 cursor-pointer group/checkin text-left min-w-0"
+              onClick={() => checkInInputRef.current?.showPicker?.()}
+            >
+              <label className="block text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#596A61] group-hover/checkin:text-[#173D32] transition-colors mb-0.5 cursor-pointer">
+                {t.searchWidget.checkIn}
               </label>
-              {nightsCount > 0 && (
-                <span className="text-[9px] font-extrabold uppercase tracking-wider text-[#173D32] bg-[#E2EDE6] px-2 py-0.5 rounded-full shrink-0">
-                  {t.searchWidget.nights(nightsCount)}
+              <div className="flex items-center gap-1.5 sm:gap-2">
+                <Calendar className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#173D32] shrink-0" />
+                <span className="text-[11px] sm:text-sm font-bold text-[#173D32] whitespace-nowrap truncate">
+                  {formatDisplayDate(checkIn)}
                 </span>
-              )}
-            </div>
-            <div className="flex items-center gap-2">
-              <Calendar className="w-4 h-4 text-[#173D32] shrink-0" />
-              <span className="text-xs sm:text-sm font-bold text-[#173D32] whitespace-nowrap">
-                {formatDisplayDate(checkOut)}
-              </span>
+              </div>
+
+              {/* Native Date Input */}
+              <input
+                ref={checkInInputRef}
+                type="date"
+                value={checkIn}
+                min={todayStr}
+                onChange={(e) => handleCheckInChange(e.target.value)}
+                className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
+                title="Select Check-In Date"
+              />
             </div>
 
-            {/* Invisible Native Date Input (covers the entire box for 100% native click/picker support) */}
-            <input
-              ref={checkOutInputRef}
-              type="date"
-              value={checkOut}
-              min={checkIn || todayStr}
-              onChange={(e) => setCheckOut(e.target.value)}
-              className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
-              title="Select Check-Out Date"
-            />
+            {/* Hairline Divider */}
+            <div className="w-px h-8 bg-[#E2DED5] my-auto hidden lg:block shrink-0" />
+
+            {/* 3. CHECK-OUT DATE & NIGHTS PILL SEGMENT */}
+            <div
+              className="relative flex-[1.1] px-3.5 lg:px-5 py-2.5 lg:py-3 rounded-2xl lg:rounded-full bg-[#F8F6F0]/70 lg:bg-transparent border border-[#E2DED5] lg:border-none hover:bg-[#F6F4ED] transition-colors duration-200 cursor-pointer group/checkout text-left min-w-0"
+              onClick={() => checkOutInputRef.current?.showPicker?.()}
+            >
+              <div className="flex items-center justify-between gap-1 mb-0.5">
+                <label className="block text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#596A61] group-hover/checkout:text-[#173D32] transition-colors cursor-pointer">
+                  {t.searchWidget.checkOut}
+                </label>
+                {nightsCount > 0 && (
+                  <span className="text-[8px] sm:text-[9px] font-extrabold uppercase tracking-wider text-[#173D32] bg-[#E2EDE6] px-1.5 sm:px-2 py-0.5 rounded-full shrink-0">
+                    {t.searchWidget.nights(nightsCount)}
+                  </span>
+                )}
+              </div>
+              <div className="flex items-center gap-1.5 sm:gap-2">
+                <Calendar className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#173D32] shrink-0" />
+                <span className="text-[11px] sm:text-sm font-bold text-[#173D32] whitespace-nowrap truncate">
+                  {formatDisplayDate(checkOut)}
+                </span>
+              </div>
+
+              {/* Native Date Input */}
+              <input
+                ref={checkOutInputRef}
+                type="date"
+                value={checkOut}
+                min={checkIn || todayStr}
+                onChange={(e) => setCheckOut(e.target.value)}
+                className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
+                title="Select Check-Out Date"
+              />
+            </div>
           </div>
 
           {/* Hairline Divider */}
@@ -334,7 +335,7 @@ export default function SearchWidget({
           {/* ======================================================== */}
           <div
             ref={guestPickerRef}
-            className="relative flex-1 px-4 lg:px-5 py-2.5 lg:py-3 rounded-[20px] lg:rounded-full hover:bg-[#F6F4ED] transition-colors duration-200 cursor-pointer group/guests text-left min-w-0"
+            className="relative flex-1 px-3.5 lg:px-5 py-2.5 lg:py-3 rounded-2xl lg:rounded-full bg-[#F8F6F0]/70 lg:bg-transparent border border-[#E2DED5] lg:border-none hover:bg-[#F6F4ED] transition-colors duration-200 cursor-pointer group/guests text-left min-w-0"
             onClick={() => setShowGuestPicker(!showGuestPicker)}
           >
             <label className="block text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#596A61] group-hover/guests:text-[#173D32] transition-colors mb-0.5 cursor-pointer">
