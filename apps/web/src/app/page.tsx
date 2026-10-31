@@ -1562,27 +1562,31 @@ export default function HomePage() {
 
       {/* 4. FEATURED & RECOMMENDED STAYS (AUTHENTIC SEEDED DATA) */}
       <section id="stays-section" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full scroll-mt-24">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 sm:gap-4 mb-4 sm:mb-6">
           <div>
-            <span className="text-xs font-bold uppercase tracking-widest text-[#173D32] block mb-1">
-              {t.home.featuredSection.badge}
-            </span>
-            <h2 className="text-2xl sm:text-4xl font-serif font-black tracking-tight text-[#202722]">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#E8EFEA] border border-[#D8DFD9]/80 text-[10px] font-extrabold uppercase tracking-widest text-[#173D32] mb-2 shadow-2xs">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#173D32] animate-pulse" />
+              <span>{t.home.featuredSection.badge}</span>
+            </div>
+            <h2 className="text-xl sm:text-3xl lg:text-4xl font-serif font-black tracking-tight text-[#202722] leading-tight">
               {t.home.featuredSection.title}
             </h2>
+            <p className="block sm:hidden text-xs text-[#596A61] mt-1 font-normal">
+              {language === "kn" ? "ಸ್ವೈಪ್ ಮಾಡಿ ಪರಿಶೀಲಿಸಿ" : "Swipe horizontally to explore stays →"}
+            </p>
           </div>
 
-          {/* Category Filter Tabs */}
-          <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none max-w-full bg-white p-1 rounded-full border border-[#D8DFD9] shadow-2xs">
+          {/* Category Filter Tabs with horizontal smooth scrolling */}
+          <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none max-w-full py-1 -mx-1 px-1 sm:mx-0 sm:px-0">
             {t.home.featuredSection.tabs.map((tab) => (
               <button
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveCategory(tab.id)}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all ${
+                className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all ${
                   activeCategory === tab.id
                     ? "bg-[#173D32] text-white shadow-xs font-bold"
-                    : "text-[#596A61] hover:text-[#173D32] hover:bg-[#F8F6F0]"
+                    : "bg-white text-[#596A61] hover:text-[#173D32] border border-[#D8DFD9] hover:bg-[#F8F6F0]"
                 }`}
               >
                 {tab.label}
@@ -1591,13 +1595,13 @@ export default function HomePage() {
           </div>
         </div>
 
-        {/* Properties Grid */}
+        {/* Properties Grid / Horizontal Swipe Rail on Mobile */}
         {loading ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+          <div className="flex md:grid md:grid-cols-4 gap-4 sm:gap-6 overflow-x-auto md:overflow-visible pb-3 md:pb-0 scrollbar-none snap-x snap-mandatory -mx-4 px-4 sm:mx-0 sm:px-0">
             {[1, 2, 3, 4].map((i) => (
               <div
                 key={i}
-                className="bg-white rounded-3xl p-4 border border-[#D8DFD9] animate-pulse space-y-4"
+                className="w-[285px] sm:w-[320px] md:w-auto shrink-0 snap-start bg-white rounded-3xl p-4 border border-[#D8DFD9] animate-pulse space-y-4"
               >
                 <div className="aspect-[16/10] bg-[#E8EFEA] rounded-2xl" />
                 <div className="h-4 bg-[#E8EFEA] rounded w-3/4" />
@@ -1607,9 +1611,11 @@ export default function HomePage() {
             ))}
           </div>
         ) : filteredStays.length > 0 ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+          <div className="flex md:grid md:grid-cols-4 gap-4 sm:gap-6 overflow-x-auto md:overflow-visible pb-4 md:pb-0 scrollbar-none snap-x snap-mandatory -mx-4 px-4 sm:mx-0 sm:px-0">
             {filteredStays.slice(0, 4).map((property) => (
-              <PropertyCard key={property.id} property={property} />
+              <div key={property.id} className="w-[285px] sm:w-[320px] md:w-auto shrink-0 snap-start">
+                <PropertyCard property={property} />
+              </div>
             ))}
           </div>
         ) : (

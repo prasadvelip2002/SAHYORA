@@ -232,16 +232,16 @@ export default function PropertyCard({ property, isSavedInitial = false, querySt
         </div>
 
         {/* 2. Content Body */}
-        <div className="p-5 flex-1 flex flex-col justify-between space-y-3.5">
-          <div className="space-y-1.5">
+        <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between space-y-2.5 sm:space-y-3.5">
+          <div className="space-y-1 sm:space-y-1.5">
             <Link href={stayUrl} className="block group/link">
-              <h3 className="font-serif font-bold text-base text-[#173D32] group-hover/link:text-emerald-700 transition-colors line-clamp-1 leading-snug">
+              <h3 className="font-serif font-bold text-sm sm:text-base text-[#173D32] group-hover/link:text-emerald-700 transition-colors line-clamp-1 leading-snug">
                 {translatePropertyName(property.name, language)}
               </h3>
             </Link>
 
             {property.tagline && (
-              <p className="text-xs text-[#596A61] line-clamp-2 leading-relaxed font-light">
+              <p className="text-xs text-[#596A61] line-clamp-1 sm:line-clamp-2 leading-relaxed font-light">
                 {translatePropertyTagline(property.tagline, language)}
               </p>
             )}
@@ -270,7 +270,7 @@ export default function PropertyCard({ property, isSavedInitial = false, querySt
 
           {/* Amenities Micro-Tags */}
           {property.amenities && property.amenities.length > 0 && (
-            <div className="flex flex-wrap gap-1.5 pt-1 border-t border-[#D8DFD9]/60">
+            <div className="flex flex-wrap gap-1 sm:gap-1.5 pt-1 border-t border-[#D8DFD9]/60">
               {property.amenities.slice(0, 3).map((amenity, idx) => (
                 <span
                   key={idx}
@@ -288,13 +288,13 @@ export default function PropertyCard({ property, isSavedInitial = false, querySt
           )}
 
           {/* Pricing & CTA */}
-          <div className="flex items-end justify-between pt-3 border-t border-[#D8DFD9]/70">
+          <div className="flex items-end justify-between pt-2.5 sm:pt-3 border-t border-[#D8DFD9]/70">
             <div>
               <span className="text-[9px] font-bold uppercase tracking-wider text-[#596A61] block">
                 {t.propertyCard.startingRate}
               </span>
               <div className="flex items-baseline gap-1 mt-0.5">
-                <span className="text-2xl font-serif font-extrabold text-[#173D32] tracking-tight">
+                <span className="text-xl sm:text-2xl font-serif font-extrabold text-[#173D32] tracking-tight">
                   {formatPrice(property.startingPrice)}
                 </span>
                 <span className="text-xs text-[#596A61] font-medium">{t.propertyCard.perNight}</span>
@@ -303,7 +303,7 @@ export default function PropertyCard({ property, isSavedInitial = false, querySt
 
             <Link
               href={stayUrl}
-              className="btn-spring shimmer-hover px-4 py-2 rounded-full bg-gradient-to-r from-[#173D32] to-[#204e40] hover:from-[#204e40] hover:to-[#2d6655] text-white text-xs font-bold transition-all duration-300 shadow-xs hover:shadow-md flex items-center gap-1 group/btn"
+              className="btn-spring shimmer-hover px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-full bg-gradient-to-r from-[#173D32] to-[#204e40] hover:from-[#204e40] hover:to-[#2d6655] text-white text-[11px] sm:text-xs font-bold transition-all duration-300 shadow-xs hover:shadow-md flex items-center gap-1 group/btn"
             >
               <span>{t.propertyCard.exploreStay}</span>
               <ArrowUpRight className="w-3.5 h-3.5 group-hover/btn:translate-x-0.5 group-hover/btn:-translate-y-0.5 transition-transform duration-300" />
