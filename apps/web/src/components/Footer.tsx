@@ -6,8 +6,25 @@ import { useLanguage } from "@/context/LanguageContext";
 import { MapPin, ShieldCheck, Heart, Trees, Compass, Sparkles, Mail, Phone, Lock } from "lucide-react";
 import AavoraLogo from "@/components/AavoraLogo";
 
+import { useAuth } from "@/context/AuthContext";
+
 export default function Footer() {
   const { t, language, setLanguage } = useLanguage();
+  const { user } = useAuth();
+
+  // =========================================================================
+  // When signed in: footer is commented out / hidden so signed-in members have
+  // a clean app view.
+  // Before sign in: footer is fully visible for public visitors.
+  // (Code kept completely intact for future use).
+  // =========================================================================
+  if (user) {
+    /*
+     * Signed-in footer commented out for future use:
+     * <footer className="bg-[#0A1B14] ...">...</footer>
+     */
+    return null;
+  }
 
   return (
     <footer className="bg-[#0A1B14] text-[#E8E1D5] border-t border-[#173D32] pt-14 sm:pt-20 pb-28 md:pb-16 mt-16 sm:mt-24">
