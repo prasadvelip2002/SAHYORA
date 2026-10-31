@@ -43,7 +43,11 @@ import {
   Volume2,
   VolumeX,
   Play,
-  Pause
+  Pause,
+  Heart,
+  Search,
+  BedDouble,
+  Leaf
 } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -1077,10 +1081,265 @@ export default function HomePage() {
   const faqs = t.home.faqSection.items;
 
   return (
-    <div className="flex flex-col gap-10 sm:gap-24 pb-20 sm:pb-28 bg-[#F8F6F0]">
+    <div className="flex flex-col gap-6 md:gap-24 pb-20 sm:pb-28 bg-[#F8F6F0]">
       
-      {/* 1. CINEMATIC VIDEO HERO SECTION */}
-      <section className="relative px-3 sm:px-6 lg:px-8 max-w-7xl mx-auto w-full pt-2 sm:pt-6">
+      {/* ======================================================== */}
+      {/* MOBILE LUXURY DISCOVERY HERO (Matches User Reference Mockup) */}
+      {/* Visible only on Mobile (< md), Hidden on Desktop (md+) */}
+      {/* ======================================================== */}
+      <section className="block md:hidden px-4 pt-3 pb-1 space-y-4">
+        {/* Top Organic Nature Card with Landscape Mask & Typography */}
+        <div className="relative rounded-[28px] bg-white border border-[#D8DFD9]/80 shadow-[0_4px_20px_rgba(23,61,50,0.06)] p-5 overflow-hidden">
+          {/* Top-Right Curved Nature Graphic with Smooth Ivory Gradient Blends */}
+          <div className="absolute top-0 right-0 w-[56%] h-[190px] pointer-events-none overflow-hidden select-none">
+            <img
+              src="https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1000&q=80"
+              alt="Extraordinary Nature"
+              className="w-full h-full object-cover object-right-top rounded-bl-[70px]"
+            />
+            <div className="absolute inset-0 bg-gradient-to-r from-white via-white/20 to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-t from-white via-transparent to-transparent" />
+          </div>
+
+          {/* Left Hero Titles */}
+          <div className="relative z-10 max-w-[210px] space-y-1">
+            <span className="font-serif italic text-2xl text-[#1E3F35] font-light leading-none block">
+              {language === "kn" ? "ಅನ್ವೇಷಿಸಿ" : "Explore the"}
+            </span>
+            <h1 className="font-serif text-3xl font-extrabold text-[#173D32] tracking-tight leading-none">
+              {language === "kn" ? "ಅದ್ಭುತ ಲೋಕ" : "Extraordinary"}
+            </h1>
+            <p className="text-[11px] text-[#526358] font-normal leading-relaxed pt-1">
+              {language === "kn"
+                ? "ಪ್ರಕೃತಿಯ ಸೌಂದರ್ಯವನ್ನು ಪ್ರತಿ ಹೆಜ್ಜೆಯಲ್ಲೂ ಅನುಭವಿಸಿ."
+                : "Discover India's natural beauty, one journey at a time."}
+            </p>
+          </div>
+
+          {/* Single-Pill Deep Emerald Search Capsule */}
+          <div className="relative z-10 pt-4">
+            <Link
+              href="/explore"
+              className="w-full bg-[#173D32] hover:bg-[#1E4D3E] text-white rounded-full pl-4 pr-1.5 py-1.5 flex items-center justify-between shadow-lg shadow-[#173D32]/15 border border-[#173D32] transition-all group"
+            >
+              <div className="flex items-center gap-2.5">
+                <Search className="w-4 h-4 text-white/70 group-hover:text-[#65E6B5] transition-colors shrink-0" />
+                <span className="text-xs font-medium text-white/85 tracking-wide">
+                  {language === "kn" ? "ನಿಸರ್ಗಧಾಮಗಳು, ವಾಸ್ತವ್ಯಗಳನ್ನು ಹುಡುಕಿ..." : "Search sanctuaries, stays..."}
+                </span>
+              </div>
+              <div className="w-8 h-8 rounded-full bg-white text-[#173D32] flex items-center justify-center shrink-0 shadow-sm group-hover:bg-[#65E6B5] transition-colors">
+                <ArrowRight className="w-3.5 h-3.5" />
+              </div>
+            </Link>
+          </div>
+
+          {/* 4 Soft Sage Category Quick-Nav Pills */}
+          <div className="relative z-10 grid grid-cols-4 gap-2 pt-3">
+            <Link
+              href="/explore"
+              className="bg-[#E8EFEA] hover:bg-[#DFEAE2] rounded-2xl py-2.5 px-1 flex flex-col items-center justify-center text-center transition-all border border-[#D8DFD9]/60 shadow-2xs group"
+            >
+              <div className="text-[#173D32] group-hover:scale-110 transition-transform">
+                <Leaf className="w-5 h-5" />
+              </div>
+              <span className="text-[11px] font-bold text-[#173D32] mt-1.5 leading-tight">
+                {language === "kn" ? "ಧಾಮಗಳು" : "Sanctuaries"}
+              </span>
+            </Link>
+
+            <Link
+              href="/explore?category=homestay"
+              className="bg-[#E8EFEA] hover:bg-[#DFEAE2] rounded-2xl py-2.5 px-1 flex flex-col items-center justify-center text-center transition-all border border-[#D8DFD9]/60 shadow-2xs group"
+            >
+              <div className="text-[#173D32] group-hover:scale-110 transition-transform">
+                <BedDouble className="w-5 h-5" />
+              </div>
+              <span className="text-[11px] font-bold text-[#173D32] mt-1.5 leading-tight">
+                {language === "kn" ? "ವಾಸ್ತವ್ಯಗಳು" : "Stays"}
+              </span>
+            </Link>
+
+            <Link
+              href="/activities"
+              className="bg-[#E8EFEA] hover:bg-[#DFEAE2] rounded-2xl py-2.5 px-1 flex flex-col items-center justify-center text-center transition-all border border-[#D8DFD9]/60 shadow-2xs group"
+            >
+              <div className="text-[#173D32] group-hover:scale-110 transition-transform">
+                <Waves className="w-5 h-5" />
+              </div>
+              <span className="text-[11px] font-bold text-[#173D32] mt-1.5 leading-tight">
+                {language === "kn" ? "ತಾಣಗಳು" : "Nature Spots"}
+              </span>
+            </Link>
+
+            <Link
+              href="/destinations/joida"
+              className="bg-[#E8EFEA] hover:bg-[#DFEAE2] rounded-2xl py-2.5 px-1 flex flex-col items-center justify-center text-center transition-all border border-[#D8DFD9]/60 shadow-2xs group"
+            >
+              <div className="text-[#173D32] group-hover:scale-110 transition-transform">
+                <Compass className="w-5 h-5" />
+              </div>
+              <span className="text-[11px] font-bold text-[#173D32] mt-1.5 leading-tight">
+                {language === "kn" ? "ಇನ್ನಷ್ಟು" : "Explore More"}
+              </span>
+            </Link>
+          </div>
+        </div>
+
+        {/* Popular Destinations Swipe Section */}
+        <div className="pt-2 space-y-2.5">
+          <div className="flex items-center justify-between">
+            <h2 className="font-serif font-bold text-lg text-[#173D32] flex items-center gap-1.5">
+              <span className="text-sm font-light text-[#526358]">—</span>
+              <span>{language === "kn" ? "ಜನಪ್ರಿಯ ತಾಣಗಳು" : "Popular Destinations"}</span>
+            </h2>
+            <Link
+              href="/explore"
+              className="text-xs font-bold text-[#173D32] hover:text-emerald-700 flex items-center gap-1 transition-colors"
+            >
+              <span>{language === "kn" ? "ಎಲ್ಲವನ್ನೂ ನೋಡಿ" : "View All"}</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+
+          {/* Horizontal Snap Scrollable Track */}
+          <div className="flex items-center gap-3 overflow-x-auto scrollbar-none -mx-4 px-4 pb-1 snap-x snap-mandatory">
+            {/* 1. Karwar - Turtle Reef */}
+            <Link
+              href="/destinations/karwar"
+              className="relative shrink-0 w-[240px] aspect-[16/11] rounded-[22px] overflow-hidden shadow-md snap-start group"
+            >
+              <img
+                src="https://images.unsplash.com/photo-1544551763-46a013bb70d5?auto=format&fit=crop&w=800&q=80"
+                alt="Karwar Sea Turtle"
+                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-black/10" />
+              <div className="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between">
+                <span className="bg-white/95 backdrop-blur-md text-[#173D32] text-[10px] font-bold px-2.5 py-1 rounded-full shadow-xs">
+                  Resorts
+                </span>
+                <div className="w-7 h-7 rounded-full bg-black/30 backdrop-blur-md text-white flex items-center justify-center">
+                  <Heart className="w-3.5 h-3.5 text-white fill-transparent" />
+                </div>
+              </div>
+              <div className="absolute bottom-2.5 left-2.5 text-white font-bold text-xs flex items-center gap-1 drop-shadow-md">
+                <MapPin className="w-3.5 h-3.5 text-[#65E6B5]" />
+                <span>Karwar, Karnataka</span>
+              </div>
+            </Link>
+
+            {/* 2. Gokarna - Sunset Palm Beach */}
+            <Link
+              href="/destinations/gokarna"
+              className="relative shrink-0 w-[240px] aspect-[16/11] rounded-[22px] overflow-hidden shadow-md snap-start group"
+            >
+              <img
+                src="https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=800&q=80"
+                alt="Gokarna Beach Sunset"
+                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-black/10" />
+              <div className="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between">
+                <span className="bg-white/95 backdrop-blur-md text-[#173D32] text-[10px] font-bold px-2.5 py-1 rounded-full shadow-xs">
+                  Stays
+                </span>
+                <div className="w-7 h-7 rounded-full bg-black/30 backdrop-blur-md text-white flex items-center justify-center">
+                  <Heart className="w-3.5 h-3.5 text-white fill-transparent" />
+                </div>
+              </div>
+              <div className="absolute bottom-2.5 left-2.5 text-white font-bold text-xs flex items-center gap-1 drop-shadow-md">
+                <MapPin className="w-3.5 h-3.5 text-[#65E6B5]" />
+                <span>Gokarna, Karnataka</span>
+              </div>
+            </Link>
+
+            {/* 3. Dandeli - River Rapids & Wilderness */}
+            <Link
+              href="/destinations/dandeli"
+              className="relative shrink-0 w-[240px] aspect-[16/11] rounded-[22px] overflow-hidden shadow-md snap-start group"
+            >
+              <img
+                src="https://images.unsplash.com/photo-1518780664697-55e3ad937233?auto=format&fit=crop&w=800&q=80"
+                alt="Dandeli Rainforest Rapids"
+                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-black/10" />
+              <div className="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between">
+                <span className="bg-white/95 backdrop-blur-md text-[#173D32] text-[10px] font-bold px-2.5 py-1 rounded-full shadow-xs">
+                  Adventure
+                </span>
+                <div className="w-7 h-7 rounded-full bg-black/30 backdrop-blur-md text-white flex items-center justify-center">
+                  <Heart className="w-3.5 h-3.5 text-white fill-transparent" />
+                </div>
+              </div>
+              <div className="absolute bottom-2.5 left-2.5 text-white font-bold text-xs flex items-center gap-1 drop-shadow-md">
+                <MapPin className="w-3.5 h-3.5 text-[#65E6B5]" />
+                <span>Dandeli, Karnataka</span>
+              </div>
+            </Link>
+
+            {/* 4. Joida - Misty Mountain Canopy */}
+            <Link
+              href="/destinations/joida"
+              className="relative shrink-0 w-[240px] aspect-[16/11] rounded-[22px] overflow-hidden shadow-md snap-start group"
+            >
+              <img
+                src="https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=800&q=80"
+                alt="Joida Sanctuaries"
+                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-black/10" />
+              <div className="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between">
+                <span className="bg-white/95 backdrop-blur-md text-[#173D32] text-[10px] font-bold px-2.5 py-1 rounded-full shadow-xs">
+                  Sanctuaries
+                </span>
+                <div className="w-7 h-7 rounded-full bg-black/30 backdrop-blur-md text-white flex items-center justify-center">
+                  <Heart className="w-3.5 h-3.5 text-white fill-transparent" />
+                </div>
+              </div>
+              <div className="absolute bottom-2.5 left-2.5 text-white font-bold text-xs flex items-center gap-1 drop-shadow-md">
+                <MapPin className="w-3.5 h-3.5 text-[#65E6B5]" />
+                <span>Joida, Karnataka</span>
+              </div>
+            </Link>
+          </div>
+        </div>
+
+        {/* Plan Your Next Getaway Banner */}
+        <Link
+          href="/explore"
+          className="relative block bg-[#E8EFEA] hover:bg-[#DFEAE2] rounded-[22px] p-3.5 border border-[#D8DFD9]/80 overflow-hidden shadow-2xs transition-all group"
+        >
+          <div className="absolute -right-3 -bottom-3 text-[#173D32]/10 pointer-events-none transform rotate-12">
+            <Leaf className="w-24 h-24" />
+          </div>
+
+          <div className="relative z-10 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-full bg-white/90 text-[#173D32] flex items-center justify-center shrink-0 shadow-2xs group-hover:bg-[#173D32] group-hover:text-[#65E6B5] transition-colors">
+                <Leaf className="w-4 h-4" />
+              </div>
+              <div>
+                <h3 className="font-serif font-bold text-sm text-[#173D32] leading-tight">
+                  {language === "kn" ? "ನಿಮ್ಮ ಮುಂದಿನ ರಜೆಯನ್ನು ಯೋಜಿಸಿ" : "Plan Your Next Getaway"}
+                </h3>
+                <p className="text-[11px] text-[#526358] font-normal mt-0.5">
+                  {language === "kn"
+                    ? "ಶಾಂತ ಪರಿಸರ. ಅವಿಸ್ಮರಣೀಯ ಅನುಭವಗಳು."
+                    : "Serene places. Unforgettable experiences."}
+                </p>
+              </div>
+            </div>
+            <div className="w-7 h-7 rounded-full bg-[#173D32] text-white flex items-center justify-center shrink-0 shadow-sm group-hover:bg-[#1E4D3E] group-hover:scale-105 transition-all">
+              <ArrowRight className="w-3 h-3" />
+            </div>
+          </div>
+        </Link>
+      </section>
+
+      {/* 1. CINEMATIC VIDEO HERO SECTION (DESKTOP) */}
+      <section className="hidden md:block relative px-3 sm:px-6 lg:px-8 max-w-7xl mx-auto w-full pt-2 sm:pt-6">
         <div className="relative rounded-[28px] sm:rounded-[48px] shadow-2xl border border-[#D8DFD9] min-h-[460px] sm:min-h-[640px]">
           
           {/* === CINEMATIC VIDEO BACKGROUND === */}
@@ -1240,7 +1499,7 @@ export default function HomePage() {
       </section>
 
       {/* 2. THE AAVORA TRUST & ASSURANCE PILLARS */}
-      <section className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 w-full -mt-8 sm:-mt-12 relative z-20">
+      <section className="hidden md:block max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 w-full -mt-8 sm:-mt-12 relative z-20">
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 p-3.5 sm:p-7 bg-white/95 backdrop-blur-md rounded-[24px] sm:rounded-[32px] border border-[#D8DFD9]/80 shadow-[0_20px_45px_rgba(23,61,50,0.08)]">
           
           <div className="group flex flex-col sm:flex-row items-start gap-2.5 sm:gap-4 p-2.5 sm:p-4 rounded-xl sm:rounded-2xl hover:bg-[#F8F6F0] hover:-translate-y-1 transition-all duration-300 border border-transparent hover:border-[#173D32]/10">
@@ -1294,10 +1553,12 @@ export default function HomePage() {
       </section>
 
       {/* 3. POPULAR DISCOVERY CATEGORIES (INTERACTIVE SLIDER) */}
-      <TourCategoriesSlider
-        categories={discoveryCategories}
-        isKn={language === "kn"}
-      />
+      <div className="hidden md:block">
+        <TourCategoriesSlider
+          categories={discoveryCategories}
+          isKn={language === "kn"}
+        />
+      </div>
 
       {/* 4. FEATURED & RECOMMENDED STAYS (AUTHENTIC SEEDED DATA) */}
       <section id="stays-section" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full scroll-mt-24">
@@ -1382,11 +1643,13 @@ export default function HomePage() {
       </section>
 
       {/* 5. TOP REGIONAL SANCTUARIES (CINEMATIC SPOTLIGHT & RAIL) */}
-      <TopDestinationsSpotlight
-        destinations={destinationsShowcase}
-        exploreLabel={t.home.destinationsSection.exploreBtn}
-        isKn={language === "kn"}
-      />
+      <div className="hidden md:block">
+        <TopDestinationsSpotlight
+          destinations={destinationsShowcase}
+          exploreLabel={t.home.destinationsSection.exploreBtn}
+          isKn={language === "kn"}
+        />
+      </div>
 
       {/* 6. UNIQUE LOCAL EXPERIENCES (KALI RIVER & RAINFOREST) */}
       <section id="experiences" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full scroll-mt-24">
