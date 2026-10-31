@@ -293,6 +293,89 @@ function ExploreContent() {
               </button>
             );
           })}
+                </div>
+
+        {/* MOBILE QUICK FILTER CHIPS (Instant, Price Presets, Filters Button) */}
+        <div className="lg:hidden flex items-center gap-2 overflow-x-auto scrollbar-none py-1 -mx-4 px-4">
+          <button
+            type="button"
+            onClick={() => setIsMobileFilterOpen(true)}
+            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-sage-border bg-white font-bold text-xs text-forest-green shadow-2xs whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5 text-emerald-700" />
+            <span>{t.explorePage.filters} {activeFiltersCount > 0 ? `(${activeFiltersCount})` : ""}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setInstantOnly(!instantOnly)}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap shrink-0 transition-all border cursor-pointer ${
+              instantOnly
+                ? "bg-amber-500/20 border-amber-600 text-amber-950 font-extrabold"
+                : "bg-white border-sage-border text-[#596A61] hover:text-[#173D32]"
+            }`}
+          >
+            <Zap className={`w-3.5 h-3.5 ${instantOnly ? "text-amber-600 fill-current" : "text-amber-500"}`} />
+            <span>{t.explorePage.instantBookingOnly}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              if (!minPrice && maxPrice === 3000) {
+                setMaxPrice(undefined);
+              } else {
+                setMinPrice(undefined);
+                setMaxPrice(3000);
+              }
+            }}
+            className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap shrink-0 transition-all border cursor-pointer ${
+              !minPrice && maxPrice === 3000
+                ? "bg-[#173D32] text-white border-[#173D32]"
+                : "bg-white border-sage-border text-[#596A61] hover:text-[#173D32]"
+            }`}
+          >
+            {language === "kn" ? "< ₹೩k" : "< ₹3k"}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              if (minPrice === 3000 && maxPrice === 6000) {
+                setMinPrice(undefined);
+                setMaxPrice(undefined);
+              } else {
+                setMinPrice(3000);
+                setMaxPrice(6000);
+              }
+            }}
+            className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap shrink-0 transition-all border cursor-pointer ${
+              minPrice === 3000 && maxPrice === 6000
+                ? "bg-[#173D32] text-white border-[#173D32]"
+                : "bg-white border-sage-border text-[#596A61] hover:text-[#173D32]"
+            }`}
+          >
+            {language === "kn" ? "₹೩k - ೬k" : "₹3k - 6k"}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              if (minPrice === 6000 && !maxPrice) {
+                setMinPrice(undefined);
+              } else {
+                setMinPrice(6000);
+                setMaxPrice(undefined);
+              }
+            }}
+            className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap shrink-0 transition-all border cursor-pointer ${
+              minPrice === 6000 && !maxPrice
+                ? "bg-[#173D32] text-white border-[#173D32]"
+                : "bg-white border-sage-border text-[#596A61] hover:text-[#173D32]"
+            }`}
+          >
+            {language === "kn" ? "₹೬k+" : "₹6k+"}
+          </button>
         </div>
 
         {/* MAIN LAYOUT: STICKY SIDEBAR + PROPERTY GRID */}
@@ -601,54 +684,222 @@ function ExploreContent() {
 
         {/* Mobile Filters Bottom Sheet */}
         {isMobileFilterOpen && (
-          <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-forest-dark/40 backdrop-blur-md p-0 sm:p-4">
-            <div className="glass-panel bg-white/95 w-full max-w-md rounded-t-[32px] sm:rounded-[32px] p-7 max-h-[85vh] overflow-y-auto space-y-5 border border-white/80 shadow-2xl animate-in slide-in-from-bottom">
-              <div className="flex items-center justify-between pb-3 border-b border-sage-border/60">
-                <h3 className="text-lg font-serif font-bold text-forest-green">{t.explorePage.refineSearch}</h3>
-                <button
-                  type="button"
-                  onClick={() => setIsMobileFilterOpen(false)}
-                  className="p-1 rounded-full text-slate-muted hover:bg-forest-green/10"
-                >
-                  <X className="w-5 h-5" />
-                </button>
+          <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-sm p-0 sm:p-4 animate-in fade-in duration-200">
+            <div className="bg-white w-full max-w-lg rounded-t-[32px] sm:rounded-[32px] p-6 max-h-[88vh] overflow-y-auto space-y-5 border border-sage-border/80 shadow-2xl animate-in slide-in-from-bottom duration-300">
+              
+              {/* Header with Title, Clear All, and Close */}
+              <div className="flex items-center justify-between pb-3 border-b border-sage-border/60 sticky top-0 bg-white z-10 -mt-2 pt-2">
+                <div className="flex items-center gap-2 font-bold text-base text-forest-green">
+                  <Filter className="w-4 h-4 text-emerald-700" />
+                  <h3 className="font-serif font-black">{t.explorePage.refineSearch}</h3>
+                </div>
+                <div className="flex items-center gap-3">
+                  {activeFiltersCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={handleResetFilters}
+                      className="text-xs text-rose-600 hover:underline flex items-center gap-1 font-semibold cursor-pointer"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      {t.explorePage.clearAll}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setIsMobileFilterOpen(false)}
+                    className="p-1.5 rounded-full text-slate-muted hover:bg-forest-green/10 transition-colors cursor-pointer"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
               </div>
 
+              {/* Destination Dropdown */}
               <div>
-                <label className="block text-xs font-bold text-charcoal mb-1">{t.explorePage.destinationFilter}</label>
+                <label className="block text-[11px] font-black uppercase tracking-wider text-slate-muted mb-1.5">
+                  {t.explorePage.destinationFilter}
+                </label>
                 <select
                   value={destination}
                   onChange={(e) => handleDestinationChange(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-sage-border bg-white text-xs font-bold"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-sage-border bg-white text-xs font-bold text-forest-green focus:outline-none focus:ring-2 focus:ring-forest-green/20"
                 >
                   <option value="">{t.explorePage.allDestinations}</option>
                   {destinations.map((d) => (
-                    <option key={d.id} value={d.slug}>{translateDestination(d.name, language)}</option>
+                    <option key={d.id} value={d.slug}>
+                      {translateDestination(d.name, language)} ({translateDestination(d.district, language)})
+                    </option>
                   ))}
                 </select>
               </div>
 
+              {/* Accommodation Category */}
               <div>
-                <label className="block text-xs font-bold text-charcoal mb-1">{t.explorePage.categoryFilter}</label>
+                <label className="block text-[11px] font-black uppercase tracking-wider text-slate-muted mb-1.5">
+                  {t.explorePage.categoryFilter}
+                </label>
                 <select
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-sage-border bg-white text-xs font-bold"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-sage-border bg-white text-xs font-bold text-forest-green focus:outline-none focus:ring-2 focus:ring-forest-green/20"
                 >
                   <option value="">{t.explorePage.allCategories}</option>
                   {categories.map((c) => (
-                    <option key={c.id} value={c.slug}>{translateCategory(c.name, language)}</option>
+                    <option key={c.id} value={c.slug}>
+                      {translateCategory(c.name, language)}
+                    </option>
                   ))}
                 </select>
               </div>
 
-              <button
-                type="button"
-                onClick={() => setIsMobileFilterOpen(false)}
-                className="w-full py-3.5 bg-forest-green text-white font-bold text-xs rounded-full shadow-md hover:bg-forest-dark"
-              >
-                {t.explorePage.showingResults(total)}
-              </button>
+              {/* Instant Booking Only Toggle */}
+              <div>
+                <button
+                  type="button"
+                  onClick={() => setInstantOnly(!instantOnly)}
+                  className={`w-full flex items-center justify-between p-3 rounded-xl border transition-all text-xs font-bold cursor-pointer ${
+                    instantOnly
+                      ? "bg-amber-500/15 border-amber-500/40 text-amber-950 shadow-xs"
+                      : "bg-[#F8F6F0] border-sage-border text-slate-muted hover:border-forest-green/40"
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5">
+                    <Zap className="w-4 h-4 text-amber-600 fill-current" />
+                    <span className="text-xs font-extrabold text-[#173D32]">
+                      {t.explorePage.instantBookingOnly}
+                    </span>
+                  </div>
+                  <div
+                    className={`w-5 h-5 rounded-md flex items-center justify-center border transition-all ${
+                      instantOnly ? "bg-amber-600 border-amber-600 text-white" : "border-sage-border bg-white"
+                    }`}
+                  >
+                    {instantOnly && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+                  </div>
+                </button>
+              </div>
+
+              {/* Price Range (per night) & Quick Presets */}
+              <div className="space-y-2 pt-1 border-t border-sage-border/60">
+                <div className="flex items-center justify-between">
+                  <label className="text-[11px] font-black uppercase tracking-wider text-slate-muted">
+                    {t.explorePage.priceRange}
+                  </label>
+                  {(minPrice || maxPrice) && (
+                    <button
+                      type="button"
+                      onClick={() => { setMinPrice(undefined); setMaxPrice(undefined); }}
+                      className="text-[11px] text-rose-600 hover:underline font-semibold cursor-pointer"
+                    >
+                      Reset
+                    </button>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div className="relative">
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-muted font-bold">₹</span>
+                    <input
+                      type="number"
+                      placeholder="Min"
+                      value={minPrice || ""}
+                      onChange={(e) => setMinPrice(e.target.value ? Number(e.target.value) : undefined)}
+                      className="w-full pl-7 pr-3 py-2 rounded-xl border border-sage-border text-xs font-medium bg-white text-charcoal focus:outline-none focus:ring-2 focus:ring-forest-green/20"
+                    />
+                  </div>
+                  <div className="relative">
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-muted font-bold">₹</span>
+                    <input
+                      type="number"
+                      placeholder="Max"
+                      value={maxPrice || ""}
+                      onChange={(e) => setMaxPrice(e.target.value ? Number(e.target.value) : undefined)}
+                      className="w-full pl-7 pr-3 py-2 rounded-xl border border-sage-border text-xs font-medium bg-white text-charcoal focus:outline-none focus:ring-2 focus:ring-forest-green/20"
+                    />
+                  </div>
+                </div>
+
+                {/* Quick Price Preset Chips */}
+                <div className="flex items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => { setMinPrice(undefined); setMaxPrice(3000); }}
+                    className={`flex-1 py-1.5 px-2 rounded-xl border text-center text-xs font-bold transition-all cursor-pointer ${
+                      !minPrice && maxPrice === 3000
+                        ? "bg-[#173D32] text-white border-[#173D32]"
+                        : "bg-white border-sage-border text-[#596A61] hover:bg-[#F8F6F0]"
+                    }`}
+                  >
+                    {language === "kn" ? "< ₹೩k" : "< ₹3k"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setMinPrice(3000); setMaxPrice(6000); }}
+                    className={`flex-1 py-1.5 px-2 rounded-xl border text-center text-xs font-bold transition-all cursor-pointer ${
+                      minPrice === 3000 && maxPrice === 6000
+                        ? "bg-[#173D32] text-white border-[#173D32]"
+                        : "bg-white border-sage-border text-[#596A61] hover:bg-[#F8F6F0]"
+                    }`}
+                  >
+                    {language === "kn" ? "₹೩k - ೬k" : "₹3k - 6k"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setMinPrice(6000); setMaxPrice(undefined); }}
+                    className={`flex-1 py-1.5 px-2 rounded-xl border text-center text-xs font-bold transition-all cursor-pointer ${
+                      minPrice === 6000 && !maxPrice
+                        ? "bg-[#173D32] text-white border-[#173D32]"
+                        : "bg-white border-sage-border text-[#596A61] hover:bg-[#F8F6F0]"
+                    }`}
+                  >
+                    {language === "kn" ? "₹೬k+" : "₹6k+"}
+                  </button>
+                </div>
+              </div>
+
+              {/* Amenities Filter */}
+              <div className="space-y-2 pt-1 border-t border-sage-border/60">
+                <label className="block text-[11px] font-black uppercase tracking-wider text-slate-muted">
+                  {t.explorePage.amenities}
+                </label>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {availableAmenities.map((amenity) => {
+                    const isSelected = selectedAmenities.includes(amenity);
+                    return (
+                      <button
+                        key={amenity}
+                        type="button"
+                        onClick={() => handleToggleAmenity(amenity)}
+                        className={`flex items-center justify-between p-2 rounded-xl text-xs text-left transition-all border cursor-pointer ${
+                          isSelected
+                            ? "bg-[#173D32]/10 border-[#173D32]/30 text-[#173D32] font-bold"
+                            : "bg-white border-sage-border text-[#596A61] hover:bg-[#F8F6F0]"
+                        }`}
+                      >
+                        <span className="truncate mr-1">{translateAmenity(amenity, language)}</span>
+                        <div
+                          className={`w-4 h-4 rounded flex items-center justify-center border shrink-0 transition-all ${
+                            isSelected ? "bg-[#173D32] border-[#173D32] text-white" : "border-sage-border bg-white"
+                          }`}
+                        >
+                          {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Apply / Showing Results Button */}
+              <div className="pt-2 sticky bottom-0 bg-white pb-1">
+                <button
+                  type="button"
+                  onClick={() => setIsMobileFilterOpen(false)}
+                  className="w-full py-3.5 bg-[#173D32] hover:bg-[#1E4D3E] text-white font-bold text-xs rounded-full shadow-lg transition-all cursor-pointer"
+                >
+                  {t.explorePage.showingResults(filteredProperties.length)}
+                </button>
+              </div>
             </div>
           </div>
         )}
