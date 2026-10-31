@@ -56,6 +56,7 @@ function ExploreContent() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
   const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
+  const [showAllAmenities, setShowAllAmenities] = useState(false);
 
   const availableAmenities = [
     "River Access",
@@ -69,6 +70,8 @@ function ExploreContent() {
     "Air Conditioning",
     "Kayak Rental"
   ];
+
+  const displayedAmenities = showAllAmenities ? availableAmenities : availableAmenities.slice(0, 5);
 
   // Destination Metadata with stay counts for quick filter
   const DESTINATION_HUBS = [
@@ -297,9 +300,9 @@ function ExploreContent() {
           
           {/* DESKTOP STICKY SIDEBAR FILTERS (Pinned cleanly beside the long list of stays) */}
           {!isFullWidth && (
-            <aside className="hidden lg:block w-72 xl:w-80 shrink-0 sticky top-24 self-start space-y-5 bg-white/95 backdrop-blur-md p-5 sm:p-6 rounded-[28px] border border-[#DCE4DF] shadow-[0_4px_24px_rgba(23,61,50,0.04)] max-h-[calc(100vh-6.5rem)] overflow-y-auto scrollbar-none">
+            <aside className="hidden lg:block w-72 xl:w-80 shrink-0 sticky top-24 self-start space-y-4 bg-white/95 backdrop-blur-md p-5 rounded-[24px] border border-[#DCE4DF] shadow-[0_4px_24px_rgba(23,61,50,0.04)]">
               {/* Header with Clear All */}
-              <div className="flex items-center justify-between pb-4 border-b border-sage-border/60">
+              <div className="flex items-center justify-between pb-3 border-b border-sage-border/60">
                 <div className="flex items-center gap-2 font-bold text-sm text-forest-green">
                   <Filter className="w-4 h-4 text-emerald-700" />
                   <span className="font-serif font-black">{t.explorePage.refineSearch}</span>
@@ -308,7 +311,7 @@ function ExploreContent() {
                   <button
                     type="button"
                     onClick={handleResetFilters}
-                    className="text-xs text-rose-600 hover:underline flex items-center gap-1 font-semibold cursor-pointer"
+                    className="text-[11px] text-rose-600 hover:underline flex items-center gap-1 font-semibold cursor-pointer"
                   >
                     <RotateCcw className="w-3 h-3" />
                     {t.explorePage.clearAll}
@@ -318,13 +321,13 @@ function ExploreContent() {
 
               {/* Destination Dropdown */}
               <div>
-                <label className="block text-[10px] font-black uppercase tracking-wider text-slate-muted mb-1.5">
+                <label className="block text-[10px] font-black uppercase tracking-wider text-slate-muted mb-1">
                   {t.explorePage.destinationFilter}
                 </label>
                 <select
                   value={destination}
                   onChange={(e) => handleDestinationChange(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-sage-border text-xs font-bold bg-white text-forest-green focus:outline-none focus:ring-2 focus:ring-forest-green/20"
+                  className="w-full px-3 py-2 rounded-xl border border-sage-border text-xs font-semibold bg-white text-forest-green focus:outline-none focus:ring-2 focus:ring-forest-green/20"
                 >
                   <option value="">{t.explorePage.allDestinations}</option>
                   {destinations.map((d) => (
@@ -337,13 +340,13 @@ function ExploreContent() {
 
               {/* Accommodation Category */}
               <div>
-                <label className="block text-[10px] font-black uppercase tracking-wider text-slate-muted mb-1.5">
+                <label className="block text-[10px] font-black uppercase tracking-wider text-slate-muted mb-1">
                   {t.explorePage.categoryFilter}
                 </label>
                 <select
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-sage-border text-xs font-bold bg-white text-forest-green focus:outline-none focus:ring-2 focus:ring-forest-green/20"
+                  className="w-full px-3 py-2 rounded-xl border border-sage-border text-xs font-semibold bg-white text-forest-green focus:outline-none focus:ring-2 focus:ring-forest-green/20"
                 >
                   <option value="">{t.explorePage.allCategories}</option>
                   {categories.map((c) => (
@@ -359,144 +362,148 @@ function ExploreContent() {
                 <button
                   type="button"
                   onClick={() => setInstantOnly(!instantOnly)}
-                  className={`w-full flex items-center justify-between p-3 rounded-2xl border transition-all text-xs font-bold cursor-pointer ${
+                  className={`w-full flex items-center justify-between p-2.5 rounded-xl border transition-all text-xs font-bold cursor-pointer ${
                     instantOnly
-                      ? "bg-amber-500/15 border-amber-500/30 text-amber-950"
-                      : "bg-white/70 border-sage-border/80 text-slate-muted hover:border-forest-green/40"
+                      ? "bg-amber-500/15 border-amber-500/40 text-amber-950"
+                      : "bg-white border-sage-border text-slate-muted hover:border-forest-green/40"
                   }`}
                 >
                   <div className="flex items-center gap-2">
-                    <Zap className="w-4 h-4 text-amber-600 fill-current" />
+                    <Zap className="w-3.5 h-3.5 text-amber-600 fill-current" />
                     <span>{t.explorePage.instantBookingOnly}</span>
                   </div>
                   <div
-                    className={`w-4 h-4 rounded-md flex items-center justify-center border ${
+                    className={`w-4 h-4 rounded-md flex items-center justify-center border transition-all ${
                       instantOnly ? "bg-amber-600 border-amber-600 text-white" : "border-sage-border bg-white"
                     }`}
                   >
-                    {instantOnly && <Check className="w-3 h-3" />}
+                    {instantOnly && <Check className="w-3 h-3 stroke-[3]" />}
                   </div>
                 </button>
               </div>
 
               {/* Price Range & Quick Presets */}
               <div>
-                <label className="block text-[10px] font-black uppercase tracking-wider text-slate-muted mb-1.5">
-                  {t.explorePage.priceRange}
-                </label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-[10px] font-black uppercase tracking-wider text-slate-muted">
+                    {t.explorePage.priceRange}
+                  </label>
+                  {(minPrice || maxPrice) && (
+                    <button
+                      type="button"
+                      onClick={() => { setMinPrice(undefined); setMaxPrice(undefined); }}
+                      className="text-[10px] text-slate-muted hover:text-rose-600 underline"
+                    >
+                      Reset
+                    </button>
+                  )}
+                </div>
                 <div className="grid grid-cols-2 gap-2 mb-2">
-                  <input
-                    type="number"
-                    placeholder={t.explorePage.minPrice}
-                    value={minPrice || ""}
-                    onChange={(e) => setMinPrice(e.target.value ? Number(e.target.value) : undefined)}
-                    className="w-full px-3 py-2 rounded-xl border border-sage-border text-xs font-medium bg-white text-charcoal focus:outline-none focus:ring-2 focus:ring-forest-green/20"
-                  />
-                  <input
-                    type="number"
-                    placeholder={t.explorePage.maxPrice}
-                    value={maxPrice || ""}
-                    onChange={(e) => setMaxPrice(e.target.value ? Number(e.target.value) : undefined)}
-                    className="w-full px-3 py-2 rounded-xl border border-sage-border text-xs font-medium bg-white text-charcoal focus:outline-none focus:ring-2 focus:ring-forest-green/20"
-                  />
+                  <div className="relative">
+                    <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-muted font-bold">₹</span>
+                    <input
+                      type="number"
+                      placeholder="Min"
+                      value={minPrice || ""}
+                      onChange={(e) => setMinPrice(e.target.value ? Number(e.target.value) : undefined)}
+                      className="w-full pl-6 pr-2 py-1.5 rounded-xl border border-sage-border text-xs font-medium bg-white text-charcoal focus:outline-none focus:ring-2 focus:ring-forest-green/20"
+                    />
+                  </div>
+                  <div className="relative">
+                    <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-muted font-bold">₹</span>
+                    <input
+                      type="number"
+                      placeholder="Max"
+                      value={maxPrice || ""}
+                      onChange={(e) => setMaxPrice(e.target.value ? Number(e.target.value) : undefined)}
+                      className="w-full pl-6 pr-2 py-1.5 rounded-xl border border-sage-border text-xs font-medium bg-white text-charcoal focus:outline-none focus:ring-2 focus:ring-forest-green/20"
+                    />
+                  </div>
                 </div>
                 {/* Price Presets */}
-                <div className="flex items-center gap-1.5 text-[10px]">
+                <div className="flex items-center gap-1 text-[10px]">
                   <button
                     type="button"
                     onClick={() => { setMinPrice(undefined); setMaxPrice(3000); }}
-                    className="flex-1 py-1 px-1.5 rounded-lg border border-sage-border bg-white hover:bg-forest-green/10 text-slate-muted font-bold text-center"
+                    className={`flex-1 py-1 px-1 rounded-lg border text-center font-bold transition-all ${
+                      !minPrice && maxPrice === 3000
+                        ? "bg-forest-green text-white border-forest-green"
+                        : "bg-white border-sage-border text-slate-muted hover:bg-forest-green/5"
+                    }`}
                   >
-                    {language === "kn" ? "< ₹೩,೦೦೦" : "< ₹3k"}
+                    {language === "kn" ? "< ₹೩k" : "< ₹3k"}
                   </button>
                   <button
                     type="button"
                     onClick={() => { setMinPrice(3000); setMaxPrice(6000); }}
-                    className="flex-1 py-1 px-1.5 rounded-lg border border-sage-border bg-white hover:bg-forest-green/10 text-slate-muted font-bold text-center"
+                    className={`flex-1 py-1 px-1 rounded-lg border text-center font-bold transition-all ${
+                      minPrice === 3000 && maxPrice === 6000
+                        ? "bg-forest-green text-white border-forest-green"
+                        : "bg-white border-sage-border text-slate-muted hover:bg-forest-green/5"
+                    }`}
                   >
-                    {language === "kn" ? "₹೩,೦೦೦ - ₹೬,೦೦೦" : "₹3k - ₹6k"}
+                    {language === "kn" ? "₹೩k - ೬k" : "₹3k - 6k"}
                   </button>
                   <button
                     type="button"
                     onClick={() => { setMinPrice(6000); setMaxPrice(undefined); }}
-                    className="flex-1 py-1 px-1.5 rounded-lg border border-sage-border bg-white hover:bg-forest-green/10 text-slate-muted font-bold text-center"
+                    className={`flex-1 py-1 px-1 rounded-lg border text-center font-bold transition-all ${
+                      minPrice === 6000 && !maxPrice
+                        ? "bg-forest-green text-white border-forest-green"
+                        : "bg-white border-sage-border text-slate-muted hover:bg-forest-green/5"
+                    }`}
                   >
-                    {language === "kn" ? "₹೬,೦೦೦+ ಐಷಾರಾಮಿ" : "₹6k+ Luxury"}
+                    {language === "kn" ? "₹೬k+" : "₹6k+"}
                   </button>
                 </div>
               </div>
 
               {/* Amenities Filter */}
               <div>
-                <label className="block text-[10px] font-black uppercase tracking-wider text-slate-muted mb-2">
+                <label className="block text-[10px] font-black uppercase tracking-wider text-slate-muted mb-1.5">
                   {t.explorePage.amenities}
                 </label>
-                <div className="space-y-1 max-h-48 overflow-y-auto pr-1">
-                  {availableAmenities.map((amenity) => {
+                <div className="space-y-1">
+                  {displayedAmenities.map((amenity) => {
                     const isSelected = selectedAmenities.includes(amenity);
                     return (
                       <button
                         key={amenity}
                         type="button"
                         onClick={() => handleToggleAmenity(amenity)}
-                        className={`w-full flex items-center justify-between py-1.5 px-2.5 rounded-xl text-xs text-left transition-colors cursor-pointer ${
+                        className={`w-full flex items-center justify-between py-1 px-2 rounded-lg text-xs text-left transition-colors cursor-pointer ${
                           isSelected ? "bg-forest-green/10 text-forest-green font-bold" : "text-slate-muted hover:bg-forest-green/5"
                         }`}
                       >
                         <span>{translateAmenity(amenity, language)}</span>
                         <div
-                          className={`w-4 h-4 rounded-md flex items-center justify-center border ${
+                          className={`w-3.5 h-3.5 rounded flex items-center justify-center border transition-all ${
                             isSelected ? "bg-forest-green border-forest-green text-white" : "border-sage-border bg-white"
                           }`}
                         >
-                          {isSelected && <Check className="w-3 h-3" />}
+                          {isSelected && <Check className="w-2.5 h-2.5 stroke-[3]" />}
                         </div>
                       </button>
                     );
                   })}
                 </div>
+                {availableAmenities.length > 5 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllAmenities(!showAllAmenities)}
+                    className="mt-1.5 text-[11px] font-bold text-forest-green hover:underline cursor-pointer"
+                  >
+                    {showAllAmenities
+                      ? (language === "kn" ? "- ಕಡಿಮೆ ತೋರಿಸಿ" : "- Show Less")
+                      : (language === "kn" ? `+ ಇನ್ನಷ್ಟು (${availableAmenities.length - 5})` : `+ Show More (${availableAmenities.length - 5})`)}
+                  </button>
+                )}
               </div>
 
-              {/* AAVORA Sanctuary Guarantee Card (Keeps sidebar rich and trustworthy) */}
-              <div className="p-4 rounded-2xl bg-gradient-to-br from-[#173D32] to-[#0F2921] text-white space-y-2.5 shadow-sm">
-                <div className="flex items-center gap-2 text-xs font-bold text-[#65E6B5]">
-                  <ShieldCheck className="w-4 h-4 shrink-0" />
-                  <span>{language === "kn" ? "ಆವೋರಾ ನಿಸರ್ಗಧಾಮ ಭರವಸೆ" : "AAVORA Sanctuary Guarantee"}</span>
-                </div>
-                <ul className="text-[11px] text-emerald-100/80 space-y-1.5 font-light">
-                  <li className="flex items-center gap-1.5">
-                    <Check className="w-3 h-3 text-[#65E6B5]" />
-                    <span>{language === "kn" ? "೧೦೦% ಸ್ಥಳದಲ್ಲೇ ಪರಿಶೀಲಿಸಿದ ಆತಿಥೇಯರು" : "100% In-Person Vetted Hosts"}</span>
-                  </li>
-                  <li className="flex items-center gap-1.5">
-                    <Check className="w-3 h-3 text-[#65E6B5]" />
-                    <span>{language === "kn" ? "ಯಾವುದೇ ಗುಪ್ತ ಶುಲ್ಕಗಳಿಲ್ಲ ಅಥವಾ ಹೆಚ್ಚುವರಿ ದರವಿಲ್ಲ" : "Zero Hidden Fees or Service Markups"}</span>
-                  </li>
-                  <li className="flex items-center gap-1.5">
-                    <Check className="w-3 h-3 text-[#65E6B5]" />
-                    <span>{language === "kn" ? "ನೇರ ಪರಿಸರ ಸಂರಕ್ಷಣಾ ಕೊಡುಗೆ" : "Direct Eco-Conservation Pledged"}</span>
-                  </li>
-                </ul>
-              </div>
-
-              {/* Local Concierge Assistance Card */}
-              <div className="p-4 rounded-2xl bg-[#EBF1ED]/80 border border-[#D5E0D8] text-xs">
-                <div className="flex items-center gap-2 font-bold text-[#173D32] mb-1">
-                  <Compass className="w-4 h-4 text-emerald-700" />
-                  <span>{language === "kn" ? "ವಿಶೇಷ ಮಾರ್ಗದರ್ಶನ ಬೇಕೇ?" : "Need Custom Guidance?"}</span>
-                </div>
-                <p className="text-[11px] text-[#596A61] leading-relaxed">
-                  {language === "kn"
-                    ? "ನದಿತೀರದ ಕಾಟೇಜ್‌ಗಳು ಅಥವಾ ತೋಟದ ವಿಲ್ಲಾಗಳಿಗಾಗಿ ನಮ್ಮ ಉತ್ತರ ಕನ್ನಡ ಸ್ಥಳೀಯ ಮಾರ್ಗದರ್ಶಕರನ್ನು ಸಂಪರ್ಕಿಸಿ."
-                    : "Connect with our Uttara Kannada local curator for bespoke plantation villas or river hideaways."}
-                </p>
-                <a
-                  href="tel:+919876543210"
-                  className="mt-2.5 inline-flex items-center gap-1.5 text-xs font-bold text-[#173D32] hover:underline"
-                >
-                  <PhoneCall className="w-3 h-3" />
-                  <span>{language === "kn" ? "ಸ್ಥಳೀಯ ಸಹಾಯಕರನ್ನು ಸಂಪರ್ಕಿಸಿ" : "Call Resident Concierge"}</span>
-                </a>
+              {/* Verified Trust Badge */}
+              <div className="pt-3 border-t border-sage-border/50 flex items-center gap-2 text-[11px] text-emerald-800 font-semibold">
+                <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>{language === "kn" ? "೧೦೦% ನೈಜ ಪರಿಶೀಲಿಸಿದ ನಿಸರ್ಗಧಾಮಗಳು" : "100% In-Person Verified Karnataka Stays"}</span>
               </div>
             </aside>
           )}
