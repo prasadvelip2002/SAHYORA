@@ -1085,111 +1085,108 @@ export default function HomePage() {
     <div className="flex flex-col gap-6 md:gap-24 pb-20 sm:pb-28 bg-[#F8F6F0]">
       
       {/* ======================================================== */}
-      {/* MOBILE LUXURY DISCOVERY HERO (Matches User Reference Mockup) */}
+      {/* MOBILE LUXURY DISCOVERY HERO (Matches Reference Design) */}
       {/* Visible only on Mobile (< md), Hidden on Desktop (md+) */}
       {/* ======================================================== */}
-      <section className="block md:hidden px-4 pt-3 pb-1 space-y-4">
-        {/* Top Organic Nature Card with Landscape Mask & Typography */}
-        <div className="relative rounded-[28px] bg-white border border-[#D8DFD9]/80 shadow-[0_4px_20px_rgba(23,61,50,0.06)] p-5 overflow-hidden">
-          {/* Top-Right Curved Nature Graphic with Smooth Ivory Gradient Blends */}
-          <div className="absolute top-0 right-0 w-[56%] h-[190px] pointer-events-none overflow-hidden select-none">
-            <img
-              src="https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=500&q=75"
-              alt="Extraordinary Nature"
-              decoding="async"
-              className="w-full h-full object-cover object-right-top rounded-bl-[70px]"
-            />
-            <div className="absolute inset-0 bg-gradient-to-r from-white via-white/20 to-transparent" />
-            <div className="absolute inset-0 bg-gradient-to-t from-white via-transparent to-transparent" />
-          </div>
+      <section className="block md:hidden px-4 pt-1 pb-2 space-y-4 relative overflow-hidden">
+        {/* Top-Right Curved Nature Graphic seamlessly blending into #F8F6F0 canvas */}
+        <div className="absolute top-0 right-0 w-[58%] h-[205px] pointer-events-none overflow-hidden select-none z-0">
+          <img
+            src="https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=500&q=75"
+            alt="Extraordinary Nature"
+            decoding="async"
+            className="w-full h-full object-cover object-right-top rounded-bl-[72px]"
+          />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#F8F6F0] via-[#F8F6F0]/25 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#F8F6F0] via-transparent to-transparent" />
+        </div>
 
-          {/* Left Hero Titles */}
-          <div className="relative z-10 max-w-[210px] space-y-1">
-            <span className="font-serif italic text-2xl text-[#1E3F35] font-light leading-none block">
-              {language === "kn" ? "ಅನ್ವೇಷಿಸಿ" : "Explore the"}
+        {/* Hero Typography floating cleanly on Ivory Canvas */}
+        <div className="relative z-10 pt-2 max-w-[215px] space-y-1">
+          <span className="font-serif italic text-2xl sm:text-3xl text-[#1E3F35] font-light leading-none block">
+            {language === "kn" ? "ಅನ್ವೇಷಿಸಿ" : "Explore the"}
+          </span>
+          <h1 className="font-serif text-[32px] sm:text-4xl font-extrabold text-[#173D32] tracking-tight leading-none">
+            {language === "kn" ? "ಅದ್ಭುತ ಲೋಕ" : "Extraordinary"}
+          </h1>
+          <p className="text-xs text-[#526358] font-normal leading-relaxed pt-1">
+            {language === "kn"
+              ? "ಪ್ರಕೃತಿಯ ಸೌಂದರ್ಯವನ್ನು ಪ್ರತಿ ಹೆಜ್ಜೆಯಲ್ಲೂ ಅನುಭವಿಸಿ."
+              : "Discover India's natural beauty, one journey at a time."}
+          </p>
+        </div>
+
+        {/* Single-Pill Deep Emerald Search Capsule */}
+        <div className="relative z-10 pt-1">
+          <Link
+            href="/explore"
+            className="w-full bg-[#173D32] hover:bg-[#1E4D3E] text-white rounded-full pl-5 pr-1.5 py-1.5 flex items-center justify-between shadow-[0_4px_16px_rgba(23,61,50,0.18)] border border-[#173D32] transition-all group"
+          >
+            <div className="flex items-center gap-2.5">
+              <Search className="w-4 h-4 text-white/70 group-hover:text-[#65E6B5] transition-colors shrink-0" />
+              <span className="text-xs font-medium text-white/90 tracking-wide">
+                {language === "kn" ? "ನಿಸರ್ಗಧಾಮಗಳು, ವಾಸ್ತವ್ಯಗಳನ್ನು ಹುಡುಕಿ..." : "Search sanctuaries, stays..."}
+              </span>
+            </div>
+            <div className="w-8 h-8 rounded-full bg-white text-[#173D32] flex items-center justify-center shrink-0 shadow-sm group-hover:bg-[#65E6B5] transition-colors">
+              <ArrowRight className="w-3.5 h-3.5" />
+            </div>
+          </Link>
+        </div>
+
+        {/* 4 Soft Sage Category Quick-Nav Pills */}
+        <div className="relative z-10 grid grid-cols-4 gap-2 pt-0.5">
+          <Link
+            href="/explore"
+            className="bg-[#E8EFEA] hover:bg-[#DFEAE2] rounded-2xl py-3 px-1 flex flex-col items-center justify-center text-center transition-all border border-[#D8DFD9]/70 shadow-2xs group"
+          >
+            <div className="text-[#173D32] group-hover:scale-110 transition-transform">
+              <Leaf className="w-5 h-5" />
+            </div>
+            <span className="text-[11px] font-bold text-[#173D32] mt-1.5 leading-tight">
+              {language === "kn" ? "ಧಾಮಗಳು" : "Sanctuaries"}
             </span>
-            <h1 className="font-serif text-3xl font-extrabold text-[#173D32] tracking-tight leading-none">
-              {language === "kn" ? "ಅದ್ಭುತ ಲೋಕ" : "Extraordinary"}
-            </h1>
-            <p className="text-[11px] text-[#526358] font-normal leading-relaxed pt-1">
-              {language === "kn"
-                ? "ಪ್ರಕೃತಿಯ ಸೌಂದರ್ಯವನ್ನು ಪ್ರತಿ ಹೆಜ್ಜೆಯಲ್ಲೂ ಅನುಭವಿಸಿ."
-                : "Discover India's natural beauty, one journey at a time."}
-            </p>
-          </div>
+          </Link>
 
-          {/* Single-Pill Deep Emerald Search Capsule */}
-          <div className="relative z-10 pt-4">
-            <Link
-              href="/explore"
-              className="w-full bg-[#173D32] hover:bg-[#1E4D3E] text-white rounded-full pl-4 pr-1.5 py-1.5 flex items-center justify-between shadow-lg shadow-[#173D32]/15 border border-[#173D32] transition-all group"
-            >
-              <div className="flex items-center gap-2.5">
-                <Search className="w-4 h-4 text-white/70 group-hover:text-[#65E6B5] transition-colors shrink-0" />
-                <span className="text-xs font-medium text-white/85 tracking-wide">
-                  {language === "kn" ? "ನಿಸರ್ಗಧಾಮಗಳು, ವಾಸ್ತವ್ಯಗಳನ್ನು ಹುಡುಕಿ..." : "Search sanctuaries, stays..."}
-                </span>
-              </div>
-              <div className="w-8 h-8 rounded-full bg-white text-[#173D32] flex items-center justify-center shrink-0 shadow-sm group-hover:bg-[#65E6B5] transition-colors">
-                <ArrowRight className="w-3.5 h-3.5" />
-              </div>
-            </Link>
-          </div>
+          <Link
+            href="/explore?category=homestay"
+            className="bg-[#E8EFEA] hover:bg-[#DFEAE2] rounded-2xl py-3 px-1 flex flex-col items-center justify-center text-center transition-all border border-[#D8DFD9]/70 shadow-2xs group"
+          >
+            <div className="text-[#173D32] group-hover:scale-110 transition-transform">
+              <BedDouble className="w-5 h-5" />
+            </div>
+            <span className="text-[11px] font-bold text-[#173D32] mt-1.5 leading-tight">
+              {language === "kn" ? "ವಾಸ್ತವ್ಯಗಳು" : "Stays"}
+            </span>
+          </Link>
 
-          {/* 4 Soft Sage Category Quick-Nav Pills */}
-          <div className="relative z-10 grid grid-cols-4 gap-2 pt-3">
-            <Link
-              href="/explore"
-              className="bg-[#E8EFEA] hover:bg-[#DFEAE2] rounded-2xl py-2.5 px-1 flex flex-col items-center justify-center text-center transition-all border border-[#D8DFD9]/60 shadow-2xs group"
-            >
-              <div className="text-[#173D32] group-hover:scale-110 transition-transform">
-                <Leaf className="w-5 h-5" />
-              </div>
-              <span className="text-[11px] font-bold text-[#173D32] mt-1.5 leading-tight">
-                {language === "kn" ? "ಧಾಮಗಳು" : "Sanctuaries"}
-              </span>
-            </Link>
+          <Link
+            href="/activities"
+            className="bg-[#E8EFEA] hover:bg-[#DFEAE2] rounded-2xl py-3 px-1 flex flex-col items-center justify-center text-center transition-all border border-[#D8DFD9]/70 shadow-2xs group"
+          >
+            <div className="text-[#173D32] group-hover:scale-110 transition-transform">
+              <Waves className="w-5 h-5" />
+            </div>
+            <span className="text-[11px] font-bold text-[#173D32] mt-1.5 leading-tight">
+              {language === "kn" ? "ತಾಣಗಳು" : "Nature Spots"}
+            </span>
+          </Link>
 
-            <Link
-              href="/explore?category=homestay"
-              className="bg-[#E8EFEA] hover:bg-[#DFEAE2] rounded-2xl py-2.5 px-1 flex flex-col items-center justify-center text-center transition-all border border-[#D8DFD9]/60 shadow-2xs group"
-            >
-              <div className="text-[#173D32] group-hover:scale-110 transition-transform">
-                <BedDouble className="w-5 h-5" />
-              </div>
-              <span className="text-[11px] font-bold text-[#173D32] mt-1.5 leading-tight">
-                {language === "kn" ? "ವಾಸ್ತವ್ಯಗಳು" : "Stays"}
-              </span>
-            </Link>
-
-            <Link
-              href="/activities"
-              className="bg-[#E8EFEA] hover:bg-[#DFEAE2] rounded-2xl py-2.5 px-1 flex flex-col items-center justify-center text-center transition-all border border-[#D8DFD9]/60 shadow-2xs group"
-            >
-              <div className="text-[#173D32] group-hover:scale-110 transition-transform">
-                <Waves className="w-5 h-5" />
-              </div>
-              <span className="text-[11px] font-bold text-[#173D32] mt-1.5 leading-tight">
-                {language === "kn" ? "ತಾಣಗಳು" : "Nature Spots"}
-              </span>
-            </Link>
-
-            <Link
-              href="/destinations/joida"
-              className="bg-[#E8EFEA] hover:bg-[#DFEAE2] rounded-2xl py-2.5 px-1 flex flex-col items-center justify-center text-center transition-all border border-[#D8DFD9]/60 shadow-2xs group"
-            >
-              <div className="text-[#173D32] group-hover:scale-110 transition-transform">
-                <Compass className="w-5 h-5" />
-              </div>
-              <span className="text-[11px] font-bold text-[#173D32] mt-1.5 leading-tight">
-                {language === "kn" ? "ಇನ್ನಷ್ಟು" : "Explore More"}
-              </span>
-            </Link>
-          </div>
+          <Link
+            href="/destinations/joida"
+            className="bg-[#E8EFEA] hover:bg-[#DFEAE2] rounded-2xl py-3 px-1 flex flex-col items-center justify-center text-center transition-all border border-[#D8DFD9]/70 shadow-2xs group"
+          >
+            <div className="text-[#173D32] group-hover:scale-110 transition-transform">
+              <Compass className="w-5 h-5" />
+            </div>
+            <span className="text-[11px] font-bold text-[#173D32] mt-1.5 leading-tight">
+              {language === "kn" ? "ಇನ್ನಷ್ಟು" : "Explore More"}
+            </span>
+          </Link>
         </div>
 
         {/* Popular Destinations Swipe Section */}
-        <div className="pt-2 space-y-2.5">
+        <div className="pt-2 space-y-2.5 relative z-10">
           <div className="flex items-center justify-between">
             <h2 className="font-serif font-bold text-lg text-[#173D32] flex items-center gap-1.5">
               <span className="text-sm font-light text-[#526358]">—</span>
@@ -1206,13 +1203,13 @@ export default function HomePage() {
 
           {/* Horizontal Snap Scrollable Track */}
           <div className="flex items-center gap-3 overflow-x-auto scrollbar-none -mx-4 px-4 pb-1 snap-x snap-mandatory">
-            {/* 1. Karwar - Turtle Reef */}
+            {/* 1. Karwar - Sea Turtle */}
             <Link
               href="/destinations/karwar"
               className="relative shrink-0 w-[240px] aspect-[16/11] rounded-[22px] overflow-hidden shadow-md snap-start group"
             >
               <img
-                src="https://images.unsplash.com/photo-1544551763-46a013bb70d5?auto=format&fit=crop&w=480&q=75"
+                src="https://images.unsplash.com/photo-1518467166778-b88f373ffec7?auto=format&fit=crop&w=480&q=75"
                 alt="Karwar Sea Turtle"
                 loading="lazy"
                 decoding="async"
@@ -1674,7 +1671,7 @@ export default function HomePage() {
       </div>
 
       {/* 6. UNIQUE LOCAL EXPERIENCES (KALI RIVER & RAINFOREST) */}
-      <section id="experiences" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full scroll-mt-24">
+      <section id="experiences" className="hidden md:block max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full scroll-mt-24">
         <div className="bg-[#173D32] rounded-[36px] sm:rounded-[48px] p-6 sm:p-12 text-white border border-[#244D3E] shadow-2xl relative overflow-hidden">
           {/* Subtle Ambient Radial Glow */}
           <div className="absolute -top-24 -right-24 w-96 h-96 bg-[#65E6B5]/10 rounded-full blur-3xl pointer-events-none" />
