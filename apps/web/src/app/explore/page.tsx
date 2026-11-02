@@ -293,7 +293,7 @@ function ExploreContent() {
               </button>
             );
           })}
-                </div>
+        </div>
 
         {/* MOBILE QUICK FILTER CHIPS (Instant, Price Presets, Filters Button) */}
         <div className="lg:hidden flex items-center gap-2 overflow-x-auto scrollbar-none py-1 -mx-4 px-4">

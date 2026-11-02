@@ -69,19 +69,16 @@ export default function PropertyCard({ property, isSavedInitial = false, querySt
       : ["https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80"];
   }, [property.id, property.primaryImageUrl]);
 
-  // Automatic image sliding with smooth timing
+  // Automatic image sliding on desktop hover only — disabled when idle/mobile to prevent battery and CPU lag
   useEffect(() => {
-    if (propertyGallery.length <= 1) return;
+    if (!isHovered || propertyGallery.length <= 1) return;
 
-    const intervalTime = 3400 + ((property.id.charCodeAt(0) || 0) % 4) * 400;
     const interval = setInterval(() => {
-      if (!isHovered) {
-        setCurrentImgIndex((prev) => (prev === propertyGallery.length - 1 ? 0 : prev + 1));
-      }
-    }, intervalTime);
+      setCurrentImgIndex((prev) => (prev === propertyGallery.length - 1 ? 0 : prev + 1));
+    }, 2800);
 
     return () => clearInterval(interval);
-  }, [propertyGallery.length, isHovered, property.id]);
+  }, [propertyGallery.length, isHovered]);
 
   const prevSlide = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -144,6 +141,7 @@ export default function PropertyCard({ property, isSavedInitial = false, querySt
                       isActive ? "scale-105" : "scale-100"
                     }`}
                     loading="lazy"
+                    decoding="async"
                     onError={(e) => {
                       (e.target as HTMLImageElement).src =
                         "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80";

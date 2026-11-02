@@ -58,35 +58,35 @@ const HERO_VIDEOS = [
   {
     // "aerial-shot-of-a-beach-with-sea-waves" — Mixkit ID 1087
     src: "https://assets.mixkit.co/videos/1087/1087-720.mp4",
-    poster: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=2400&q=85",
+    poster: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1400&q=75",
     label: "Coastal Sea Waves",
     labelKn: "ಕರಾವಳಿ ಸಮುದ್ರ ಅಲೆಗಳು",
   },
   {
     // "dreamlike-waterfalls-in-the-forest" — Mixkit ID 10993
     src: "https://assets.mixkit.co/videos/10993/10993-720.mp4",
-    poster: "https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=2400&q=85",
+    poster: "https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=1400&q=75",
     label: "Forest Waterfall",
     labelKn: "ಕಾಡಿನ ಜಲಪಾತ",
   },
   {
     // "little-rocky-river-in-the-woods" — Mixkit ID 18162
     src: "https://assets.mixkit.co/videos/18162/18162-720.mp4",
-    poster: "https://images.unsplash.com/photo-1518241353330-0f7941c2d9b5?auto=format&fit=crop&w=2400&q=85",
+    poster: "https://images.unsplash.com/photo-1518241353330-0f7941c2d9b5?auto=format&fit=crop&w=1400&q=75",
     label: "River in the Woods",
     labelKn: "ಅರಣ್ಯ ನದಿ",
   },
   {
     // "the-camera-slowly-slides-into-the-tranquil-forest" — Mixkit ID 50847
     src: "https://assets.mixkit.co/videos/50847/50847-720.mp4",
-    poster: "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=2400&q=85",
+    poster: "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1400&q=75",
     label: "Tranquil Forest",
     labelKn: "ಶಾಂತ ಕಾಡು",
   },
   {
     // "fly-over-a-huge-canyon-covered-in-vegetation" — Mixkit ID 41401
     src: "https://assets.mixkit.co/videos/41401/41401-720.mp4",
-    poster: "https://images.unsplash.com/photo-1518780664697-55e3ad937233?auto=format&fit=crop&w=2400&q=85",
+    poster: "https://images.unsplash.com/photo-1518780664697-55e3ad937233?auto=format&fit=crop&w=1400&q=75",
     label: "Aerial Jungle Vista",
     labelKn: "ದಟ್ಟಾರಣ್ಯದ ದೃಶ್ಯ",
   },
@@ -112,11 +112,9 @@ function AutoSlideCategoryCard({
   const Icon = cat.icon;
 
   useEffect(() => {
-    if (cat.images.length <= 1) return;
+    if (!isHovered || cat.images.length <= 1) return;
     const timer = setInterval(() => {
-      if (!isHovered) {
-        setCurrentIdx((prev) => (prev === cat.images.length - 1 ? 0 : prev + 1));
-      }
+      setCurrentIdx((prev) => (prev === cat.images.length - 1 ? 0 : prev + 1));
     }, interval);
     return () => clearInterval(timer);
   }, [cat.images.length, isHovered, interval]);
@@ -210,11 +208,9 @@ function AutoSlideDestinationCard({
   const [isHovered, setIsHovered] = useState(false);
 
   useEffect(() => {
-    if (dest.images.length <= 1) return;
+    if (!isHovered || dest.images.length <= 1) return;
     const timer = setInterval(() => {
-      if (!isHovered) {
-        setCurrentIdx((prev) => (prev === dest.images.length - 1 ? 0 : prev + 1));
-      }
+      setCurrentIdx((prev) => (prev === dest.images.length - 1 ? 0 : prev + 1));
     }, interval);
     return () => clearInterval(timer);
   }, [dest.images.length, isHovered, interval]);
@@ -318,11 +314,9 @@ function AutoSlideExperienceCard({
   const [isHovered, setIsHovered] = useState(false);
 
   useEffect(() => {
-    if (exp.images.length <= 1) return;
+    if (!isHovered || exp.images.length <= 1) return;
     const timer = setInterval(() => {
-      if (!isHovered) {
-        setCurrentIdx((prev) => (prev === exp.images.length - 1 ? 0 : prev + 1));
-      }
+      setCurrentIdx((prev) => (prev === exp.images.length - 1 ? 0 : prev + 1));
     }, interval);
     return () => clearInterval(timer);
   }, [exp.images.length, isHovered, interval]);
@@ -431,14 +425,13 @@ function TourCategoryCard({
   const Icon = cat.icon;
 
   useEffect(() => {
-    if (!cat.images || cat.images.length <= 1) return;
-    // Stagger slightly across cards (3000ms, 3500ms, 4000ms...) for natural, beautiful transition flow
-    const intervalTime = 3000 + (cardIdx % 5) * 500;
+    if (!isCenter || !cat.images || cat.images.length <= 1) return;
+    const intervalTime = 4000;
     const timer = setInterval(() => {
       setCurrentImgIdx((prev) => (prev + 1) % cat.images.length);
     }, intervalTime);
     return () => clearInterval(timer);
-  }, [cat.images, cardIdx]);
+  }, [cat.images, isCenter]);
 
   return (
     <div
@@ -915,6 +908,14 @@ export default function HomePage() {
   const [activeCategory, setActiveCategory] = useState<string>("all");
   const [loading, setLoading] = useState(true);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
+  const [isDesktop, setIsDesktop] = useState(false);
+
+  useEffect(() => {
+    const checkDesktop = () => setIsDesktop(window.innerWidth >= 768);
+    checkDesktop();
+    window.addEventListener("resize", checkDesktop, { passive: true });
+    return () => window.removeEventListener("resize", checkDesktop);
+  }, []);
 
   // Video hero state
   const [currentVideoIndex, setCurrentVideoIndex] = useState(0);
@@ -1093,8 +1094,9 @@ export default function HomePage() {
           {/* Top-Right Curved Nature Graphic with Smooth Ivory Gradient Blends */}
           <div className="absolute top-0 right-0 w-[56%] h-[190px] pointer-events-none overflow-hidden select-none">
             <img
-              src="https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1000&q=80"
+              src="https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=500&q=75"
               alt="Extraordinary Nature"
+              decoding="async"
               className="w-full h-full object-cover object-right-top rounded-bl-[70px]"
             />
             <div className="absolute inset-0 bg-gradient-to-r from-white via-white/20 to-transparent" />
@@ -1210,8 +1212,10 @@ export default function HomePage() {
               className="relative shrink-0 w-[240px] aspect-[16/11] rounded-[22px] overflow-hidden shadow-md snap-start group"
             >
               <img
-                src="https://images.unsplash.com/photo-1544551763-46a013bb70d5?auto=format&fit=crop&w=800&q=80"
+                src="https://images.unsplash.com/photo-1544551763-46a013bb70d5?auto=format&fit=crop&w=480&q=75"
                 alt="Karwar Sea Turtle"
+                loading="lazy"
+                decoding="async"
                 className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-black/10" />
@@ -1235,8 +1239,10 @@ export default function HomePage() {
               className="relative shrink-0 w-[240px] aspect-[16/11] rounded-[22px] overflow-hidden shadow-md snap-start group"
             >
               <img
-                src="https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=800&q=80"
+                src="https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=480&q=75"
                 alt="Gokarna Beach Sunset"
+                loading="lazy"
+                decoding="async"
                 className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-black/10" />
@@ -1260,8 +1266,10 @@ export default function HomePage() {
               className="relative shrink-0 w-[240px] aspect-[16/11] rounded-[22px] overflow-hidden shadow-md snap-start group"
             >
               <img
-                src="https://images.unsplash.com/photo-1518780664697-55e3ad937233?auto=format&fit=crop&w=800&q=80"
+                src="https://images.unsplash.com/photo-1518780664697-55e3ad937233?auto=format&fit=crop&w=480&q=75"
                 alt="Dandeli Rainforest Rapids"
+                loading="lazy"
+                decoding="async"
                 className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-black/10" />
@@ -1285,8 +1293,10 @@ export default function HomePage() {
               className="relative shrink-0 w-[240px] aspect-[16/11] rounded-[22px] overflow-hidden shadow-md snap-start group"
             >
               <img
-                src="https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=800&q=80"
+                src="https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=480&q=75"
                 alt="Joida Sanctuaries"
+                loading="lazy"
+                decoding="async"
                 className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-black/10" />
@@ -1355,23 +1365,25 @@ export default function HomePage() {
               <div className="absolute inset-0 bg-[#0A1B14]/60 animate-pulse z-[1]" />
             )}
 
-            {/* The actual video */}
-            <video
-              ref={videoRef}
-              key={currentVideo.src}
-              src={currentVideo.src}
-              poster={currentVideo.poster}
-              autoPlay
-              muted={isMuted}
-              playsInline
-              loop={false}
-              onEnded={handleVideoEnd}
-              onCanPlay={handleVideoLoaded}
-              className={`absolute inset-0 w-full h-full object-cover z-[2] transition-opacity duration-1000 ${
-                isVideoLoaded ? "opacity-100 hero-video-in" : "opacity-0"
-              }`}
-              style={{ objectPosition: "center center" }}
-            />
+            {/* The actual video — only mounted on desktop to prevent heavy mobile downloads and CPU lag */}
+            {isDesktop && (
+              <video
+                ref={videoRef}
+                key={currentVideo.src}
+                src={currentVideo.src}
+                poster={currentVideo.poster}
+                autoPlay
+                muted={isMuted}
+                playsInline
+                loop={false}
+                onEnded={handleVideoEnd}
+                onCanPlay={handleVideoLoaded}
+                className={`absolute inset-0 w-full h-full object-cover z-[2] transition-opacity duration-1000 ${
+                  isVideoLoaded ? "opacity-100 hero-video-in" : "opacity-0"
+                }`}
+                style={{ objectPosition: "center center" }}
+              />
+            )}
 
             {/* High-Contrast Editorial Cinematic Overlay */}
             <div className="absolute inset-0 z-[3] hero-gradient-overlay" />
@@ -1554,10 +1566,12 @@ export default function HomePage() {
 
       {/* 3. POPULAR DISCOVERY CATEGORIES (INTERACTIVE SLIDER) */}
       <div className="hidden md:block">
-        <TourCategoriesSlider
-          categories={discoveryCategories}
-          isKn={language === "kn"}
-        />
+        {isDesktop && (
+          <TourCategoriesSlider
+            categories={discoveryCategories}
+            isKn={language === "kn"}
+          />
+        )}
       </div>
 
       {/* 4. FEATURED & RECOMMENDED STAYS (AUTHENTIC SEEDED DATA) */}
@@ -1650,11 +1664,13 @@ export default function HomePage() {
 
       {/* 5. TOP REGIONAL SANCTUARIES (CINEMATIC SPOTLIGHT & RAIL) */}
       <div className="hidden md:block">
-        <TopDestinationsSpotlight
-          destinations={destinationsShowcase}
-          exploreLabel={t.home.destinationsSection.exploreBtn}
-          isKn={language === "kn"}
-        />
+        {isDesktop && (
+          <TopDestinationsSpotlight
+            destinations={destinationsShowcase}
+            exploreLabel={t.home.destinationsSection.exploreBtn}
+            isKn={language === "kn"}
+          />
+        )}
       </div>
 
       {/* 6. UNIQUE LOCAL EXPERIENCES (KALI RIVER & RAINFOREST) */}
