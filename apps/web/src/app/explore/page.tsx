@@ -29,6 +29,14 @@ import {
   ArrowRight
 } from "lucide-react";
 
+const BASE_DESTINATION_HUBS = [
+  { slug: "", name: "All Karnataka", count: 43, icon: "🌿" },
+  { slug: "joida", name: "Joida", district: "Uttara Kannada", count: 13, tag: "Supa Backwaters", icon: "🌲" },
+  { slug: "dandeli", name: "Dandeli", district: "Uttara Kannada", count: 12, tag: "Kali River Rapids", icon: "🛶" },
+  { slug: "gokarna", name: "Gokarna", district: "Uttara Kannada", count: 10, tag: "Om Beach Shores", icon: "🏖️" },
+  { slug: "karwar", name: "Karwar", district: "Uttara Kannada", count: 8, tag: "Kurumgad Island", icon: "🏝️" },
+];
+
 function ExploreContent() {
   const searchParams = useSearchParams();
   const { t, language, formatNumber } = useLanguage();
@@ -75,9 +83,9 @@ function ExploreContent() {
 
   // Dynamically include custom destinations in Quick Hubs ribbon
   const displayedHubs = useMemo(() => {
-    const knownSlugs = new Set(DESTINATION_HUBS.map((h) => h.slug.toLowerCase()));
-    const extraHubs = destinations
-      .filter((d) => d.slug && !knownSlugs.has(d.slug.toLowerCase()))
+    const knownSlugs = new Set(BASE_DESTINATION_HUBS.map((h) => h.slug.toLowerCase()));
+    const extraHubs = (destinations || [])
+      .filter((d) => d && d.slug && !knownSlugs.has(d.slug.toLowerCase()))
       .map((d) => ({
         slug: d.slug,
         name: d.name,
@@ -86,17 +94,8 @@ function ExploreContent() {
         tag: "Active Hub",
         icon: "🌲",
       }));
-    return [...DESTINATION_HUBS, ...extraHubs];
+    return [...BASE_DESTINATION_HUBS, ...extraHubs];
   }, [destinations]);
-
-  // Destination Metadata with stay counts for quick filter
-  const DESTINATION_HUBS = [
-    { slug: "", name: "All Karnataka", count: 43, icon: "🌿" },
-    { slug: "joida", name: "Joida", district: "Uttara Kannada", count: 13, tag: "Supa Backwaters", icon: "🌲" },
-    { slug: "dandeli", name: "Dandeli", district: "Uttara Kannada", count: 12, tag: "Kali River Rapids", icon: "🛶" },
-    { slug: "gokarna", name: "Gokarna", district: "Uttara Kannada", count: 10, tag: "Om Beach Shores", icon: "🏖️" },
-    { slug: "karwar", name: "Karwar", district: "Uttara Kannada", count: 8, tag: "Kurumgad Island", icon: "🏝️" },
-  ];
 
   // Load destinations & categories metadata
   useEffect(() => {
