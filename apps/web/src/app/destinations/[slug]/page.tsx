@@ -350,6 +350,48 @@ export default function DestinationDetailPage() {
           </div>
         </div>
 
+        
+        {/* Destination Photo Gallery (Displays all uploaded & scenic photos for this hub) */}
+        {((destination?.images && destination.images.length > 0) || destination?.imageUrl) && (
+          <div className="bg-white p-6 sm:p-8 rounded-3xl shadow-sm border border-black/5 space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <span className="text-[10px] font-mono uppercase tracking-wider font-bold text-emerald-800 bg-emerald-50 px-2.5 py-0.5 rounded-full">
+                  VISUAL ARCHIVE
+                </span>
+                <h3 className="text-xl sm:text-2xl font-serif font-bold text-forest-green mt-1">
+                  Photos of {displayName}
+                </h3>
+              </div>
+              <span className="text-xs text-slate-muted font-medium">
+                {(destination?.images && destination.images.length > 0) ? destination.images.length : 1} Captured Perspectives
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {((destination?.images && destination.images.length > 0) ? destination.images : [destination?.imageUrl || '']).map((imgUrl, idx) => (
+                <div
+                  key={idx}
+                  className="relative aspect-[16/10] rounded-2xl overflow-hidden group shadow-xs hover:shadow-md transition-all duration-300 bg-black/5 border border-black/5"
+                >
+                  <img
+                    src={imgUrl}
+                    alt={`${displayName} scenery ${idx + 1}`}
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
+                    onError={(e) => {
+                      (e.target as HTMLImageElement).src = "https://images.unsplash.com/photo-1473448912268-2022ce9509d8?auto=format&fit=crop&w=1200&q=80";
+                    }}
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
+                  <span className="absolute bottom-2.5 left-3 text-white text-[11px] font-semibold opacity-0 group-hover:opacity-100 transition-opacity drop-shadow">
+                    {idx === 0 ? "Cover Panorama" : `Scenic View #${idx + 1}`}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* Verified Stays Section */}
         <div className="space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">

@@ -802,7 +802,7 @@ function TopDestinationsSpotlight({
                 <ArrowRight className="w-4 h-4" />
               </Link>
               <Link
-                href={`/stays?destination=${activeDest.slug}`}
+                href={`/explore?destination=${activeDest.slug}`}
                 className="px-5 py-3 rounded-full bg-black/40 hover:bg-white/20 text-white font-bold text-xs sm:text-sm border border-white/25 backdrop-blur-md transition-all hover:scale-105 active:scale-95"
               >
                 <span>{isKn ? "ವಾಸ್ತವ್ಯಗಳನ್ನು ವೀಕ್ಷಿಸಿ" : "View Stays"}</span>

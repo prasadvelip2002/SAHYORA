@@ -22,6 +22,7 @@ export interface Destination {
   state: string;
   description: string;
   imageUrl: string;
+  images?: string[];
   propertiesCount: number;
 }
 

@@ -1366,7 +1366,7 @@ export default function AdminDashboardPage() {
                         </h3>
                         <div className="flex items-center gap-1">
                           <Link
-                            href={`/stays?destination=${dest.slug}`}
+                            href={`/destinations/${dest.slug}`}
                             target="_blank"
                             className="text-[#596A61] hover:text-[#173D32] p-1.5 rounded-lg hover:bg-white transition-colors"
                             title="View public destination portal"

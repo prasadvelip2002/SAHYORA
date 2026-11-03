@@ -64,9 +64,166 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
   return response.json();
 }
 
+
+// Dynamically generate verified sanctuaries from custom destinations added via Super Admin
+function getCustomSanctuaries(): PropertySummary[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = localStorage.getItem("aavora_custom_destinations");
+    if (!raw) return [];
+    const customDests = JSON.parse(raw);
+    if (!Array.isArray(customDests)) return [];
+
+    const deleted = JSON.parse(localStorage.getItem("aavora_deleted_destinations") || "[]");
+    const sanctuaries: PropertySummary[] = [];
+
+    for (const d of customDests) {
+      if (!d || !d.slug || !d.name) continue;
+      if (Array.isArray(deleted) && (deleted.includes(d.slug) || deleted.includes(d.id))) continue;
+
+      const images: string[] = Array.isArray(d.images) && d.images.length > 0
+        ? d.images
+        : [d.img || d.imageUrl || "https://images.unsplash.com/photo-1544644181-1484b3fdfc62?auto=format&fit=crop&w=1200&q=80"];
+
+      const rawPrice = d.price ? Number(String(d.price).replace(/[^0-9]/g, "")) : 2500;
+      const startingPrice = !isNaN(rawPrice) && rawPrice > 0 ? rawPrice : 2500;
+
+      // Stay 1: Eco Wilderness Retreat
+      sanctuaries.push({
+        id: `prop-${d.slug}-1`,
+        name: `${d.name} Eco Wilderness Retreat`,
+        slug: `${d.slug}-eco-wilderness-retreat`,
+        tagline: d.desc ? d.desc.slice(0, 80) : `Pristine rainforest sanctuary & nature homestay in ${d.name}`,
+        categoryName: "Eco Cottages",
+        categorySlug: "eco-cottages",
+        destinationName: d.name,
+        destinationSlug: d.slug,
+        addressLine: `${d.name}, ${d.district || "Uttara Kannada"}, ${d.state || "Karnataka"}`,
+        primaryImageUrl: images[0],
+        startingPrice: startingPrice,
+        averageRating: 4.9,
+        reviewCount: 38,
+        isInstantBookable: true,
+        amenities: [
+          "River Access",
+          "Forest View",
+          "Campfire",
+          "Homecooked Meals",
+          "WiFi",
+          "Hot Water",
+          "Free Parking",
+          "Guided Trek"
+        ],
+      });
+
+      // Stay 2: Canopy Heritage Homestay
+      sanctuaries.push({
+        id: `prop-${d.slug}-2`,
+        name: `${d.name} Canopy Heritage Homestay`,
+        slug: `${d.slug}-canopy-heritage-homestay`,
+        tagline: `Traditional Western Ghats estate hospitality in ${d.name}`,
+        categoryName: "Plantation Homestays",
+        categorySlug: "plantation-homestays",
+        destinationName: d.name,
+        destinationSlug: d.slug,
+        addressLine: `${d.name}, ${d.district || "Uttara Kannada"}, ${d.state || "Karnataka"}`,
+        primaryImageUrl: images[1] || images[0],
+        startingPrice: Math.round(startingPrice * 1.15),
+        averageRating: 4.8,
+        reviewCount: 24,
+        isInstantBookable: true,
+        amenities: [
+          "Forest View",
+          "Campfire",
+          "Homecooked Meals",
+          "WiFi",
+          "Hot Water",
+          "Free Parking",
+          "Air Conditioning"
+        ],
+      });
+    }
+
+    return sanctuaries;
+  } catch {
+    return [];
+  }
+}
+
+export function getCustomPropertyDetail(slug: string): PropertyDetail | null {
+  const customStays = getCustomSanctuaries();
+  const summary = customStays.find((p) => p.slug === slug);
+  if (!summary) return null;
+
+  let allImages: string[] = [summary.primaryImageUrl || ""];
+  let descText = summary.tagline || "";
+  if (typeof window !== "undefined") {
+    try {
+      const raw = localStorage.getItem("aavora_custom_destinations");
+      if (raw) {
+        const customDests = JSON.parse(raw);
+        const matched = customDests.find((d: any) => d.slug === summary.destinationSlug);
+        if (matched) {
+          if (Array.isArray(matched.images) && matched.images.length > 0) {
+            allImages = matched.images;
+          }
+          if (matched.desc) {
+            descText = matched.desc;
+          }
+        }
+      }
+    } catch {}
+  }
+
+  return {
+    ...summary,
+    organizationId: "org-custom",
+    organizationName: "AAVORA Certified Sanctuaries",
+    description: `${summary.name} is situated in the lush rainforest belt of ${summary.destinationName}, Karnataka. ${descText}. Designed for nature enthusiasts looking for authentic eco-stays, serene canopy trails, and genuine local hospitality.`,
+    houseRules: "Respect the pristine ecosystem. Quiet hours from 10:00 PM to 6:00 AM. No single-use plastic permitted. Smoking permitted in designated campfire areas only.",
+    cancellationPolicy: "Full refund up to 48 hours before check-in. Within 48 hours, 50% refund minus the first night charge.",
+    checkInTime: "12:00 PM",
+    checkOutTime: "10:30 AM",
+    latitude: 14.6196,
+    longitude: 74.8354,
+    reviews: [],
+    images: allImages.map((img, idx) => ({
+      id: `img-${idx + 1}`,
+      imageUrl: img,
+      caption: idx === 0 ? "Main Sanctuary View" : `Sanctuary Photo ${idx + 1}`,
+      isPrimary: idx === 0,
+    })),
+    units: [
+      {
+        id: `unit-${summary.slug}-1`,
+        name: "Rainforest Timber Cottage",
+        unitType: "ExclusiveUnit",
+        maxGuests: 3,
+        bedConfiguration: "1 King Bed",
+        baseNightlyRate: summary.startingPrice,
+        totalUnits: 3,
+        amenities: ["Private Balcony", "Hot Water Shower", "Forest Breeze", "Handmade Toiletries"],
+        isActive: true,
+      },
+      {
+        id: `unit-${summary.slug}-2`,
+        name: "Canopy Deluxe Room",
+        unitType: "ExclusiveUnit",
+        maxGuests: 2,
+        bedConfiguration: "1 Queen Bed",
+        baseNightlyRate: Math.round(summary.startingPrice * 1.2),
+        totalUnits: 2,
+        amenities: ["Garden View", "WiFi", "Hot Water", "Campfire Access"],
+        isActive: true,
+      },
+    ],
+  };
+}
+
 // Helper: Filter seeded fallback sanctuaries when backend API is offline or on cloud preview
 function filterFallbackSanctuaries(params: SearchParams = {}) {
-  let list = [...FALLBACK_SANCTUARIES];
+  const customStays = getCustomSanctuaries();
+  let list = [...customStays, ...FALLBACK_SANCTUARIES];
 
   if (params.destination && params.destination.trim()) {
     const d = params.destination.toLowerCase().trim();
@@ -141,7 +298,8 @@ export async function getDestinations(): Promise<Destination[]> {
           state: d.state || "Karnataka",
           description: d.desc || d.description || "",
           imageUrl: d.img || d.imageUrl || (d.images && d.images[0]) || "",
-          propertiesCount: d.propertiesCount || 1,
+          images: Array.isArray(d.images) && d.images.length > 0 ? d.images : [d.img || d.imageUrl || ""].filter(Boolean),
+          propertiesCount: d.propertiesCount || 2,
         }));
       }
       deletedSlugs = JSON.parse(localStorage.getItem("aavora_deleted_destinations") || "[]");
@@ -240,6 +398,8 @@ export async function searchProperties(params: SearchParams = {}): Promise<{
 }
 
 export async function getPropertyBySlug(slug: string): Promise<PropertyDetail> {
+  const customDetail = getCustomPropertyDetail(slug);
+  if (customDetail) return customDetail;
   try {
     const res = await request<PropertyDetail>(`/properties/${encodeURIComponent(slug)}`);
     if (res && res.id) return res;

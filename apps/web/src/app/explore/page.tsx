@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState, Suspense } from "react";
+import React, { useEffect, useState, useMemo, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { searchProperties, getDestinations, getCategories } from "@/lib/api";
 import { PropertySummary, Destination, Category } from "@/types";
@@ -72,6 +72,22 @@ function ExploreContent() {
   ];
 
   const displayedAmenities = showAllAmenities ? availableAmenities : availableAmenities.slice(0, 5);
+
+  // Dynamically include custom destinations in Quick Hubs ribbon
+  const displayedHubs = useMemo(() => {
+    const knownSlugs = new Set(DESTINATION_HUBS.map((h) => h.slug.toLowerCase()));
+    const extraHubs = destinations
+      .filter((d) => d.slug && !knownSlugs.has(d.slug.toLowerCase()))
+      .map((d) => ({
+        slug: d.slug,
+        name: d.name,
+        district: d.district || "Uttara Kannada",
+        count: d.propertiesCount || 2,
+        tag: "Active Hub",
+        icon: "🌲",
+      }));
+    return [...DESTINATION_HUBS, ...extraHubs];
+  }, [destinations]);
 
   // Destination Metadata with stay counts for quick filter
   const DESTINATION_HUBS = [
@@ -259,7 +275,7 @@ function ExploreContent() {
           <span className="text-[11px] font-bold text-slate-muted uppercase tracking-wider px-3 whitespace-nowrap hidden sm:inline">
             {language === "kn" ? "ಮುಖ್ಯ ಕೇಂದ್ರಗಳು:" : "Quick Hubs:"}
           </span>
-          {DESTINATION_HUBS.map((hub) => {
+          {displayedHubs.map((hub: any) => {
             const isSelected = destination.toLowerCase() === hub.slug.toLowerCase();
             const hubLabel = hub.slug
               ? translateDestination(hub.slug, language)
