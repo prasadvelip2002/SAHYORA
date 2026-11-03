@@ -761,6 +761,7 @@ export default function AdminDashboardPage() {
       // 3. Reset form inputs & close modal immediately
       stopCamera();
       setIsAddDestOpen(false);
+      setActiveTab("destinations");
       setDestName("");
       setDestSlug("");
       setDestPrice("2500");
@@ -1247,7 +1248,7 @@ export default function AdminDashboardPage() {
               badge: stats?.pendingModeration ? `${stats.pendingModeration} Pending` : null,
               badgeColor: "bg-amber-200 text-amber-900 font-bold",
             },
-            { id: "destinations", label: "Destinations Catalog", icon: Compass, badge: "4 Hubs" },
+            { id: "destinations", label: "Destinations Catalog", icon: Compass, badge: `${destinationsList.length} Hubs` },
             { id: "organizations", label: "Host Organizations", icon: Layers, badge: `${organizations.length}` },
             { id: "bookings", label: "Bookings Ledger", icon: CalendarCheck, badge: `${bookingsList.length}` },
             { id: "users", label: "User Directory", icon: Users, badge: `${usersList.length}` },
