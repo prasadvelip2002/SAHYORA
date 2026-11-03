@@ -136,6 +136,7 @@ export default function AdminDashboardPage() {
   const [destSlug, setDestSlug] = useState("");
   const [destDistrict, setDestDistrict] = useState("Uttara Kannada");
   const [destState, setDestState] = useState("Karnataka");
+  const [destPrice, setDestPrice] = useState("2500");
   const [destDesc, setDestDesc] = useState("");
   const [destImage, setDestImage] = useState("");
   const [isCreatingDest, setIsCreatingDest] = useState(false);
@@ -290,6 +291,7 @@ export default function AdminDashboardPage() {
     setIsAddDestOpen(false);
     setDestName("");
     setDestSlug("");
+    setDestPrice("2500");
     setDestDesc("");
     setDestImage("");
     setImageSourceType("none");
@@ -497,12 +499,15 @@ export default function AdminDashboardPage() {
     e.preventDefault();
     setIsCreatingDest(true);
     try {
+      const finalDesc = destPrice
+        ? `Stays from ₹${Number(destPrice).toLocaleString("en-IN")}/night • ${destDesc}`.trim()
+        : destDesc;
       await addAdminDestination({
         name: destName,
         slug: destSlug || destName.toLowerCase().replace(/\s+/g, "-"),
         district: destDistrict,
         state: destState,
-        description: destDesc,
+        description: finalDesc,
         imageUrl:
           destImage ||
           "https://images.unsplash.com/photo-1500375592092-40eb2168fd21?auto=format&fit=crop&w=1200&q=80",
@@ -512,6 +517,7 @@ export default function AdminDashboardPage() {
       setIsAddDestOpen(false);
       setDestName("");
       setDestSlug("");
+      setDestPrice("2500");
       setDestDesc("");
       setDestImage("");
       setImageSourceType("none");
@@ -2051,6 +2057,29 @@ export default function AdminDashboardPage() {
                     className="w-full px-3.5 py-2.5 rounded-xl border border-[#D5E0D8] text-[#1A201C]"
                   />
                 </div>
+              </div>
+
+              <div>
+                <label className="block font-bold text-[#173D32] mb-1">
+                  Starting Rate / Indicative Price (₹ / night)
+                </label>
+                <div className="relative">
+                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 font-bold text-[#596A61] text-xs">
+                    ₹
+                  </span>
+                  <input
+                    type="number"
+                    min="0"
+                    step="100"
+                    value={destPrice}
+                    onChange={(e) => setDestPrice(e.target.value)}
+                    placeholder="e.g. 2500"
+                    className="w-full pl-8 pr-3.5 py-2.5 rounded-xl border border-[#D5E0D8] text-[#1A201C] text-xs focus:outline-none focus:border-[#173D32]"
+                  />
+                </div>
+                <p className="text-[10px] text-[#596A61] mt-0.5">
+                  Indicative rate displayed on regional destination cards (e.g. "Stays from ₹2,500/night")
+                </p>
               </div>
 
               {/* IMAGE SELECTION (Computer, Camera, URL) */}
