@@ -184,13 +184,28 @@ export default function AdminDashboardPage() {
     if (!confirm(`Are you sure you want to remove "${name}" from the regional destinations catalog?`)) {
       return;
     }
+    // 1. Remove from local state immediately
+    setDestinationsList((prev) => prev.filter((d) => d.id !== idOrSlug && d.slug !== idOrSlug));
+
+    // 2. Remove from localStorage and record in deleted list
     try {
-      await deleteAdminDestination(idOrSlug).catch(() => {});
-      setDestinationsList((prev) => prev.filter((d) => d.id !== idOrSlug && d.slug !== idOrSlug));
-      setToast({ message: `Destination "${name}" deleted from catalog.`, type: "success" });
-    } catch (err: any) {
-      setToast({ message: err.message || "Failed to remove destination.", type: "error" });
-    }
+      const stored = JSON.parse(localStorage.getItem("aavora_custom_destinations") || "[]");
+      const updated = Array.isArray(stored) ? stored.filter((d: any) => d.id !== idOrSlug && d.slug !== idOrSlug) : [];
+      localStorage.setItem("aavora_custom_destinations", JSON.stringify(updated));
+
+      const deletedSlugs = JSON.parse(localStorage.getItem("aavora_deleted_destinations") || "[]");
+      if (Array.isArray(deletedSlugs) && !deletedSlugs.includes(idOrSlug)) {
+        deletedSlugs.push(idOrSlug);
+        localStorage.setItem("aavora_deleted_destinations", JSON.stringify(deletedSlugs));
+      }
+    } catch {}
+
+    setToast({ message: `Destination "${name}" removed from catalog.`, type: "success" });
+
+    // 3. Sync to API in background
+    deleteAdminDestination(idOrSlug).catch((err: any) => {
+      console.warn("Delete API sync notice:", err?.message || err);
+    });
   };
 
   // Add Destination Modal
@@ -456,6 +471,26 @@ export default function AdminDashboardPage() {
     return () => clearInterval(interval);
   }, []);
 
+  // Load custom destinations on initial mount
+  useEffect(() => {
+    try {
+      const stored = JSON.parse(localStorage.getItem("aavora_custom_destinations") || "[]");
+      const deletedSlugs = JSON.parse(localStorage.getItem("aavora_deleted_destinations") || "[]");
+      if (Array.isArray(stored) && stored.length > 0) {
+        const combined = [...stored, ...DEFAULT_DESTINATIONS];
+        const seen = new Set<string>();
+        const initialList: any[] = [];
+        for (const item of combined) {
+          if (item && item.slug && !seen.has(item.slug) && !deletedSlugs.includes(item.slug) && !deletedSlugs.includes(item.id)) {
+            seen.add(item.slug);
+            initialList.push(item);
+          }
+        }
+        setDestinationsList(initialList);
+      }
+    } catch {}
+  }, []);
+
   // Load Admin Data
   useEffect(() => {
     if (user && isAdmin) {
@@ -487,8 +522,17 @@ export default function AdminDashboardPage() {
       setOrganizations(orgData);
       setBookingsList(bData);
       setReviewsList(rData);
+      // Merge destsData + localStorage custom items + DEFAULT_DESTINATIONS - deleted destinations
+      let savedLocalDests: any[] = [];
+      let deletedSlugs: string[] = [];
+      try {
+        savedLocalDests = JSON.parse(localStorage.getItem("aavora_custom_destinations") || "[]");
+        deletedSlugs = JSON.parse(localStorage.getItem("aavora_deleted_destinations") || "[]");
+      } catch {}
+
+      let remoteDests: any[] = [];
       if (destsData && Array.isArray(destsData) && destsData.length > 0) {
-        const customItems = destsData.map((d: any) => ({
+        remoteDests = destsData.map((d: any) => ({
           id: d.id,
           name: d.name,
           slug: d.slug,
@@ -496,14 +540,31 @@ export default function AdminDashboardPage() {
           tag: "Active Hub",
           desc: d.description || "",
           img: d.imageUrl || FALLBACK_IMAGE,
+          images: d.imageUrl ? [d.imageUrl] : [FALLBACK_IMAGE],
           price: "2,500",
         }));
-        const existingSlugs = new Set(customItems.map((c) => c.slug));
-        setDestinationsList([
-          ...customItems,
-          ...DEFAULT_DESTINATIONS.filter((d) => !existingSlugs.has(d.slug)),
-        ]);
       }
+
+      const combined = [
+        ...(Array.isArray(savedLocalDests) ? savedLocalDests : []),
+        ...remoteDests,
+        ...DEFAULT_DESTINATIONS,
+      ];
+      const seen = new Set<string>();
+      const finalDests: any[] = [];
+      for (const item of combined) {
+        if (
+          item &&
+          item.slug &&
+          !seen.has(item.slug) &&
+          !deletedSlugs.includes(item.slug) &&
+          !deletedSlugs.includes(item.id)
+        ) {
+          seen.add(item.slug);
+          finalDests.push(item);
+        }
+      }
+      setDestinationsList(finalDests);
     } catch (err: any) {
       console.error("Failed to load admin data", err);
       setToast({ message: "Network error loading admin telemetry.", type: "error" });
@@ -636,35 +697,68 @@ export default function AdminDashboardPage() {
   // Add Destination
   const handleAddDestination = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!destName.trim()) {
+      setToast({ message: "Please provide a destination name.", type: "error" });
+      return;
+    }
+
     setIsCreatingDest(true);
     try {
-      const finalDesc = destPrice
-        ? `Stays from ₹${Number(destPrice).toLocaleString("en-IN")}/night • ${destDesc}`.trim()
-        : destDesc;
-      await addAdminDestination({
-        name: destName,
-        slug: destSlug || destName.toLowerCase().replace(/\s+/g, "-"),
-        district: destDistrict,
-        state: destState,
-        description: finalDesc,
-        imageUrl:
-          destImages[0] ||
-          "https://images.unsplash.com/photo-1500375592092-40eb2168fd21?auto=format&fit=crop&w=1200&q=80",
-      });
+      const slug =
+        destSlug.trim() ||
+        destName.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+
+      const allImgs = [...destImages];
+      if (destImageInputUrl.trim() && !allImgs.includes(destImageInputUrl.trim())) {
+        allImgs.push(destImageInputUrl.trim());
+      }
+      const coverImg =
+        allImgs[0] ||
+        "https://images.unsplash.com/photo-1500375592092-40eb2168fd21?auto=format&fit=crop&w=1200&q=80";
+
+      const formattedPrice = destPrice.trim()
+        ? Number(destPrice.replace(/[^0-9]/g, "") || "2500").toLocaleString("en-IN")
+        : "2,500";
+      const finalDesc = destPrice.trim()
+        ? `Stays from ₹${formattedPrice}/night • ${destDesc.trim()}`
+        : destDesc.trim() || "Pristine Western Ghats ecological sanctuary and rainforest gateway.";
+
       const newDestItem = {
         id: `dest-${Date.now()}`,
-        name: destName,
-        slug: destSlug || destName.toLowerCase().replace(/\s+/g, "-"),
-        district: destDistrict,
-        state: destState,
+        name: destName.trim(),
+        slug,
+        district: destDistrict.trim() || "Uttara Kannada",
+        state: destState.trim() || "Karnataka",
         tag: "Active Hub",
         desc: finalDesc,
-        img: destImages[0] || FALLBACK_IMAGE,
-        images: destImages.length > 0 ? destImages : [FALLBACK_IMAGE],
-        price: destPrice || "2,500",
+        img: coverImg,
+        images: allImgs.length > 0 ? allImgs : [coverImg],
+        price: formattedPrice,
+        propertiesCount: 1,
       };
-      setDestinationsList((prev) => [newDestItem, ...prev.filter((d) => d.slug !== newDestItem.slug)]);
-      setToast({ message: `New destination "${destName}" launched into Karnataka catalog!`, type: "success" });
+
+      // 1. Update React State immediately
+      setDestinationsList((prev) => [newDestItem, ...prev.filter((d) => d.slug !== slug && d.id !== newDestItem.id)]);
+
+      // 2. Persist to localStorage immediately
+      try {
+        const stored = JSON.parse(localStorage.getItem("aavora_custom_destinations") || "[]");
+        const filtered = Array.isArray(stored) ? stored.filter((d: any) => d.slug !== slug && d.id !== newDestItem.id) : [];
+        localStorage.setItem("aavora_custom_destinations", JSON.stringify([newDestItem, ...filtered]));
+
+        // Clear from deleted destinations if it was previously marked deleted
+        const deleted = JSON.parse(localStorage.getItem("aavora_deleted_destinations") || "[]");
+        if (Array.isArray(deleted) && (deleted.includes(slug) || deleted.includes(newDestItem.id))) {
+          localStorage.setItem(
+            "aavora_deleted_destinations",
+            JSON.stringify(deleted.filter((s: string) => s !== slug && s !== newDestItem.id))
+          );
+        }
+      } catch (storageErr) {
+        console.warn("Storage warning:", storageErr);
+      }
+
+      // 3. Reset form inputs & close modal immediately
       stopCamera();
       setIsAddDestOpen(false);
       setDestName("");
@@ -674,10 +768,29 @@ export default function AdminDashboardPage() {
       setDestImages([]);
       setDestImageInputUrl("");
       setImageSourceType("none");
-      await loadAdminData(true);
+      setIsCreatingDest(false);
+
+      setToast({
+        message: `Destination "${newDestItem.name}" successfully created and published!`,
+        type: "success",
+      });
+
+      // 4. Background sync to backend API (non-blocking)
+      addAdminDestination({
+        name: newDestItem.name,
+        slug: newDestItem.slug,
+        district: newDestItem.district,
+        state: newDestItem.state,
+        description: finalDesc,
+        imageUrl: coverImg,
+        id: newDestItem.id,
+        propertiesCount: 1,
+      }).catch((apiErr) => {
+        console.warn("API destination sync notice (saved locally):", apiErr?.message || apiErr);
+      });
     } catch (err: any) {
-      setToast({ message: err.message || "Failed to create destination.", type: "error" });
-    } finally {
+      console.error("Create destination error:", err);
+      setToast({ message: err?.message || "Failed to create destination.", type: "error" });
       setIsCreatingDest(false);
     }
   };

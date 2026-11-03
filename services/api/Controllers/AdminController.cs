@@ -111,9 +111,10 @@ public class AdminController : ControllerBase
     }
 
     [HttpPost("destinations")]
-    public async Task<ActionResult<DestinationDto>> AddDestination([FromBody] DestinationDto req)
+    public async Task<ActionResult<DestinationDto>> AddDestination([FromBody] CreateDestinationRequest req)
     {
-        string slug = req.Slug.ToLowerInvariant().Trim().Replace(" ", "-");
+        string rawSlug = string.IsNullOrWhiteSpace(req.Slug) ? req.Name : req.Slug;
+        string slug = rawSlug.ToLowerInvariant().Trim().Replace(" ", "-");
         if (await _db.Destinations.AnyAsync(d => d.Slug == slug))
         {
             return Conflict(new { message = "Destination with this slug already exists." });

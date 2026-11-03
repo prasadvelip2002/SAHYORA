@@ -13,6 +13,7 @@ public record UpdateProfileRequest(string FullName, string? PhoneNumber, string 
 
 // --- Public Discovery DTOs ---
 public record DestinationDto(Guid Id, string Name, string Slug, string District, string State, string Description, string ImageUrl, int PropertiesCount);
+public record CreateDestinationRequest(string Name, string? Slug, string? District, string? State, string? Description, string? ImageUrl);
 public record CategoryDto(Guid Id, string Name, string Slug, string Description, string IconName, int PropertiesCount);
 
 public record PropertySummaryDto(

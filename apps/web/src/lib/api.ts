@@ -127,12 +127,51 @@ function filterFallbackSanctuaries(params: SearchParams = {}) {
 
 // --- Public Discovery ---
 export async function getDestinations(): Promise<Destination[]> {
+  let custom: Destination[] = [];
+  let deletedSlugs: string[] = [];
+  if (typeof window !== "undefined") {
+    try {
+      const stored = JSON.parse(localStorage.getItem("aavora_custom_destinations") || "[]");
+      if (Array.isArray(stored)) {
+        custom = stored.map((d: any) => ({
+          id: d.id || `dest-${Date.now()}`,
+          name: d.name,
+          slug: d.slug,
+          district: d.district || "Uttara Kannada",
+          state: d.state || "Karnataka",
+          description: d.desc || d.description || "",
+          imageUrl: d.img || d.imageUrl || (d.images && d.images[0]) || "",
+          propertiesCount: d.propertiesCount || 1,
+        }));
+      }
+      deletedSlugs = JSON.parse(localStorage.getItem("aavora_deleted_destinations") || "[]");
+    } catch {}
+  }
+
   try {
     const res = await request<Destination[]>("/destinations");
-    if (res && res.length > 0) return res;
-    return FALLBACK_DESTINATIONS;
+    const base = (res && res.length > 0) ? res : FALLBACK_DESTINATIONS;
+    const merged = [...custom, ...base];
+    const seen = new Set<string>();
+    const result: Destination[] = [];
+    for (const item of merged) {
+      if (item && item.slug && !seen.has(item.slug) && !deletedSlugs.includes(item.slug) && !deletedSlugs.includes(item.id)) {
+        seen.add(item.slug);
+        result.push(item);
+      }
+    }
+    return result.length > 0 ? result : FALLBACK_DESTINATIONS;
   } catch {
-    return FALLBACK_DESTINATIONS;
+    const merged = [...custom, ...FALLBACK_DESTINATIONS];
+    const seen = new Set<string>();
+    const result: Destination[] = [];
+    for (const item of merged) {
+      if (item && item.slug && !seen.has(item.slug) && !deletedSlugs.includes(item.slug) && !deletedSlugs.includes(item.id)) {
+        seen.add(item.slug);
+        result.push(item);
+      }
+    }
+    return result.length > 0 ? result : FALLBACK_DESTINATIONS;
   }
 }
 
@@ -762,10 +801,16 @@ export async function addAdminDestination(data: {
   state: string;
   description: string;
   imageUrl?: string;
+  id?: string;
+  propertiesCount?: number;
 }): Promise<Destination> {
   return request<Destination>("/admin/destinations", {
     method: "POST",
-    body: JSON.stringify(data),
+    body: JSON.stringify({
+      id: data.id || "00000000-0000-0000-0000-000000000000",
+      propertiesCount: data.propertiesCount || 0,
+      ...data,
+    }),
   });
 }
 
