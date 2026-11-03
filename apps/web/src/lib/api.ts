@@ -769,6 +769,12 @@ export async function addAdminDestination(data: {
   });
 }
 
+export async function deleteAdminDestination(idOrSlug: string): Promise<{ message: string }> {
+  return request<{ message: string }>(`/admin/destinations/${idOrSlug}`, {
+    method: "DELETE",
+  });
+}
+
 export async function getAdminAuditLogs(): Promise<any[]> {
   return request<any[]>("/admin/audit-logs");
 }

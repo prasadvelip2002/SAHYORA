@@ -148,6 +148,29 @@ public class AdminController : ControllerBase
         ));
     }
 
+    [HttpDelete("destinations/{idOrSlug}")]
+    public async Task<ActionResult> DeleteDestination(string idOrSlug)
+    {
+        Destination? dest = null;
+        if (Guid.TryParse(idOrSlug, out Guid guid))
+        {
+            dest = await _db.Destinations.FindAsync(guid);
+        }
+        if (dest == null)
+        {
+            dest = await _db.Destinations.FirstOrDefaultAsync(d => d.Slug == idOrSlug.ToLower());
+        }
+
+        if (dest == null)
+        {
+            return NotFound(new { message = "Destination not found." });
+        }
+
+        _db.Destinations.Remove(dest);
+        await _db.SaveChangesAsync();
+        return Ok(new { message = $"Destination '{dest.Name}' deleted successfully." });
+    }
+
     [HttpGet("audit-logs")]
     public async Task<ActionResult<List<AuditLog>>> GetAuditLogs([FromQuery] int limit = 50)
     {

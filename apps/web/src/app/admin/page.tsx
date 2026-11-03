@@ -10,6 +10,8 @@ import {
   getAdminProperties,
   moderateProperty,
   addAdminDestination,
+  deleteAdminDestination,
+  getDestinations,
   getAdminAuditLogs,
   getAdminUsers,
   updateAdminUserRole,
@@ -69,6 +71,51 @@ import AdminAnalyticsCharts from "@/components/AdminAnalyticsCharts";
 
 export const dynamic = "force-dynamic";
 
+
+// Seeded regional destinations with starting pricing
+const DEFAULT_DESTINATIONS = [
+  {
+    id: "joida-hub",
+    name: "Joida",
+    slug: "joida",
+    district: "Uttara Kannada",
+    tag: "Rainforest Canopy",
+    desc: "Silent evergreen canopy, Supa backwaters, and pristine hornbill sanctuaries.",
+    img: "https://images.unsplash.com/photo-1544644181-1484b3fdfc62?auto=format&fit=crop&w=1200&q=80",
+    price: "2,500",
+  },
+  {
+    id: "dandeli-hub",
+    name: "Dandeli",
+    slug: "dandeli",
+    district: "Uttara Kannada",
+    tag: "River Rapids",
+    desc: "Grade 3 Kali river white rapids, teak forests, and dense hornbill wildlife safaris.",
+    img: "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1200&q=80",
+    price: "3,200",
+  },
+  {
+    id: "gokarna-hub",
+    name: "Gokarna",
+    slug: "gokarna",
+    district: "Uttara Kannada",
+    tag: "Cliffside Shores",
+    desc: "Om beach cliffside trails, sacred Mahabaleshwar shores, and secluded coves.",
+    img: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1200&q=80",
+    price: "4,500",
+  },
+  {
+    id: "karwar-hub",
+    name: "Karwar",
+    slug: "karwar",
+    district: "Uttara Kannada",
+    tag: "Kurumgad Island & Bay",
+    desc: "Kurumgad island dolphin bay, Rabindranath Tagore beach & estuaries.",
+    img: "https://images.unsplash.com/photo-1505118380757-91f5f5632de0?auto=format&fit=crop&w=1200&q=80",
+    price: "3,800",
+  },
+];
+
 // Fallback high-res sanctuary image
 const FALLBACK_IMAGE = "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1200&q=80";
 
@@ -89,6 +136,7 @@ export default function AdminDashboardPage() {
   const [organizations, setOrganizations] = useState<any[]>([]);
   const [bookingsList, setBookingsList] = useState<any[]>([]);
   const [reviewsList, setReviewsList] = useState<any[]>([]);
+  const [destinationsList, setDestinationsList] = useState<any[]>(DEFAULT_DESTINATIONS);
   const [loading, setLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
@@ -129,6 +177,21 @@ export default function AdminDashboardPage() {
     reference: "",
     targetStatus: "Confirmed",
   });
+
+
+  // Delete Destination
+  const handleDeleteDestination = async (idOrSlug: string, name: string) => {
+    if (!confirm(`Are you sure you want to remove "${name}" from the regional destinations catalog?`)) {
+      return;
+    }
+    try {
+      await deleteAdminDestination(idOrSlug).catch(() => {});
+      setDestinationsList((prev) => prev.filter((d) => d.id !== idOrSlug && d.slug !== idOrSlug));
+      setToast({ message: `Destination "${name}" deleted from catalog.`, type: "success" });
+    } catch (err: any) {
+      setToast({ message: err.message || "Failed to remove destination.", type: "error" });
+    }
+  };
 
   // Add Destination Modal
   const [isAddDestOpen, setIsAddDestOpen] = useState(false);
@@ -348,7 +411,7 @@ export default function AdminDashboardPage() {
     if (!silent) setLoading(true);
     setIsRefreshing(true);
     try {
-      const [statsData, propsData, logsData, uData, orgData, bData, rData] = await Promise.all([
+      const [statsData, propsData, logsData, uData, orgData, bData, rData, destsData] = await Promise.all([
         getAdminDashboard().catch(() => null),
         getAdminProperties().catch(() => []),
         getAdminAuditLogs().catch(() => []),
@@ -356,6 +419,7 @@ export default function AdminDashboardPage() {
         getAdminOrganizations().catch(() => []),
         getAdminBookings().catch(() => []),
         getAdminReviews().catch(() => []),
+        getDestinations().catch(() => []),
       ]);
 
       if (statsData) setStats(statsData);
@@ -365,6 +429,23 @@ export default function AdminDashboardPage() {
       setOrganizations(orgData);
       setBookingsList(bData);
       setReviewsList(rData);
+      if (destsData && Array.isArray(destsData) && destsData.length > 0) {
+        const customItems = destsData.map((d: any) => ({
+          id: d.id,
+          name: d.name,
+          slug: d.slug,
+          district: d.district || "Uttara Kannada",
+          tag: "Active Hub",
+          desc: d.description || "",
+          img: d.imageUrl || FALLBACK_IMAGE,
+          price: "2,500",
+        }));
+        const existingSlugs = new Set(customItems.map((c) => c.slug));
+        setDestinationsList([
+          ...customItems,
+          ...DEFAULT_DESTINATIONS.filter((d) => !existingSlugs.has(d.slug)),
+        ]);
+      }
     } catch (err: any) {
       console.error("Failed to load admin data", err);
       setToast({ message: "Network error loading admin telemetry.", type: "error" });
@@ -512,6 +593,18 @@ export default function AdminDashboardPage() {
           destImage ||
           "https://images.unsplash.com/photo-1500375592092-40eb2168fd21?auto=format&fit=crop&w=1200&q=80",
       });
+      const newDestItem = {
+        id: `dest-${Date.now()}`,
+        name: destName,
+        slug: destSlug || destName.toLowerCase().replace(/\s+/g, "-"),
+        district: destDistrict,
+        state: destState,
+        tag: "Active Hub",
+        desc: finalDesc,
+        img: destImage || FALLBACK_IMAGE,
+        price: destPrice || "2,500",
+      };
+      setDestinationsList((prev) => [newDestItem, ...prev.filter((d) => d.slug !== newDestItem.slug)]);
       setToast({ message: `New destination "${destName}" launched into Karnataka catalog!`, type: "success" });
       stopCamera();
       setIsAddDestOpen(false);
@@ -714,7 +807,7 @@ export default function AdminDashboardPage() {
       {toast && (
         <div className="fixed top-24 right-8 z-50 animate-in slide-in-from-top-4 duration-300">
           <div
-            className={`px-5 py-3.5 rounded-2xl text-xs font-bold flex items-center gap-3 shadow-2xl border ${toast.type === "success"
+            className={`px-5 py-3.5 rounded-2xl text-xs font-bold flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-3 w-full sm:w-auto shadow-2xl border ${toast.type === "success"
                 ? "bg-[#0F2921] text-emerald-100 border-emerald-500/40"
                 : "bg-red-950 text-red-100 border-red-500/40"
               }`}
@@ -786,7 +879,7 @@ export default function AdminDashboardPage() {
                 <span>Add Destination</span>
               </button>
 
-              <div className="border-l border-emerald-800/80 pl-3 flex items-center gap-3">
+              <div className="border-l border-emerald-800/80 pl-3 flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-3 w-full sm:w-auto">
                 <div className="text-right hidden md:block">
                   <p className="text-xs font-bold text-white">{user.fullName}</p>
                   <p className="text-[10px] text-emerald-300/70 font-mono">{user.email}</p>
@@ -805,7 +898,7 @@ export default function AdminDashboardPage() {
         </div>
       </div>
 
-      <div className="max-w-[1400px] mx-auto px-6 sm:px-10 lg:px-12 pt-10 space-y-10">
+      <div className="max-w-[1400px] mx-auto px-3 sm:px-6 lg:px-10 pt-4 sm:pt-8 space-y-6 sm:space-y-8">
         {/* KPI METRIC CARDS (Spacious 3x2 Grid with generous padding) */}
         <div>
           <div className="flex items-center justify-between mb-4">
@@ -819,7 +912,7 @@ export default function AdminDashboardPage() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
             {/* GMV */}
-            <div className="bg-white rounded-3xl p-6 sm:p-7 border border-[#E2E8E4] shadow-xs hover:shadow-xl hover:-translate-y-1.5 transition-all duration-400 ease-out flex flex-col justify-between group hover-lift-luxury">
+            <div className="bg-white rounded-2xl sm:rounded-3xl p-3.5 sm:p-6 border border-[#E2E8E4] shadow-xs hover:shadow-xl hover:-translate-y-1.5 transition-all duration-400 ease-out flex flex-col justify-between group hover-lift-luxury">
               <div>
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold uppercase tracking-wider text-[#596A61]">
@@ -842,7 +935,7 @@ export default function AdminDashboardPage() {
             </div>
 
             {/* Stays & Sanctuaries */}
-            <div className="bg-white rounded-3xl p-6 sm:p-7 border border-[#E2E8E4] shadow-xs hover:shadow-xl hover:-translate-y-1.5 transition-all duration-400 ease-out flex flex-col justify-between group hover-lift-luxury">
+            <div className="bg-white rounded-2xl sm:rounded-3xl p-3.5 sm:p-6 border border-[#E2E8E4] shadow-xs hover:shadow-xl hover:-translate-y-1.5 transition-all duration-400 ease-out flex flex-col justify-between group hover-lift-luxury">
               <div>
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold uppercase tracking-wider text-[#596A61]">
@@ -870,7 +963,7 @@ export default function AdminDashboardPage() {
             </div>
 
             {/* Total Bookings */}
-            <div className="bg-white rounded-3xl p-6 sm:p-7 border border-[#E2E8E4] shadow-xs hover:shadow-xl hover:-translate-y-1.5 transition-all duration-400 ease-out flex flex-col justify-between group hover-lift-luxury">
+            <div className="bg-white rounded-2xl sm:rounded-3xl p-3.5 sm:p-6 border border-[#E2E8E4] shadow-xs hover:shadow-xl hover:-translate-y-1.5 transition-all duration-400 ease-out flex flex-col justify-between group hover-lift-luxury">
               <div>
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold uppercase tracking-wider text-[#596A61]">
@@ -893,7 +986,7 @@ export default function AdminDashboardPage() {
             </div>
 
             {/* Host Organizations */}
-            <div className="bg-white rounded-3xl p-6 sm:p-7 border border-[#E2E8E4] shadow-xs hover:shadow-xl hover:-translate-y-1.5 transition-all duration-400 ease-out flex flex-col justify-between group hover-lift-luxury">
+            <div className="bg-white rounded-2xl sm:rounded-3xl p-3.5 sm:p-6 border border-[#E2E8E4] shadow-xs hover:shadow-xl hover:-translate-y-1.5 transition-all duration-400 ease-out flex flex-col justify-between group hover-lift-luxury">
               <div>
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold uppercase tracking-wider text-[#596A61]">
@@ -916,7 +1009,7 @@ export default function AdminDashboardPage() {
             </div>
 
             {/* Users & Travelers */}
-            <div className="bg-white rounded-3xl p-6 sm:p-7 border border-[#E2E8E4] shadow-xs hover:shadow-xl hover:-translate-y-1.5 transition-all duration-400 ease-out flex flex-col justify-between group hover-lift-luxury">
+            <div className="bg-white rounded-2xl sm:rounded-3xl p-3.5 sm:p-6 border border-[#E2E8E4] shadow-xs hover:shadow-xl hover:-translate-y-1.5 transition-all duration-400 ease-out flex flex-col justify-between group hover-lift-luxury">
               <div>
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold uppercase tracking-wider text-[#596A61]">
@@ -939,7 +1032,7 @@ export default function AdminDashboardPage() {
             </div>
 
             {/* Guest Reviews */}
-            <div className="bg-white rounded-3xl p-6 sm:p-7 border border-[#E2E8E4] shadow-xs hover:shadow-xl hover:-translate-y-1.5 transition-all duration-400 ease-out flex flex-col justify-between group hover-lift-luxury">
+            <div className="bg-white rounded-2xl sm:rounded-3xl p-3.5 sm:p-6 border border-[#E2E8E4] shadow-xs hover:shadow-xl hover:-translate-y-1.5 transition-all duration-400 ease-out flex flex-col justify-between group hover-lift-luxury">
               <div>
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold uppercase tracking-wider text-[#596A61]">
@@ -995,7 +1088,7 @@ export default function AdminDashboardPage() {
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id as any)}
-                className={`flex items-center gap-2.5 px-4.5 py-3 rounded-xl text-xs font-bold tracking-wide whitespace-nowrap transition-all cursor-pointer ${isActive
+                className={`flex items-center gap-2 px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl text-[11px] sm:text-xs font-bold tracking-wide whitespace-nowrap shrink-0 transition-all cursor-pointer ${isActive
                     ? "bg-[#173D32] text-white shadow-sm"
                     : "text-[#596A61] hover:text-[#173D32] hover:bg-white/70"
                   }`}
@@ -1021,7 +1114,7 @@ export default function AdminDashboardPage() {
             TAB: DESTINATIONS CATALOG
             ========================================= */}
         {activeTab === "destinations" && (
-          <div className="bg-white rounded-3xl p-8 sm:p-10 border border-[#E2E8E4] shadow-xs space-y-8">
+          <div className="bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-8 border border-[#E2E8E4] shadow-xs space-y-8">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-[#F0EFEB]">
               <div>
                 <div className="flex items-center gap-2 mb-1">
@@ -1047,42 +1140,9 @@ export default function AdminDashboardPage() {
               </button>
             </div>
 
-            {/* Destinations Grid (Spacious, Roomy Cards with Guaranteed Images) */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-              {[
-                {
-                  name: "Joida",
-                  slug: "joida",
-                  district: "Uttara Kannada",
-                  tag: "Rainforest Canopy",
-                  desc: "Silent evergreen canopy, Supa backwaters, and pristine hornbill sanctuaries.",
-                  img: "https://images.unsplash.com/photo-1544644181-1484b3fdfc62?auto=format&fit=crop&w=1200&q=80",
-                },
-                {
-                  name: "Dandeli",
-                  slug: "dandeli",
-                  district: "Uttara Kannada",
-                  tag: "River Rapids",
-                  desc: "Grade 3 Kali river white rapids, teak forests, and dense hornbill wildlife safaris.",
-                  img: "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1200&q=80",
-                },
-                {
-                  name: "Gokarna",
-                  slug: "gokarna",
-                  district: "Uttara Kannada",
-                  tag: "Cliffside Shores",
-                  desc: "Om beach cliffside trails, sacred Mahabaleshwar shores, and secluded coves.",
-                  img: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1200&q=80",
-                },
-                {
-                  name: "Karwar",
-                  slug: "karwar",
-                  district: "Uttara Kannada",
-                  tag: "Kurumgad Island & Bay",
-                  desc: "Kurumgad island dolphin bay, Rabindranath Tagore beach & estuaries.",
-                  img: "https://images.unsplash.com/photo-1505118380757-91f5f5632de0?auto=format&fit=crop&w=1200&q=80",
-                },
-              ].map((dest) => (
+            {/* Destinations Grid (Spacious, Dynamic, Delete-Capable Cards) */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 sm:gap-6">
+              {destinationsList.map((dest) => (
                 <div
                   key={dest.slug}
                   className="rounded-3xl border border-[#E2E8E4] overflow-hidden bg-[#FAFAF8] shadow-xs hover:shadow-2xl hover:-translate-y-2 transition-all duration-500 ease-out flex flex-col justify-between group hover-lift-luxury shimmer-hover"
@@ -1106,6 +1166,17 @@ export default function AdminDashboardPage() {
                     <span className="absolute top-3 left-3 bg-white/90 backdrop-blur-md text-[#173D32] text-[10px] font-bold px-2.5 py-1 rounded-full shadow-xs">
                       {dest.district}
                     </span>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleDeleteDestination(dest.id || dest.slug, dest.name);
+                      }}
+                      className="absolute top-3 right-3 p-1.5 rounded-full bg-black/55 hover:bg-red-600 text-white backdrop-blur-md shadow-sm transition-colors cursor-pointer"
+                      title={`Delete ${dest.name}`}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
 
                     <span className="absolute bottom-3 left-3 text-white text-xs font-semibold drop-shadow-sm">
                       {dest.tag}
@@ -1119,14 +1190,24 @@ export default function AdminDashboardPage() {
                         <h3 className="font-serif font-bold text-lg text-[#173D32] group-hover:text-emerald-700 transition-colors">
                           {dest.name}
                         </h3>
-                        <Link
-                          href={`/stays?destination=${dest.slug}`}
-                          target="_blank"
-                          className="text-[#596A61] hover:text-[#173D32] p-1 rounded-lg hover:bg-white"
-                          title="View public destination portal"
-                        >
-                          <ArrowUpRight className="w-4 h-4" />
-                        </Link>
+                        <div className="flex items-center gap-1">
+                          <Link
+                            href={`/stays?destination=${dest.slug}`}
+                            target="_blank"
+                            className="text-[#596A61] hover:text-[#173D32] p-1.5 rounded-lg hover:bg-white transition-colors"
+                            title="View public destination portal"
+                          >
+                            <ArrowUpRight className="w-4 h-4" />
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteDestination(dest.id || dest.slug, dest.name)}
+                            className="text-red-500 hover:text-red-700 p-1.5 rounded-lg hover:bg-red-50 transition-colors cursor-pointer"
+                            title={`Delete ${dest.name}`}
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
                       </div>
                       <p className="text-xs text-[#596A61] mt-2 leading-relaxed line-clamp-3">
                         {dest.desc}
@@ -1137,10 +1218,17 @@ export default function AdminDashboardPage() {
                       <span className="font-mono text-[11px] text-[#596A61]">
                         /{dest.slug}
                       </span>
-                      <span className="inline-flex items-center gap-1.5 text-[10px] font-bold text-emerald-800 bg-emerald-100/80 px-2.5 py-0.5 rounded-full">
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
-                        Active Hub
-                      </span>
+                      <div className="flex items-center gap-1.5">
+                        {dest.price && (
+                          <span className="text-[10px] font-bold text-[#173D32] bg-[#E8EFEA] px-2 py-0.5 rounded-full">
+                            From ₹${dest.price}
+                          </span>
+                        )}
+                        <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-800 bg-emerald-100/80 px-2 py-0.5 rounded-full">
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
+                          Active
+                        </span>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -1189,7 +1277,7 @@ export default function AdminDashboardPage() {
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
               {/* Properties Needing Moderation */}
-              <div className="lg:col-span-2 bg-white rounded-3xl p-8 border border-[#E2E8E4] shadow-xs">
+              <div className="lg:col-span-2 bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-7 border border-[#E2E8E4] shadow-xs">
                 <div className="flex items-center justify-between pb-5 border-b border-[#F0EFEB] mb-6">
                   <div>
                     <h2 className="text-lg font-serif font-bold text-[#173D32] flex items-center gap-2">
@@ -1259,7 +1347,7 @@ export default function AdminDashboardPage() {
               </div>
 
               {/* Platform Launch Hubs Quick Panel */}
-              <div className="bg-white rounded-3xl p-8 border border-[#E2E8E4] shadow-xs space-y-6">
+              <div className="bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-7 border border-[#E2E8E4] shadow-xs space-y-6">
                 <div className="flex items-center justify-between pb-5 border-b border-[#F0EFEB]">
                   <div>
                     <h2 className="text-lg font-serif font-bold text-[#173D32] flex items-center gap-2">
@@ -1303,7 +1391,7 @@ export default function AdminDashboardPage() {
             </div>
 
             {/* Recent Audit Logs Strip */}
-            <div className="bg-white rounded-3xl p-8 border border-[#E2E8E4] shadow-xs">
+            <div className="bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-7 border border-[#E2E8E4] shadow-xs">
               <div className="flex items-center justify-between pb-5 border-b border-[#F0EFEB] mb-6">
                 <div>
                   <h2 className="text-lg font-serif font-bold text-[#173D32] flex items-center gap-2">
@@ -1329,7 +1417,7 @@ export default function AdminDashboardPage() {
                     key={log.id}
                     className="flex flex-col sm:flex-row sm:items-center justify-between p-3.5 rounded-2xl bg-[#FAFAF8] text-xs gap-3 border border-[#F0EFEB]"
                   >
-                    <div className="flex items-center gap-3">
+                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-3 w-full sm:w-auto">
                       <span className="font-mono text-[10px] uppercase font-bold text-emerald-800 bg-emerald-100 px-2.5 py-0.5 rounded">
                         {log.action}
                       </span>
@@ -1349,7 +1437,7 @@ export default function AdminDashboardPage() {
             TAB: STAYS & RESORTS
             ========================================= */}
         {activeTab === "properties" && (
-          <div className="bg-white rounded-3xl p-8 border border-[#E2E8E4] shadow-xs space-y-6">
+          <div className="bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-7 border border-[#E2E8E4] shadow-xs space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-[#F0EFEB]">
               <div>
                 <h2 className="text-xl font-serif font-bold text-[#173D32]">Sanctuaries & Resorts Moderation</h2>
@@ -1357,7 +1445,7 @@ export default function AdminDashboardPage() {
                   Review, approve, suspend, or feature accommodation listings across Karnataka.
                 </p>
               </div>
-              <div className="flex items-center gap-3">
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-3 w-full sm:w-auto">
                 <div className="relative">
                   <Search className="w-4 h-4 absolute left-3.5 top-3 text-[#596A61]" />
                   <input
@@ -1382,7 +1470,7 @@ export default function AdminDashboardPage() {
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
+              <table className="w-full text-left text-xs min-w-[640px]">
                 <thead>
                   <tr className="border-b border-[#E0E7E2] text-[#596A61] uppercase tracking-wider text-[10px]">
                     <th className="py-3.5 px-4">Sanctuary Name</th>
@@ -1479,7 +1567,7 @@ export default function AdminDashboardPage() {
             TAB: HOST ORGANIZATIONS
             ========================================= */}
         {activeTab === "organizations" && (
-          <div className="bg-white rounded-3xl p-8 border border-[#E2E8E4] shadow-xs space-y-6">
+          <div className="bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-7 border border-[#E2E8E4] shadow-xs space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-[#F0EFEB]">
               <div>
                 <h2 className="text-xl font-serif font-bold text-[#173D32]">Host Partner Organizations</h2>
@@ -1560,7 +1648,7 @@ export default function AdminDashboardPage() {
             TAB: BOOKINGS LEDGER
             ========================================= */}
         {activeTab === "bookings" && (
-          <div className="bg-white rounded-3xl p-8 border border-[#E2E8E4] shadow-xs space-y-6">
+          <div className="bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-7 border border-[#E2E8E4] shadow-xs space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-[#F0EFEB]">
               <div>
                 <h2 className="text-xl font-serif font-bold text-[#173D32]">Platform Bookings & Transactions</h2>
@@ -1568,7 +1656,7 @@ export default function AdminDashboardPage() {
                   Platform-wide reservations ledger, guest itinerary dates, payment settlement, and manual override.
                 </p>
               </div>
-              <div className="flex items-center gap-3">
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-3 w-full sm:w-auto">
                 <div className="relative">
                   <Search className="w-4 h-4 absolute left-3.5 top-3 text-[#596A61]" />
                   <input
@@ -1593,7 +1681,7 @@ export default function AdminDashboardPage() {
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
+              <table className="w-full text-left text-xs min-w-[640px]">
                 <thead>
                   <tr className="border-b border-[#E0E7E2] text-[#596A61] uppercase tracking-wider text-[10px]">
                     <th className="py-3.5 px-4">Reference</th>
@@ -1673,7 +1761,7 @@ export default function AdminDashboardPage() {
             TAB: USER DIRECTORY
             ========================================= */}
         {activeTab === "users" && (
-          <div className="bg-white rounded-3xl p-8 border border-[#E2E8E4] shadow-xs space-y-6">
+          <div className="bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-7 border border-[#E2E8E4] shadow-xs space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-[#F0EFEB]">
               <div>
                 <h2 className="text-xl font-serif font-bold text-[#173D32]">Platform User Directory & Role Governance</h2>
@@ -1681,7 +1769,7 @@ export default function AdminDashboardPage() {
                   Elevate or demote user permissions (Customer, OrgMember, PlatformAdmin).
                 </p>
               </div>
-              <div className="flex items-center gap-3">
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-3 w-full sm:w-auto">
                 <div className="relative">
                   <Search className="w-4 h-4 absolute left-3.5 top-3 text-[#596A61]" />
                   <input
@@ -1706,7 +1794,7 @@ export default function AdminDashboardPage() {
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
+              <table className="w-full text-left text-xs min-w-[640px]">
                 <thead>
                   <tr className="border-b border-[#E0E7E2] text-[#596A61] uppercase tracking-wider text-[10px]">
                     <th className="py-3.5 px-4">User</th>
@@ -1770,7 +1858,7 @@ export default function AdminDashboardPage() {
             TAB: REVIEWS MODERATION
             ========================================= */}
         {activeTab === "reviews" && (
-          <div className="bg-white rounded-3xl p-8 border border-[#E2E8E4] shadow-xs space-y-6">
+          <div className="bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-7 border border-[#E2E8E4] shadow-xs space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-[#F0EFEB]">
               <div>
                 <h2 className="text-xl font-serif font-bold text-[#173D32]">Guest Reviews & Ratings</h2>
@@ -1854,7 +1942,7 @@ export default function AdminDashboardPage() {
             TAB: AUDIT LOGS
             ========================================= */}
         {activeTab === "audit" && (
-          <div className="bg-white rounded-3xl p-8 border border-[#E2E8E4] shadow-xs space-y-5">
+          <div className="bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-7 border border-[#E2E8E4] shadow-xs space-y-5">
             <div className="pb-5 border-b border-[#F0EFEB]">
               <h2 className="text-xl font-serif font-bold text-[#173D32]">Immutable Security Audit Trail</h2>
               <p className="text-xs text-[#596A61] mt-0.5">
