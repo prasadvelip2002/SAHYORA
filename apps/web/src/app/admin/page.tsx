@@ -201,7 +201,8 @@ export default function AdminDashboardPage() {
   const [destState, setDestState] = useState("Karnataka");
   const [destPrice, setDestPrice] = useState("2500");
   const [destDesc, setDestDesc] = useState("");
-  const [destImage, setDestImage] = useState("");
+  const [destImages, setDestImages] = useState<string[]>([]);
+  const [destImageInputUrl, setDestImageInputUrl] = useState("");
   const [isCreatingDest, setIsCreatingDest] = useState(false);
 
   // Destination Image Picker State (Computer, Camera, URL)
@@ -278,9 +279,9 @@ export default function AdminDashboardPage() {
       if (ctx) {
         ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
         const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
-        setDestImage(dataUrl);
+        setDestImages((prev) => [...prev, dataUrl]);
         setImageSourceType("camera");
-        stopCamera();
+        setToast({ message: "Photo snapped and added to gallery!", type: "success" });
       }
     } catch (err) {
       console.error("Failed to capture photo frame", err);
@@ -336,7 +337,7 @@ export default function AdminDashboardPage() {
     try {
       setIsProcessingImage(true);
       const dataUrl = await compressImageFile(file);
-      setDestImage(dataUrl);
+      setDestImages((prev) => [...prev, dataUrl]);
       setImageSourceType(source);
       stopCamera();
     } catch (err) {
@@ -348,6 +349,62 @@ export default function AdminDashboardPage() {
     }
   };
 
+
+  // Multiple files compression and addition
+  const handleMultipleFiles = async (files: FileList | File[]) => {
+    if (!files || files.length === 0) return;
+    try {
+      setIsProcessingImage(true);
+      const newImages: string[] = [];
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        if (file.type.startsWith("image/")) {
+          const dataUrl = await compressImageFile(file);
+          newImages.push(dataUrl);
+        }
+      }
+      if (newImages.length > 0) {
+        setDestImages((prev) => [...prev, ...newImages]);
+        setImageSourceType("computer");
+        setToast({ message: `Added ${newImages.length} photo${newImages.length > 1 ? "s" : ""} to gallery!`, type: "success" });
+      }
+    } catch (err) {
+      console.error("Error processing multiple files", err);
+      setToast({ message: "Failed to process some images.", type: "error" });
+    } finally {
+      setIsProcessingImage(false);
+    }
+  };
+
+  // Add photo via URL
+  const handleAddUrl = () => {
+    const trimmed = destImageInputUrl.trim();
+    if (!trimmed) return;
+    if (!trimmed.startsWith("http://") && !trimmed.startsWith("https://") && !trimmed.startsWith("data:")) {
+      setToast({ message: "Please enter a valid image URL starting with https://", type: "error" });
+      return;
+    }
+    setDestImages((prev) => [...prev, trimmed]);
+    setDestImageInputUrl("");
+    setImageSourceType("url");
+    setToast({ message: "Photo URL added to gallery!", type: "success" });
+  };
+
+  // Remove individual photo from gallery
+  const handleRemoveImage = (indexToRemove: number) => {
+    setDestImages((prev) => prev.filter((_, idx) => idx !== indexToRemove));
+  };
+
+  // Reorder photo to be Cover Photo
+  const handleSetCoverImage = (indexToCover: number) => {
+    setDestImages((prev) => {
+      const copy = [...prev];
+      const [selected] = copy.splice(indexToCover, 1);
+      return [selected, ...copy];
+    });
+    setToast({ message: "Set as Cover Photo!", type: "success" });
+  };
+
   // Clean close of destination modal
   const closeAddDestModal = () => {
     stopCamera();
@@ -356,7 +413,8 @@ export default function AdminDashboardPage() {
     setDestSlug("");
     setDestPrice("2500");
     setDestDesc("");
-    setDestImage("");
+    setDestImages([]);
+    setDestImageInputUrl("");
     setImageSourceType("none");
   };
 
@@ -590,7 +648,7 @@ export default function AdminDashboardPage() {
         state: destState,
         description: finalDesc,
         imageUrl:
-          destImage ||
+          destImages[0] ||
           "https://images.unsplash.com/photo-1500375592092-40eb2168fd21?auto=format&fit=crop&w=1200&q=80",
       });
       const newDestItem = {
@@ -601,7 +659,8 @@ export default function AdminDashboardPage() {
         state: destState,
         tag: "Active Hub",
         desc: finalDesc,
-        img: destImage || FALLBACK_IMAGE,
+        img: destImages[0] || FALLBACK_IMAGE,
+        images: destImages.length > 0 ? destImages : [FALLBACK_IMAGE],
         price: destPrice || "2,500",
       };
       setDestinationsList((prev) => [newDestItem, ...prev.filter((d) => d.slug !== newDestItem.slug)]);
@@ -612,7 +671,8 @@ export default function AdminDashboardPage() {
       setDestSlug("");
       setDestPrice("2500");
       setDestDesc("");
-      setDestImage("");
+      setDestImages([]);
+      setDestImageInputUrl("");
       setImageSourceType("none");
       await loadAdminData(true);
     } catch (err: any) {
@@ -2170,17 +2230,31 @@ export default function AdminDashboardPage() {
                 </p>
               </div>
 
-              {/* IMAGE SELECTION (Computer, Camera, URL) */}
-              <div className="space-y-2">
+              {/* MULTIPLE IMAGES GALLERY & SELECTOR */}
+              <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <label className="block font-bold text-[#173D32]">
-                    Destination Sanctuary Image
-                  </label>
-                  {destImage && (
-                    <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full flex items-center gap-1">
-                      <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                      Image Ready
-                    </span>
+                  <div>
+                    <label className="block font-bold text-[#173D32]">
+                      Destination Gallery Photos ({destImages.length})
+                    </label>
+                    <p className="text-[10px] text-[#596A61]">
+                      Add multiple landscape, canopy, and river photos for this hub
+                    </p>
+                  </div>
+                  {destImages.length > 0 && (
+                    <div className="flex items-center gap-2">
+                      <span className="text-[10px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full flex items-center gap-1">
+                        <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                        {destImages.length} Photo{destImages.length > 1 ? "s" : ""} Added
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setDestImages([])}
+                        className="text-[10px] font-bold text-red-600 hover:underline cursor-pointer"
+                      >
+                        Clear All
+                      </button>
+                    </div>
                   )}
                 </div>
 
@@ -2188,9 +2262,13 @@ export default function AdminDashboardPage() {
                 <input
                   ref={fileInputRef}
                   type="file"
+                  multiple
                   accept="image/png,image/jpeg,image/webp,image/jpg"
                   className="hidden"
-                  onChange={(e) => handleFileSelect(e, "computer")}
+                  onChange={(e) => {
+                    if (e.target.files) handleMultipleFiles(e.target.files);
+                    e.target.value = "";
+                  }}
                 />
                 <input
                   ref={cameraInputRef}
@@ -2198,81 +2276,89 @@ export default function AdminDashboardPage() {
                   accept="image/*"
                   capture="environment"
                   className="hidden"
-                  onChange={(e) => handleFileSelect(e, "camera")}
+                  onChange={(e) => {
+                    if (e.target.files) handleMultipleFiles(e.target.files);
+                    e.target.value = "";
+                  }}
                 />
 
-                {/* Selected Image Preview (if present) */}
-                {destImage ? (
-                  <div className="relative rounded-2xl overflow-hidden border border-[#D5E0D8] bg-[#F7F9F8] p-2.5 group">
-                    <div className="relative aspect-[16/9] w-full rounded-xl overflow-hidden bg-black/5">
-                      <img
-                        src={destImage}
-                        alt="Destination preview"
-                        className="w-full h-full object-cover"
-                      />
-                      <div className="absolute top-2 left-2 bg-black/60 backdrop-blur-md text-white text-[10px] font-semibold px-2.5 py-1 rounded-full flex items-center gap-1.5 shadow-xs">
-                        {imageSourceType === "computer" && <Upload className="w-3 h-3 text-[#65E6B5]" />}
-                        {imageSourceType === "camera" && <Camera className="w-3 h-3 text-[#65E6B5]" />}
-                        {imageSourceType === "url" && <LinkIcon className="w-3 h-3 text-[#65E6B5]" />}
-                        <span>
-                          {imageSourceType === "computer"
-                            ? "From Computer"
-                            : imageSourceType === "camera"
-                              ? "Captured via Camera"
-                              : "Web Image URL"}
-                        </span>
+                {/* Gallery Grid (Shows all added photos with cover badge and delete) */}
+                {destImages.length > 0 && (
+                  <div className="space-y-2">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 max-h-56 overflow-y-auto p-1.5 rounded-2xl bg-[#F7F9F8] border border-[#D5E0D8]">
+                      {destImages.map((imgUrl, idx) => (
+                        <div
+                          key={idx}
+                          className={`relative aspect-[16/10] rounded-xl overflow-hidden border group bg-black/5 ${
+                            idx === 0 ? "border-emerald-600 ring-2 ring-emerald-500/30" : "border-[#D5E0D8]"
+                          }`}
+                        >
+                          <img
+                            src={imgUrl}
+                            alt={`Destination photo ${idx + 1}`}
+                            className="w-full h-full object-cover"
+                          />
+
+                          {/* Cover Photo Badge or Set as Cover button */}
+                          {idx === 0 ? (
+                            <span className="absolute top-1.5 left-1.5 bg-[#173D32] text-white text-[9px] font-bold px-2 py-0.5 rounded-md shadow-sm flex items-center gap-1">
+                              <Star className="w-2.5 h-2.5 fill-amber-400 text-amber-400" />
+                              Cover Photo
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => handleSetCoverImage(idx)}
+                              className="absolute top-1.5 left-1.5 bg-black/60 hover:bg-[#173D32] text-white text-[9px] font-semibold px-1.5 py-0.5 rounded-md opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                            >
+                              Make Cover
+                            </button>
+                          )}
+
+                          {/* Delete individual photo */}
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveImage(idx)}
+                            className="absolute top-1.5 right-1.5 p-1 rounded-full bg-red-600/80 hover:bg-red-600 text-white shadow-sm transition-colors cursor-pointer"
+                            title="Remove photo"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+
+                          <div className="absolute bottom-1 right-1.5 text-[9px] font-mono text-white/90 bg-black/50 px-1 rounded">
+                            #{idx + 1}
+                          </div>
+                        </div>
+                      ))}
+
+                      {/* Add More Tile inside gallery */}
+                      <div
+                        onClick={() => fileInputRef.current?.click()}
+                        className="aspect-[16/10] rounded-xl border-2 border-dashed border-[#C5D3CA] hover:border-[#173D32] hover:bg-[#EEF4F0] flex flex-col items-center justify-center text-center cursor-pointer transition-colors p-2 text-[#596A61] hover:text-[#173D32]"
+                      >
+                        <Plus className="w-5 h-5 text-[#173D32]" />
+                        <span className="text-[10px] font-bold mt-1">+ Add More</span>
                       </div>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setDestImage("");
-                          setImageSourceType("none");
-                          stopCamera();
-                        }}
-                        className="absolute top-2 right-2 p-1.5 rounded-full bg-red-600/85 hover:bg-red-600 text-white shadow-md transition-colors cursor-pointer"
-                        title="Remove image"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-
-                    <div className="flex items-center justify-between pt-2 px-1 text-[11px]">
-                      <span className="text-[#596A61] font-medium truncate max-w-[240px]">
-                        {destImage.startsWith("data:")
-                          ? "Compressed & optimized for instant loading"
-                          : destImage}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setDestImage("");
-                          setImageSourceType("none");
-                        }}
-                        className="text-xs font-bold text-[#173D32] hover:underline cursor-pointer"
-                      >
-                        Change Image
-                      </button>
                     </div>
                   </div>
-                ) : (
-                  /* Image Input Mode Tabs & Viewfinders */
-                  <div className="space-y-2.5 rounded-2xl border border-[#D5E0D8] bg-[#FAFAF8] p-3">
-                    {/* Source Selector Tabs */}
-                    <div className="grid grid-cols-3 gap-1.5 p-1 bg-[#EEF2EF] rounded-xl text-xs font-bold">
+                )}
+
+                {/* Source Selector Tabs (Computer, Camera, URL) */}
+                <div className="space-y-2.5 rounded-2xl border border-[#D5E0D8] bg-[#FAFAF8] p-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-bold text-[#173D32]">Add Photos To Gallery</span>
+                    <div className="grid grid-cols-3 gap-1 p-0.5 bg-[#EEF2EF] rounded-xl text-xs font-bold">
                       <button
                         type="button"
                         onClick={() => {
                           setImageSourceMode("file");
                           stopCamera();
                         }}
-                        className={`py-1.5 px-2 rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                          imageSourceMode === "file"
-                            ? "bg-white text-[#173D32] shadow-xs"
-                            : "text-[#596A61] hover:text-[#173D32]"
+                        className={`py-1 px-2 rounded-lg flex items-center justify-center gap-1 transition-all cursor-pointer ${
+                          imageSourceMode === "file" ? "bg-white text-[#173D32] shadow-xs" : "text-[#596A61]"
                         }`}
                       >
-                        <Upload className="w-3.5 h-3.5" />
+                        <Upload className="w-3 h-3" />
                         <span>Computer</span>
                       </button>
 
@@ -2282,13 +2368,11 @@ export default function AdminDashboardPage() {
                           setImageSourceMode("camera");
                           startCamera();
                         }}
-                        className={`py-1.5 px-2 rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                          imageSourceMode === "camera"
-                            ? "bg-white text-[#173D32] shadow-xs"
-                            : "text-[#596A61] hover:text-[#173D32]"
+                        className={`py-1 px-2 rounded-lg flex items-center justify-center gap-1 transition-all cursor-pointer ${
+                          imageSourceMode === "camera" ? "bg-white text-[#173D32] shadow-xs" : "text-[#596A61]"
                         }`}
                       >
-                        <Camera className="w-3.5 h-3.5" />
+                        <Camera className="w-3 h-3" />
                         <span>Camera</span>
                       </button>
 
@@ -2298,152 +2382,137 @@ export default function AdminDashboardPage() {
                           setImageSourceMode("url");
                           stopCamera();
                         }}
-                        className={`py-1.5 px-2 rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                          imageSourceMode === "url"
-                            ? "bg-white text-[#173D32] shadow-xs"
-                            : "text-[#596A61] hover:text-[#173D32]"
+                        className={`py-1 px-2 rounded-lg flex items-center justify-center gap-1 transition-all cursor-pointer ${
+                          imageSourceMode === "url" ? "bg-white text-[#173D32] shadow-xs" : "text-[#596A61]"
                         }`}
                       >
-                        <LinkIcon className="w-3.5 h-3.5" />
-                        <span>Image URL</span>
+                        <LinkIcon className="w-3 h-3" />
+                        <span>URL</span>
                       </button>
                     </div>
+                  </div>
 
-                    {/* Mode 1: Computer Upload Dropzone */}
-                    {imageSourceMode === "file" && (
-                      <div
-                        onClick={() => fileInputRef.current?.click()}
-                        onDragOver={(e) => e.preventDefault()}
-                        onDrop={(e) => {
-                          e.preventDefault();
-                          const file = e.dataTransfer.files?.[0];
-                          if (file) {
-                            handleFileSelect({ target: { files: [file] } } as any, "computer");
-                          }
-                        }}
-                        className="border-2 border-dashed border-[#C5D3CA] hover:border-[#173D32] hover:bg-[#F3F7F4] rounded-xl p-5 text-center cursor-pointer transition-colors space-y-2 group"
-                      >
-                        <div className="w-10 h-10 rounded-full bg-[#E8EFEA] text-[#173D32] group-hover:bg-[#173D32] group-hover:text-[#65E6B5] mx-auto flex items-center justify-center transition-colors">
-                          {isProcessingImage ? (
-                            <Loader2 className="w-5 h-5 animate-spin" />
-                          ) : (
-                            <Upload className="w-5 h-5" />
+                  {/* Mode 1: Computer Upload Dropzone (Multi-select) */}
+                  {imageSourceMode === "file" && (
+                    <div
+                      onClick={() => fileInputRef.current?.click()}
+                      onDragOver={(e) => e.preventDefault()}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        if (e.dataTransfer.files) handleMultipleFiles(e.dataTransfer.files);
+                      }}
+                      className="border-2 border-dashed border-[#C5D3CA] hover:border-[#173D32] hover:bg-[#F3F7F4] rounded-xl p-4 text-center cursor-pointer transition-colors space-y-1.5 group"
+                    >
+                      <div className="w-9 h-9 rounded-full bg-[#E8EFEA] text-[#173D32] group-hover:bg-[#173D32] group-hover:text-[#65E6B5] mx-auto flex items-center justify-center transition-colors">
+                        {isProcessingImage ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
+                      </div>
+                      <p className="text-xs font-bold text-[#173D32]">
+                        {isProcessingImage ? "Processing photos..." : "Select multiple photos from computer"}
+                      </p>
+                      <p className="text-[10px] text-[#596A61]">
+                        Select several photos at once (JPG, PNG, WebP)
+                      </p>
+                    </div>
+                  )}
+
+                  {/* Mode 2: Camera Capture (Continuous snap support) */}
+                  {imageSourceMode === "camera" && (
+                    <div className="space-y-2">
+                      {isCameraActive ? (
+                        <div className="relative rounded-xl overflow-hidden bg-black border border-[#D5E0D8]">
+                          <video ref={videoRef} autoPlay playsInline muted className="w-full h-48 object-cover" />
+                          <div className="absolute top-2 left-2 bg-black/60 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">
+                            Live Camera • {destImages.length} snapped
+                          </div>
+                          <div className="absolute bottom-2.5 inset-x-0 flex items-center justify-center gap-2 px-3">
+                            <button
+                              type="button"
+                              onClick={toggleCameraFacing}
+                              className="px-2.5 py-1.5 rounded-full bg-black/60 hover:bg-black/80 text-white text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
+                            >
+                              <FlipHorizontal className="w-3 h-3" />
+                              <span>Flip</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={capturePhoto}
+                              className="px-4 py-2 rounded-full bg-[#65E6B5] hover:bg-[#7ff5c7] text-[#0D241D] font-extrabold text-xs flex items-center gap-1.5 shadow-lg active:scale-95 transition-all cursor-pointer"
+                            >
+                              <Camera className="w-4 h-4" />
+                              <span>Snap & Add Photo</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={stopCamera}
+                              className="px-2.5 py-1.5 rounded-full bg-white/20 hover:bg-white/30 text-white text-[11px] font-semibold transition-colors cursor-pointer"
+                            >
+                              Done
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="border border-[#D5E0D8] bg-white rounded-xl p-3 text-center space-y-2">
+                          <p className="text-xs font-bold text-[#173D32]">Take Live Photos with Camera</p>
+                          {cameraError && (
+                            <p className="text-[10px] text-amber-700 bg-amber-50 p-1.5 rounded-lg border border-amber-200">
+                              {cameraError}
+                            </p>
                           )}
-                        </div>
-                        <div>
-                          <p className="text-xs font-bold text-[#173D32]">
-                            {isProcessingImage ? "Optimizing image..." : "Click or drag image from computer"}
-                          </p>
-                          <p className="text-[11px] text-[#596A61] mt-0.5">
-                            PNG, JPG, WebP supported • Auto-compressed for performance
-                          </p>
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Mode 2: Camera Capture (Live Stream or Device Camera) */}
-                    {imageSourceMode === "camera" && (
-                      <div className="space-y-2">
-                        {isCameraActive ? (
-                          <div className="relative rounded-xl overflow-hidden bg-black border border-[#D5E0D8]">
-                            <video
-                              ref={videoRef}
-                              autoPlay
-                              playsInline
-                              muted
-                              className="w-full h-52 object-cover"
-                            />
-                            {/* Live Camera Controls */}
-                            <div className="absolute bottom-2.5 inset-x-0 flex items-center justify-center gap-2.5 px-3">
-                              <button
-                                type="button"
-                                onClick={toggleCameraFacing}
-                                className="px-2.5 py-1.5 rounded-full bg-black/60 hover:bg-black/80 backdrop-blur-md text-white text-[11px] font-semibold flex items-center gap-1 shadow-sm transition-colors cursor-pointer"
-                              >
-                                <FlipHorizontal className="w-3.5 h-3.5" />
-                                <span>Flip</span>
-                              </button>
-
-                              <button
-                                type="button"
-                                onClick={capturePhoto}
-                                className="px-4 py-2 rounded-full bg-[#65E6B5] hover:bg-[#7ff5c7] text-[#0D241D] font-extrabold text-xs flex items-center gap-1.5 shadow-lg active:scale-95 transition-all cursor-pointer"
-                              >
-                                <Camera className="w-4 h-4" />
-                                <span>Snap Photo</span>
-                              </button>
-
-                              <button
-                                type="button"
-                                onClick={stopCamera}
-                                className="px-2.5 py-1.5 rounded-full bg-black/60 hover:bg-black/80 backdrop-blur-md text-white text-[11px] font-semibold transition-colors cursor-pointer"
-                              >
-                                Cancel
-                              </button>
-                            </div>
+                          <div className="flex flex-col sm:flex-row items-center justify-center gap-2 pt-0.5">
+                            <button
+                              type="button"
+                              onClick={() => startCamera()}
+                              className="w-full sm:w-auto px-4 py-1.5 rounded-xl bg-[#173D32] hover:bg-[#204e40] text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs cursor-pointer"
+                            >
+                              <Camera className="w-3.5 h-3.5 text-[#65E6B5]" />
+                              <span>Launch Camera</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => cameraInputRef.current?.click()}
+                              className="w-full sm:w-auto px-4 py-1.5 rounded-xl border border-[#D5E0D8] hover:bg-[#F3F7F4] text-[#173D32] font-semibold text-xs cursor-pointer"
+                            >
+                              Device Camera App
+                            </button>
                           </div>
-                        ) : (
-                          <div className="border border-[#D5E0D8] bg-white rounded-xl p-4 text-center space-y-3">
-                            <div className="w-10 h-10 rounded-full bg-[#E8EFEA] text-[#173D32] mx-auto flex items-center justify-center">
-                              <Camera className="w-5 h-5" />
-                            </div>
-                            <div>
-                              <p className="text-xs font-bold text-[#173D32]">
-                                Capture Photo via Camera
-                              </p>
-                              <p className="text-[11px] text-[#596A61] mt-0.5">
-                                Snap directly using your laptop webcam or mobile camera
-                              </p>
-                            </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
 
-                            {cameraError && (
-                              <p className="text-[11px] text-amber-700 bg-amber-50 p-2 rounded-lg border border-amber-200">
-                                {cameraError}
-                              </p>
-                            )}
-
-                            <div className="flex flex-col sm:flex-row items-center justify-center gap-2 pt-1">
-                              <button
-                                type="button"
-                                onClick={() => startCamera()}
-                                className="w-full sm:w-auto px-4 py-2 rounded-xl bg-[#173D32] hover:bg-[#204e40] text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs transition-colors cursor-pointer"
-                              >
-                                <Camera className="w-3.5 h-3.5 text-[#65E6B5]" />
-                                <span>Open Live Camera</span>
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => cameraInputRef.current?.click()}
-                                className="w-full sm:w-auto px-4 py-2 rounded-xl border border-[#D5E0D8] hover:bg-[#F3F7F4] text-[#173D32] font-semibold text-xs transition-colors cursor-pointer"
-                              >
-                                Device Camera App
-                              </button>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    )}
-
-                    {/* Mode 3: Image URL Input */}
-                    {imageSourceMode === "url" && (
-                      <div className="space-y-2">
+                  {/* Mode 3: Image URL Input */}
+                  {imageSourceMode === "url" && (
+                    <div className="space-y-1.5">
+                      <div className="flex items-center gap-1.5">
                         <input
                           type="url"
-                          value={destImage.startsWith("data:") ? "" : destImage}
-                          onChange={(e) => {
-                            setDestImage(e.target.value);
-                            setImageSourceType(e.target.value ? "url" : "none");
+                          value={destImageInputUrl}
+                          onChange={(e) => setDestImageInputUrl(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              handleAddUrl();
+                            }
                           }}
                           placeholder="https://images.unsplash.com/photo-..."
-                          className="w-full px-3.5 py-2.5 rounded-xl border border-[#D5E0D8] text-[#1A201C] bg-white text-xs focus:outline-none focus:border-[#173D32]"
+                          className="flex-1 px-3 py-2 rounded-xl border border-[#D5E0D8] text-[#1A201C] bg-white text-xs focus:outline-none focus:border-[#173D32]"
                         />
-                        <p className="text-[10px] text-[#596A61]">
-                          Paste any direct public image URL (Unsplash, Cloudinary, AWS S3, etc.)
-                        </p>
+                        <button
+                          type="button"
+                          onClick={handleAddUrl}
+                          className="px-3.5 py-2 rounded-xl bg-[#173D32] hover:bg-[#204e40] text-white font-bold text-xs shrink-0 cursor-pointer"
+                        >
+                          + Add URL
+                        </button>
                       </div>
-                    )}
-                  </div>
-                )}
+                      <p className="text-[10px] text-[#596A61]">
+                        Paste image URL and click "+ Add URL" to add as many photos as you want
+                      </p>
+                    </div>
+                  )}
+                </div>
               </div>
 
               <div>
