@@ -136,6 +136,7 @@ export interface Booking {
   specialRequests?: string;
   baseAmount: number;
   taxesAmount: number;
+  feesAmount?: number;
   totalAmount: number;
   currency: string;
   status: "PendingPayment" | "Confirmed" | "CheckedIn" | "Completed" | "Cancelled" | "Rejected";
@@ -191,4 +192,8 @@ export interface OwnerDashboardStats {
   upcomingBookings: number;
   totalRevenue: number;
   currentMonthOccupancyRate: number;
+  activeUnits?: number;
+  totalReservations?: number;
+  currency?: string;
+  recentBookings?: any[];
 }

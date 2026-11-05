@@ -58,6 +58,7 @@ import {
   Phone,
   SlidersHorizontal,
   ArrowRight,
+  Wallet,
   CheckCircle,
   Camera,
   Upload,
@@ -1084,7 +1085,32 @@ export default function AdminDashboardPage() {
             </span>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 sm:gap-6">
+            {/* Developer Platform Revenue (5% Fee) */}
+            <div className="bg-gradient-to-br from-[#0A201A] to-[#173D32] rounded-2xl sm:rounded-3xl p-3.5 sm:p-6 border border-emerald-700/60 shadow-lg text-white flex flex-col justify-between group hover-lift-luxury">
+              <div>
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold uppercase tracking-wider text-emerald-300">
+                    Developer Revenue (5%)
+                  </span>
+                  <div className="p-2.5 rounded-2xl bg-emerald-500/20 text-[#65E6B5]">
+                    <Wallet className="w-5 h-5" />
+                  </div>
+                </div>
+                <div className="text-3xl sm:text-4xl font-serif font-bold text-[#65E6B5] mt-3 tracking-tight">
+                  {formatPrice(
+                    bookingsList.reduce((sum, b) => sum + (b.feesAmount ?? Math.round((b.baseAmount || 3500) * 0.05)), 0)
+                  )}
+                </div>
+              </div>
+              <div className="mt-5 pt-4 border-t border-emerald-700/50 flex items-center justify-between text-xs">
+                <span className="text-emerald-200">5% Platform Commission</span>
+                <span className="font-semibold text-[#65E6B5] bg-emerald-900/60 px-2 py-0.5 rounded font-mono">
+                  Direct Escrow
+                </span>
+              </div>
+            </div>
+
             {/* GMV */}
             <div className="bg-white rounded-2xl sm:rounded-3xl p-3.5 sm:p-6 border border-[#E2E8E4] shadow-xs hover:shadow-xl hover:-translate-y-1.5 transition-all duration-400 ease-out flex flex-col justify-between group hover-lift-luxury">
               <div>
@@ -1862,7 +1888,9 @@ export default function AdminDashboardPage() {
                     <th className="py-3.5 px-4">Sanctuary</th>
                     <th className="py-3.5 px-4">Guest Details</th>
                     <th className="py-3.5 px-4">Dates</th>
-                    <th className="py-3.5 px-4">Amount</th>
+                    <th className="py-3.5 px-4">Resort Payout</th>
+                    <th className="py-3.5 px-4">Dev Fee (5%)</th>
+                    <th className="py-3.5 px-4">Total Paid</th>
                     <th className="py-3.5 px-4">Status</th>
                     <th className="py-3.5 px-4 text-right">Action</th>
                   </tr>

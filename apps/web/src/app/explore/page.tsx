@@ -35,6 +35,7 @@ const BASE_DESTINATION_HUBS = [
   { slug: "dandeli", name: "Dandeli", district: "Uttara Kannada", count: 12, tag: "Kali River Rapids", icon: "🛶" },
   { slug: "gokarna", name: "Gokarna", district: "Uttara Kannada", count: 10, tag: "Om Beach Shores", icon: "🏖️" },
   { slug: "karwar", name: "Karwar", district: "Uttara Kannada", count: 8, tag: "Kurumgad Island", icon: "🏝️" },
+  { slug: "sirsi", name: "Sirsi", district: "Uttara Kannada", count: 6, tag: "Unchalli & Yana Hills", icon: "⛰️" },
 ];
 
 function ExploreContent() {

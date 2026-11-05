@@ -108,14 +108,16 @@ export default function Navbar() {
 
             {/* 3. Action Group - 100% Mobile Responsive */}
             <div className="flex items-center gap-1 sm:gap-2 shrink-0">
-              {/* Host Portal / List Property CTA */}
-              <Link
-                href={isHost ? "/owner" : "/owner/onboarding"}
-                className="hidden 2xl:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-[#173D32] hover:bg-[#173D32]/8 transition-all btn-spring whitespace-nowrap"
-              >
-                <Sparkles className="w-3.5 h-3.5 text-emerald-700" />
-                <span suppressHydrationWarning>{isHost ? t.nav.ownerPortal : t.nav.hostCta}</span>
-              </Link>
+              {/* Resort Admin - only visible when signed in as Resort Owner */}
+              {isHost && (
+                <Link
+                  href="/owner"
+                  className="hidden 2xl:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-[#173D32] bg-[#E8EFEA] hover:bg-[#DCE4DF] transition-all btn-spring whitespace-nowrap"
+                >
+                  <Building2 className="w-3.5 h-3.5 text-emerald-700" />
+                  <span suppressHydrationWarning>{t.nav.ownerPortal || "Resort Admin"}</span>
+                </Link>
+              )}
 
               {/* Language Switcher - Slim & Crisp (Fits perfectly on all screens) */}
               <div
@@ -362,18 +364,20 @@ export default function Navbar() {
               ))}
             </div>
 
-            {/* List Your Stay / Host Portal */}
-            <Link
-              href={isHost ? "/owner" : "/owner/onboarding"}
-              onClick={() => setIsMobileMenuOpen(false)}
-              className="flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-bold text-[#173D32] bg-[#E8EFEA] hover:bg-[#DCE4DF] transition-colors"
-            >
-              <span className="flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-emerald-700" />
-                {isHost ? t.nav.ownerPortal : t.nav.hostCta}
-              </span>
-              <ArrowUpRight className="w-4 h-4" />
-            </Link>
+            {/* Resort Admin - only visible to Resort Owners */}
+            {isHost && (
+              <Link
+                href="/owner"
+                onClick={() => setIsMobileMenuOpen(false)}
+                className="flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-bold text-[#173D32] bg-[#E8EFEA] hover:bg-[#DCE4DF] transition-colors"
+              >
+                <span className="flex items-center gap-2">
+                  <Building2 className="w-4 h-4 text-emerald-700" />
+                  {t.nav.ownerPortal || "Resort Admin Portal"}
+                </span>
+                <ArrowUpRight className="w-4 h-4" />
+              </Link>
+            )}
 
             {/* Authenticated Links */}
             {user ? (
