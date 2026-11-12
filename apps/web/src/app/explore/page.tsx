@@ -25,6 +25,10 @@ import {
   Navigation,
   Map as MapIcon,
   Compass,
+  Home,
+  Tent,
+  Waves,
+  Coffee,
   Sparkles
 } from "lucide-react";
 
@@ -32,29 +36,30 @@ import {
 const SanctuaryMap = dynamic(() => import("@/components/SanctuaryMap"), {
   ssr: false,
   loading: () => (
-    <div className="w-full h-full min-h-[360px] rounded-3xl bg-[#E8EFEA] flex flex-col items-center justify-center text-[#173D32] animate-pulse p-6">
+    <div className="w-full h-full min-h-[420px] rounded-3xl bg-[#E8EFEA] flex flex-col items-center justify-center text-[#173D32] animate-pulse p-6">
       <TreePine className="w-8 h-8 text-emerald-700 animate-bounce mb-2" />
       <span className="text-xs font-bold">Loading Karnataka Sanctuary Map...</span>
     </div>
   ),
 });
 
-const BASE_DESTINATION_HUBS = [
-  { slug: "", name: "All Karnataka", count: 43, icon: "🌿" },
-  { slug: "joida", name: "Joida", district: "Uttara Kannada", count: 13, tag: "Supa Backwaters", icon: "🌲" },
-  { slug: "dandeli", name: "Dandeli", district: "Uttara Kannada", count: 12, tag: "Kali River Rapids", icon: "🛶" },
-  { slug: "gokarna", name: "Gokarna", district: "Uttara Kannada", count: 10, tag: "Om Beach Shores", icon: "🏖️" },
-  { slug: "karwar", name: "Karwar", district: "Uttara Kannada", count: 8, tag: "Kurumgad Island", icon: "🏝️" },
-  { slug: "sirsi", name: "Sirsi", district: "Uttara Kannada", count: 6, tag: "Unchalli & Yana Hills", icon: "⛰️" },
+// ACCOMMODATION / STAY TYPES (Room, Tent, Cottage, Treehouse, Homestay, Plantation)
+const STAY_TYPE_CATEGORIES = [
+  { slug: "", name: "All Sanctuaries", icon: "🌿", tag: "All Stays", count: 43 },
+  { slug: "cottages", name: "Riverside Cottages", icon: "🛖", tag: "Waterfront", count: 14 },
+  { slug: "glamping", name: "Luxury Tents & Glamping", icon: "⛺", tag: "Safari Tents", count: 8 },
+  { slug: "nature-stays", name: "Treehouses & Canopies", icon: "🌲", tag: "Elevated", count: 9 },
+  { slug: "homestays", name: "Heritage Homestays", icon: "🏡", tag: "Malnad & Courtyards", count: 12 },
+  { slug: "plantation", name: "Plantation Estates", icon: "☕", tag: "Arecanut & Spice", count: 6 },
 ];
 
-const POPULAR_PINCODES = [
-  { pin: "581401", town: "Sirsi", tag: "Unchalli" },
-  { pin: "581186", town: "Joida", tag: "Kali River" },
-  { pin: "581325", town: "Dandeli", tag: "Rapids" },
-  { pin: "581326", town: "Gokarna", tag: "Om Beach" },
-  { pin: "581301", town: "Karwar", tag: "Coast" },
-  { pin: "560001", town: "Bengaluru", tag: "Central" },
+const POPULAR_DESTINATIONS = [
+  { slug: "", name: "All Karnataka", pin: "" },
+  { slug: "sirsi", name: "Sirsi", pin: "581401" },
+  { slug: "joida", name: "Joida", pin: "581186" },
+  { slug: "dandeli", name: "Dandeli", pin: "581325" },
+  { slug: "gokarna", name: "Gokarna", pin: "581326" },
+  { slug: "karwar", name: "Karwar", pin: "581301" },
 ];
 
 function ExploreContent() {
@@ -74,13 +79,13 @@ function ExploreContent() {
   const [selectedAmenities, setSelectedAmenities] = useState<string[]>([]);
   const [sortBy, setSortBy] = useState<string>("featured");
 
-  // Layout View State: "split" (Default: Map + List side-by-side) | "grid" (Full Width Cards) | "map" (Full Map)
+  // Layout View State: "split" (Default) | "grid" | "map"
   const [viewMode, setViewMode] = useState<"split" | "grid" | "map">("split");
   const [hoveredPropertyId, setHoveredPropertyId] = useState<string | null>(null);
   const [selectedPropertyId, setSelectedPropertyId] = useState<string | null>(null);
 
-  // Mobile Map toggle (when in split mode on mobile, user can toggle between seeing map vs list)
-  const [mobileShowMap, setMobileShowMap] = useState<boolean>(true);
+  // Mobile Map Mode toggle (false = clean list of cards; true = full-screen interactive map)
+  const [mobileMapOpen, setMobileMapOpen] = useState<boolean>(false);
 
   // Pincode & GPS Proximity State
   const [pincodeInput, setPincodeInput] = useState<string>(searchParams.get("pincode") || "");
@@ -114,23 +119,7 @@ function ExploreContent() {
 
   const displayedAmenities = showAllAmenities ? availableAmenities : availableAmenities.slice(0, 5);
 
-  // Dynamically include custom destinations in Quick Hubs ribbon
-  const displayedHubs = useMemo(() => {
-    const knownSlugs = new Set(BASE_DESTINATION_HUBS.map((h) => h.slug.toLowerCase()));
-    const extraHubs = (destinations || [])
-      .filter((d) => d && d.slug && !knownSlugs.has(d.slug.toLowerCase()))
-      .map((d) => ({
-        slug: d.slug,
-        name: d.name,
-        district: d.district || "Uttara Kannada",
-        count: d.propertiesCount || 2,
-        tag: "Active Hub",
-        icon: "🌲",
-      }));
-    return [...BASE_DESTINATION_HUBS, ...extraHubs];
-  }, [destinations]);
-
-  // Load destinations & categories metadata
+  // Load metadata
   useEffect(() => {
     Promise.all([getDestinations(), getCategories()]).then(([dests, cats]) => {
       setDestinations(dests);
@@ -138,7 +127,7 @@ function ExploreContent() {
     });
   }, []);
 
-  // Fetch properties whenever filters or proximity changes
+  // Fetch properties whenever filters or proximity change
   useEffect(() => {
     async function fetchResults() {
       setLoading(true);
@@ -186,10 +175,10 @@ function ExploreContent() {
     );
   };
 
-  // Handle PIN Code lookup and proximity sorting
+  // Handle PIN Code lookup
   const handlePincodeSubmit = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    const clean = (pincodeInput || "").trim().replace(/D/g, "");
+    const clean = (pincodeInput || "").trim().replace(/\D/g, "");
     if (clean.length === 6) {
       const info = await lookupPincode(clean);
       if (info) {
@@ -201,17 +190,6 @@ function ExploreContent() {
         setActivePincode(clean);
         setPincodeLocation("Karnataka Region");
       }
-    }
-  };
-
-  const handleSelectPopularPin = (pin: string) => {
-    setPincodeInput(pin);
-    const info = KN_PINCODE_DIRECTORY[pin];
-    if (info) {
-      setActivePincode(pin);
-      setPincodeLocation(`${info.town}, ${info.district}`);
-      setUserCoords({ lat: info.latitude, lng: info.longitude });
-      setSortBy("distance");
     }
   };
 
@@ -263,7 +241,7 @@ function ExploreContent() {
     setSortBy("featured");
   };
 
-  // Safe destination filter matching (treats "siri" and "sirsi" as identical)
+  // Safe client filter
   const filteredProperties = useMemo(() => {
     if (!destination) return properties;
     const destTarget = (destination === "siri" ? "sirsi" : destination).toLowerCase().trim();
@@ -288,55 +266,45 @@ function ExploreContent() {
     selectedAmenities.length;
 
   return (
-    <div className="min-h-screen bg-warm-ivory pt-6 sm:pt-10 pb-28 sm:pb-16 px-3 sm:px-6 lg:px-8 w-full relative">
-      <div className="max-w-[1520px] mx-auto space-y-6">
+    <div className="min-h-screen bg-warm-ivory pt-4 sm:pt-8 pb-28 sm:pb-16 px-3 sm:px-6 lg:px-8 w-full relative">
+      <div className="max-w-[1540px] mx-auto space-y-5">
         
-        {/* Page Header */}
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-4 border-b border-sage-border/60">
+        {/* 1. TOP HEADER & VIEW MODE CONTROLS */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-sage-border/50">
           <div>
-            <div className="flex items-center gap-2 mb-2">
-              <span className="text-[10px] font-black uppercase tracking-widest text-emerald-800 bg-emerald-500/10 border border-emerald-500/20 px-3.5 py-1 rounded-full inline-block">
+            <div className="flex items-center gap-2 mb-1">
+              <span className="text-[10px] font-black uppercase tracking-widest text-emerald-800 bg-emerald-500/10 border border-emerald-500/20 px-3 py-0.5 rounded-full inline-block">
                 {t.explorePage.badge}
               </span>
-              <span className="text-[10px] font-bold text-slate-muted bg-white px-2.5 py-0.5 rounded-full border border-sage-border">
-                📍 Live Map Enabled
+              <span className="text-[10px] font-bold text-slate-muted bg-white px-2 py-0.5 rounded-full border border-sage-border/80">
+                Interactive Karnataka Eco-Map
               </span>
             </div>
-            <h1 className="text-2xl sm:text-4xl font-serif font-black text-forest-green tracking-tight">
-              {t.explorePage.title}
+            <h1 className="text-2xl sm:text-3xl font-serif font-black text-forest-green tracking-tight">
+              {destination
+                ? `Sanctuaries in ${translateDestination(destination, language)}`
+                : category
+                ? `Verified ${category} in Karnataka`
+                : t.explorePage.title}
             </h1>
-            <p className="text-xs sm:text-sm text-slate-muted mt-1 font-light">
-              {(() => {
-                const count = filteredProperties.length;
-                if (destination) {
-                  const destObj = destinations.find(
-                    (d) => d.slug.toLowerCase() === destination.toLowerCase() || d.name.toLowerCase() === destination.toLowerCase()
-                  );
-                  const name = destObj ? translateDestination(destObj.name, language) : translateDestination(destination, language);
-                  return language === "kn"
-                    ? `${name} ನಲ್ಲಿ ${formatNumber(count)} ಪರಿಶೀಲಿಸಿದ ವಾಸ್ತವ್ಯಗಳನ್ನು ತೋರಿಸಲಾಗುತ್ತಿದೆ`
-                    : `Showing ${count} verified ${count === 1 ? "sanctuary" : "sanctuaries"} in ${name}`;
-                }
-                return language === "kn"
-                  ? `ಕರ್ನಾಟಕದಾದ್ಯಂತ ${formatNumber(count)} ಪರಿಶೀಲಿಸಿದ ವಾಸ್ತವ್ಯಗಳನ್ನು ತೋರಿಸಲಾಗುತ್ತಿದೆ`
-                  : `Showing ${count} verified ${count === 1 ? "sanctuary" : "sanctuaries"} across Karnataka`;
-              })()}
+            <p className="text-xs text-slate-muted font-light">
+              Showing {filteredProperties.length} verified eco-stays across Western Ghats & Coastal Karnataka
             </p>
           </div>
 
-          {/* Controls: View Mode Switcher, Sorting & Mobile Filters */}
-          <div className="flex items-center flex-wrap gap-2.5">
-            {/* View Mode Switcher (Split Map, Grid, Full Map) */}
-            <div className="flex items-center bg-white/95 p-1 rounded-full border border-sage-border shadow-xs text-xs font-semibold">
+          {/* Desktop View Switcher & Sort */}
+          <div className="flex items-center gap-2 self-start sm:self-auto flex-wrap">
+            {/* View Mode Switcher (Desktop) */}
+            <div className="hidden lg:flex items-center bg-white/95 p-1 rounded-full border border-sage-border shadow-xs text-xs font-semibold">
               <button
                 type="button"
                 onClick={() => setViewMode("split")}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full transition-all cursor-pointer ${
+                className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full transition-all cursor-pointer ${
                   viewMode === "split"
                     ? "bg-[#173D32] text-white shadow-xs"
                     : "text-slate-muted hover:text-forest-green"
                 }`}
-                title="Map and Stays List side-by-side"
+                title="Side-by-side List & Map"
               >
                 <Columns className="w-3.5 h-3.5" />
                 <span>Split Map</span>
@@ -344,12 +312,12 @@ function ExploreContent() {
               <button
                 type="button"
                 onClick={() => setViewMode("grid")}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full transition-all cursor-pointer ${
+                className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full transition-all cursor-pointer ${
                   viewMode === "grid"
                     ? "bg-[#173D32] text-white shadow-xs"
                     : "text-slate-muted hover:text-forest-green"
                 }`}
-                title="Full-Width Cards Grid"
+                title="Wide Grid without Map"
               >
                 <LayoutGrid className="w-3.5 h-3.5" />
                 <span>Grid Only</span>
@@ -357,31 +325,31 @@ function ExploreContent() {
               <button
                 type="button"
                 onClick={() => setViewMode("map")}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full transition-all cursor-pointer ${
+                className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full transition-all cursor-pointer ${
                   viewMode === "map"
                     ? "bg-[#173D32] text-white shadow-xs"
                     : "text-slate-muted hover:text-forest-green"
                 }`}
-                title="Interactive Full Map"
+                title="Full-Screen Interactive Map"
               >
                 <MapIcon className="w-3.5 h-3.5" />
                 <span>Full Map</span>
               </button>
             </div>
 
-            {/* Mobile Filter Button */}
+            {/* Mobile Filters Trigger */}
             <button
               type="button"
               onClick={() => setIsMobileFilterOpen(true)}
-              className="lg:hidden flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-sage-border bg-white font-bold text-xs text-forest-green shadow-xs cursor-pointer"
+              className="lg:hidden flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-sage-border bg-white font-bold text-xs text-forest-green shadow-xs cursor-pointer"
             >
               <SlidersHorizontal className="w-3.5 h-3.5 text-emerald-700" />
-              <span>{t.explorePage.filters} ({formatNumber(activeFiltersCount)})</span>
+              <span>{t.explorePage.filters} ({activeFiltersCount})</span>
             </button>
 
-            {/* Sorting Dropdown */}
-            <div className="flex items-center gap-1.5 bg-white/95 px-3.5 py-2 rounded-full border border-sage-border text-xs font-semibold text-charcoal shadow-xs">
-              <span className="text-slate-muted font-normal text-[11px]">{t.explorePage.sort}</span>
+            {/* Sort Dropdown */}
+            <div className="flex items-center gap-1.5 bg-white/95 px-3 py-1.5 rounded-full border border-sage-border text-xs font-semibold text-charcoal shadow-xs">
+              <span className="text-slate-muted text-[11px]">Sort:</span>
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value)}
@@ -391,353 +359,193 @@ function ExploreContent() {
                 <option value="distance">Nearest to Location / PIN</option>
                 <option value="price_asc">{t.explorePage.sortPriceAsc}</option>
                 <option value="price_desc">{t.explorePage.sortPriceDesc}</option>
-                <option value="newest">{t.explorePage.sortNewest}</option>
               </select>
             </div>
           </div>
         </div>
 
-        {/* TOP QUICK DESTINATION CAROUSEL RIBBON */}
-        <div className="bg-white/90 backdrop-blur-xs p-2 rounded-2xl border border-sage-border/60 shadow-xs flex items-center gap-2 overflow-x-auto scrollbar-none">
-          <span className="text-[11px] font-bold text-slate-muted uppercase tracking-wider px-3 whitespace-nowrap hidden sm:inline">
-            {language === "kn" ? "ಮುಖ್ಯ ಕೇಂದ್ರಗಳು:" : "Quick Hubs:"}
-          </span>
-          {displayedHubs.map((hub: any) => {
-            const isSelected = destination.toLowerCase() === hub.slug.toLowerCase();
-            const hubLabel = hub.slug
-              ? translateDestination(hub.slug, language)
-              : language === "kn"
-              ? "ಎಲ್ಲ ಕರ್ನಾಟಕ"
-              : "All Karnataka";
-            const displayCount = language === "kn" ? toKannadaDigits(hub.count) : hub.count;
-
-            return (
+        {/* 2. ACCOMMODATION / STAY TYPE RIBBON (Room, Tent, Cottage, Treehouse, Homestay, Plantation) */}
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between px-1">
+            <span className="text-[10px] font-black uppercase tracking-wider text-slate-muted">
+              Stay Type & Architecture:
+            </span>
+            {category && (
               <button
-                key={hub.name}
                 type="button"
-                onClick={() => handleDestinationChange(hub.slug)}
-                className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all btn-spring cursor-pointer ${
-                  isSelected
-                    ? "bg-[#173D32] text-white shadow-sm"
-                    : "bg-white text-[#596A61] hover:text-[#173D32] hover:bg-[#EBF1ED] border border-sage-border/50"
-                }`}
+                onClick={() => setCategory("")}
+                className="text-[10px] font-bold text-emerald-800 hover:underline cursor-pointer"
               >
-                <span>{hub.icon}</span>
-                <span>{hubLabel}</span>
-                <span
-                  className={`text-[10px] px-2 py-0.5 rounded-full font-mono ${
+                Show All Stay Types
+              </button>
+            )}
+          </div>
+
+          <div className="bg-white/95 backdrop-blur-md p-1.5 rounded-2xl border border-sage-border/80 shadow-xs flex items-center gap-2 overflow-x-auto scrollbar-none">
+            {STAY_TYPE_CATEGORIES.map((cat) => {
+              const isSelected = (!category && !cat.slug) || category.toLowerCase() === cat.slug.toLowerCase();
+              return (
+                <button
+                  key={cat.name}
+                  type="button"
+                  onClick={() => setCategory(cat.slug)}
+                  className={`flex items-center gap-2.5 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all duration-200 cursor-pointer shrink-0 ${
                     isSelected
-                      ? "bg-emerald-950 text-[#65E6B5]"
-                      : "bg-[#EBF1ED] text-[#173D32]"
+                      ? "bg-[#173D32] text-white shadow-sm ring-1 ring-emerald-500/30"
+                      : "bg-[#F8FAF9] text-[#596A61] hover:text-[#173D32] hover:bg-emerald-50/50 border border-sage-border/40"
                   }`}
                 >
-                  {displayCount}
-                </span>
-              </button>
-            );
-          })}
+                  <span className="text-base">{cat.icon}</span>
+                  <div className="text-left">
+                    <span className="block leading-tight text-xs">{cat.name}</span>
+                    <span className={`text-[9px] font-normal leading-tight ${isSelected ? "text-emerald-200" : "text-slate-muted"}`}>
+                      {cat.tag}
+                    </span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
-        {/* PINCODE & NEARBY GPS PROXIMITY SEARCH BAR */}
-        <div className="bg-white/95 backdrop-blur-md p-3 sm:p-4 rounded-2xl sm:rounded-3xl border border-sage-border/80 shadow-md space-y-3">
-          <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
-            {/* Left: PIN Code Input Form */}
-            <form
-              onSubmit={handlePincodeSubmit}
-              className="flex items-center gap-2 flex-1 max-w-lg bg-[#F4F7F5] px-3.5 py-1.5 rounded-2xl border border-sage-border/70 focus-within:border-emerald-700 transition"
-            >
-              <MapPin className="w-4 h-4 text-emerald-700 shrink-0" />
-              <input
-                type="text"
-                value={pincodeInput}
-                onChange={(e) => {
-                  setPincodeInput(e.target.value);
-                  const clean = e.target.value.trim().replace(/D/g, "");
-                  if (clean.length === 6) {
-                    const info = KN_PINCODE_DIRECTORY[clean];
-                    if (info) {
-                      setActivePincode(info.pincode);
-                      setPincodeLocation(`${info.town}, ${info.district}`);
-                      setUserCoords({ lat: info.latitude, lng: info.longitude });
-                      setSortBy("distance");
-                    }
+        {/* 3. UNIFIED HORIZONTAL SEARCH & PINCODE PROXIMITY TOOLBAR */}
+        <div className="bg-white/95 backdrop-blur-md p-2.5 sm:p-3 rounded-2xl border border-sage-border/80 shadow-sm flex flex-col md:flex-row items-stretch md:items-center justify-between gap-2.5">
+          {/* Left: Instant PIN / Town Search Input */}
+          <form
+            onSubmit={handlePincodeSubmit}
+            className="flex items-center gap-2 flex-1 max-w-lg bg-[#F4F7F5] px-3.5 py-1.5 rounded-xl border border-sage-border/70 focus-within:border-emerald-700 transition"
+          >
+            <MapPin className="w-4 h-4 text-emerald-700 shrink-0" />
+            <input
+              type="text"
+              value={pincodeInput}
+              onChange={(e) => {
+                setPincodeInput(e.target.value);
+                const clean = e.target.value.trim().replace(/\D/g, "");
+                if (clean.length === 6) {
+                  const info = KN_PINCODE_DIRECTORY[clean];
+                  if (info) {
+                    setActivePincode(info.pincode);
+                    setPincodeLocation(`${info.town}, ${info.district}`);
+                    setUserCoords({ lat: info.latitude, lng: info.longitude });
+                    setSortBy("distance");
                   }
-                }}
-                placeholder="Search by 6-digit PIN code (e.g. 581401 for Sirsi, 581186 for Joida)..."
-                className="bg-transparent text-xs sm:text-sm font-semibold text-charcoal placeholder:text-slate-muted focus:outline-none w-full"
-              />
-              {pincodeInput && (
-                <button
-                  type="button"
-                  onClick={handleClearLocation}
-                  className="p-1 rounded-full text-slate-muted hover:text-charcoal cursor-pointer"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
-              <button
-                type="submit"
-                className="px-3 py-1.5 rounded-xl bg-[#173D32] hover:bg-[#0A201A] text-white text-xs font-bold shrink-0 transition cursor-pointer"
-              >
-                Find PIN
-              </button>
-            </form>
-
-            {/* Right: GPS Near Me button + Radius Selector */}
-            <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
-              {/* Live GPS Button */}
-              <button
-                type="button"
-                onClick={handleNearMeGPS}
-                disabled={isLocating}
-                className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border transition shadow-xs active:scale-95 cursor-pointer ${
-                  isLocating
-                    ? "bg-emerald-100 text-emerald-800 border-emerald-300 animate-pulse"
-                    : userCoords && !activePincode
-                    ? "bg-[#173D32] text-[#65E6B5] border-[#173D32]"
-                    : "bg-white text-forest-green border-sage-border hover:bg-emerald-50/50"
-                }`}
-                title="Use my live GPS location to find nearest stays"
-              >
-                <Navigation className="w-3.5 h-3.5 text-emerald-700 fill-current" />
-                <span>{isLocating ? "Detecting GPS..." : "Near Me (Live GPS)"}</span>
-              </button>
-
-              {/* Radius Selector */}
-              <div className="flex items-center gap-1.5 bg-[#F4F7F5] px-3 py-1.5 rounded-xl border border-sage-border/70 text-xs font-semibold text-charcoal">
-                <span className="text-slate-muted text-[11px]">Radius:</span>
-                <select
-                  value={radiusKm}
-                  onChange={(e) => setRadiusKm(Number(e.target.value))}
-                  className="bg-transparent focus:outline-none font-bold text-forest-green cursor-pointer text-xs"
-                >
-                  <option value={25}>Within 25 km</option>
-                  <option value={50}>Within 50 km</option>
-                  <option value={100}>Within 100 km</option>
-                  <option value={999}>Any Distance</option>
-                </select>
-              </div>
-            </div>
-          </div>
-
-          {/* Quick Western Ghats PIN Chips */}
-          <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pt-1">
-            <span className="text-[10px] font-bold text-slate-muted uppercase tracking-wider shrink-0">
-              Popular PINs:
-            </span>
-            {POPULAR_PINCODES.map((p) => (
-              <button
-                key={p.pin}
-                type="button"
-                onClick={() => handleSelectPopularPin(p.pin)}
-                className={`text-[11px] px-2.5 py-1 rounded-lg border font-medium transition cursor-pointer shrink-0 ${
-                  activePincode === p.pin
-                    ? "bg-[#173D32] text-white border-[#173D32]"
-                    : "bg-white border-sage-border text-[#596A61] hover:border-emerald-700 hover:text-emerald-800"
-                }`}
-              >
-                <strong>{p.town}</strong> ({p.pin})
-              </button>
-            ))}
-          </div>
-
-          {/* Active Proximity Badge */}
-          {activePincode && (
-            <div className="flex items-center justify-between px-3.5 py-2 rounded-xl bg-[#173D32] text-white text-xs border border-emerald-700 shadow-sm animate-in fade-in">
-              <div className="flex items-center gap-2">
-                <span className="p-1 rounded-full bg-emerald-500/20 text-[#65E6B5]">
-                  <MapPin className="w-3.5 h-3.5" />
-                </span>
-                <span>
-                  <strong>Stays near PIN: {activePincode}</strong> ({pincodeLocation || "Karnataka"}) • Within {radiusKm < 900 ? `${radiusKm} km` : "any distance"} • Sorted by distance
-                </span>
-              </div>
+                }
+              }}
+              placeholder="Search destination or 6-digit PIN (e.g. 581401 for Sirsi, 581186 for Joida)..."
+              className="bg-transparent text-xs sm:text-sm font-semibold text-charcoal placeholder:text-slate-muted focus:outline-none w-full"
+            />
+            {pincodeInput && (
               <button
                 type="button"
                 onClick={handleClearLocation}
-                className="text-emerald-300 hover:text-white underline font-semibold ml-3 cursor-pointer"
+                className="p-1 rounded-full text-slate-muted hover:text-charcoal cursor-pointer"
               >
-                Clear PIN
+                <X className="w-3.5 h-3.5" />
               </button>
-            </div>
-          )}
+            )}
+            <button
+              type="submit"
+              className="px-3 py-1 rounded-lg bg-[#173D32] hover:bg-[#0A201A] text-white text-xs font-bold shrink-0 transition cursor-pointer"
+            >
+              Locate
+            </button>
+          </form>
+
+          {/* Middle: Destination Quick Hubs Ribbon */}
+          <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none py-0.5">
+            {POPULAR_DESTINATIONS.map((d) => {
+              const isSelected = (destination === "" && d.slug === "") || destination.toLowerCase() === d.slug;
+              return (
+                <button
+                  key={d.name}
+                  type="button"
+                  onClick={() => {
+                    handleDestinationChange(d.slug);
+                    if (d.pin) {
+                      setPincodeInput(d.pin);
+                      setActivePincode(d.pin);
+                    } else {
+                      handleClearLocation();
+                    }
+                  }}
+                  className={`text-xs px-3 py-1 rounded-lg font-bold transition whitespace-nowrap cursor-pointer border ${
+                    isSelected
+                      ? "bg-[#173D32] text-white border-[#173D32]"
+                      : "bg-[#F4F7F5] text-[#596A61] border-sage-border/60 hover:text-[#173D32] hover:bg-emerald-50/50"
+                  }`}
+                >
+                  {d.name}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Right: GPS Near Me button */}
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleNearMeGPS}
+              disabled={isLocating}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition shadow-2xs active:scale-95 cursor-pointer ${
+                isLocating
+                  ? "bg-emerald-100 text-emerald-800 border-emerald-300 animate-pulse"
+                  : userCoords
+                  ? "bg-[#173D32] text-[#65E6B5] border-[#173D32]"
+                  : "bg-white text-forest-green border-sage-border hover:bg-emerald-50/50"
+              }`}
+              title="Locate stays nearest to my current GPS location"
+            >
+              <Navigation className="w-3.5 h-3.5 text-emerald-700 fill-current" />
+              <span>{isLocating ? "Detecting..." : "Near Me (GPS)"}</span>
+            </button>
+          </div>
         </div>
 
-        {/* MOBILE QUICK FILTER CHIPS (Instant, Price Presets, Filters Button) */}
-        <div className="lg:hidden flex items-center gap-2 overflow-x-auto scrollbar-none py-1 -mx-3 px-3">
-          <button
-            type="button"
-            onClick={() => setIsMobileFilterOpen(true)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-sage-border bg-white font-bold text-xs text-forest-green shadow-2xs whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <SlidersHorizontal className="w-3.5 h-3.5 text-emerald-700" />
-            <span>{t.explorePage.filters} {activeFiltersCount > 0 ? `(${activeFiltersCount})` : ""}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setInstantOnly(!instantOnly)}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap shrink-0 transition-all border cursor-pointer ${
-              instantOnly
-                ? "bg-amber-500/20 border-amber-600 text-amber-950 font-extrabold"
-                : "bg-white border-sage-border text-[#596A61] hover:text-[#173D32]"
-            }`}
-          >
-            <Zap className={`w-3.5 h-3.5 ${instantOnly ? "text-amber-600 fill-current" : "text-amber-500"}`} />
-            <span>{t.explorePage.instantBookingOnly}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              if (!minPrice && maxPrice === 3000) {
-                setMaxPrice(undefined);
-              } else {
-                setMinPrice(undefined);
-                setMaxPrice(3000);
-              }
-            }}
-            className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap shrink-0 transition-all border cursor-pointer ${
-              !minPrice && maxPrice === 3000
-                ? "bg-[#173D32] text-white border-[#173D32]"
-                : "bg-white border-sage-border text-[#596A61] hover:text-[#173D32]"
-            }`}
-          >
-            {language === "kn" ? "< ₹೩k" : "< ₹3k"}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              if (minPrice === 3000 && maxPrice === 6000) {
-                setMinPrice(undefined);
-                setMaxPrice(undefined);
-              } else {
-                setMinPrice(3000);
-                setMaxPrice(6000);
-              }
-            }}
-            className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap shrink-0 transition-all border cursor-pointer ${
-              minPrice === 3000 && maxPrice === 6000
-                ? "bg-[#173D32] text-white border-[#173D32]"
-                : "bg-white border-sage-border text-[#596A61] hover:text-[#173D32]"
-            }`}
-          >
-            {language === "kn" ? "₹೩k - ೬k" : "₹3k - 6k"}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              if (minPrice === 6000 && !maxPrice) {
-                setMinPrice(undefined);
-              } else {
-                setMinPrice(6000);
-                setMaxPrice(undefined);
-              }
-            }}
-            className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap shrink-0 transition-all border cursor-pointer ${
-              minPrice === 6000 && !maxPrice
-                ? "bg-[#173D32] text-white border-[#173D32]"
-                : "bg-white border-sage-border text-[#596A61] hover:text-[#173D32]"
-            }`}
-          >
-            {language === "kn" ? "₹೬k+" : "₹6k+"}
-          </button>
-        </div>
-
-        {/* ACTIVE FILTER CHIPS */}
+        {/* ACTIVE FILTER BADGES */}
         {activeFiltersCount > 0 && (
-          <div className="flex flex-wrap gap-2 items-center">
-            <span className="text-xs text-slate-muted font-semibold">
-              {language === "kn" ? "ಸಕ್ರಿಯ ಫಿಲ್ಟರ್‌ಗಳು:" : "Active:"}
-            </span>
+          <div className="flex flex-wrap gap-2 items-center text-xs">
+            <span className="text-slate-muted font-semibold">Active:</span>
             {destination && (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-forest-green/10 text-forest-green border border-forest-green/20">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full font-bold bg-forest-green/10 text-forest-green border border-forest-green/20">
                 <span>{translateDestination(destination, language)}</span>
                 <button type="button" onClick={() => handleDestinationChange("")} className="cursor-pointer"><X className="w-3 h-3" /></button>
               </span>
             )}
             {category && (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-forest-green/10 text-forest-green border border-forest-green/20">
-                <span>{translateCategory(category, language)}</span>
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full font-bold bg-forest-green/10 text-forest-green border border-forest-green/20">
+                <span>{category}</span>
                 <button type="button" onClick={() => setCategory("")} className="cursor-pointer"><X className="w-3 h-3" /></button>
               </span>
             )}
-            {instantOnly && (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-500/15 text-amber-900 border border-amber-500/25">
-                <span>{t.explorePage.instantBookingOnly}</span>
-                <button type="button" onClick={() => setInstantOnly(false)} className="cursor-pointer"><X className="w-3 h-3" /></button>
+            {activePincode && (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full font-bold bg-emerald-700 text-white shadow-xs">
+                <span>PIN: {activePincode}</span>
+                <button type="button" onClick={handleClearLocation} className="cursor-pointer"><X className="w-3 h-3" /></button>
               </span>
             )}
-            {selectedAmenities.map((a) => (
-              <span key={a} className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-forest-green/10 text-forest-green border border-forest-green/20">
-                <span>{translateAmenity(a, language)}</span>
-                <button type="button" onClick={() => handleToggleAmenity(a)} className="cursor-pointer"><X className="w-3 h-3" /></button>
-              </span>
-            ))}
             <button
               type="button"
               onClick={handleResetFilters}
               className="text-xs text-rose-600 hover:underline font-semibold ml-2 cursor-pointer"
             >
-              {t.explorePage.clearAll}
+              Clear All
             </button>
           </div>
         )}
 
         {/* =========================================================================
-            VIEW MODE 1: SPLIT VIEW (DEFAULT - MAP & STAYS LIST TOGETHER)
+            MAIN CONTENT AREA: SPLIT MAP (DEFAULT), GRID ONLY, OR FULL MAP
            ========================================================================= */}
-        {viewMode === "split" && (
-          <div className="space-y-6">
-            {/* Mobile Map Card (Shown above stays on phones when mobileShowMap is true) */}
-            <div className="lg:hidden">
-              {mobileShowMap ? (
-                <div className="space-y-2 mb-4">
-                  <div className="flex items-center justify-between px-1">
-                    <span className="text-xs font-bold text-[#173D32] flex items-center gap-1.5">
-                      <MapPin className="w-3.5 h-3.5 text-emerald-700" />
-                      <span>Interactive Sanctuary Map ({filteredProperties.length} pins)</span>
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setMobileShowMap(false)}
-                      className="text-[11px] font-bold text-slate-muted hover:text-[#173D32] underline cursor-pointer"
-                    >
-                      Hide Map
-                    </button>
-                  </div>
-                  <div className="h-[340px] rounded-2xl overflow-hidden border border-sage-border/80 shadow-md">
-                    <SanctuaryMap
-                      properties={filteredProperties}
-                      selectedPropertyId={selectedPropertyId}
-                      hoveredPropertyId={hoveredPropertyId}
-                      userCoords={userCoords}
-                      userPincode={activePincode}
-                      radiusKm={radiusKm}
-                      height="100%"
-                      onSelectProperty={(p) => setSelectedPropertyId(p.id)}
-                    />
-                  </div>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setMobileShowMap(true)}
-                  className="w-full py-2.5 px-4 rounded-xl bg-white border border-sage-border shadow-xs text-xs font-bold text-[#173D32] flex items-center justify-center gap-2 mb-4 cursor-pointer hover:bg-emerald-50/50"
-                >
-                  <MapIcon className="w-4 h-4 text-emerald-700" />
-                  <span>Show Interactive Map ({filteredProperties.length} Sanctuaries) 🗺️</span>
-                </button>
-              )}
-            </div>
 
-            {/* Desktop Split View: Stays List on Left (7 cols), Sticky Map on Right (5 cols) */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        {/* 1. SPLIT VIEW (DEFAULT): 60% Left Cards, 40% Right Sticky Map */}
+        {viewMode === "split" && (
+          <div>
+            {/* Desktop Split Layout */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 xl:gap-8 items-start">
               
-              {/* Left Column: Stays List */}
-              <div className="lg:col-span-7 xl:col-span-7 space-y-6">
+              {/* Left Column: Stays List (7 cols on lg, 7 on xl) */}
+              <div className="lg:col-span-7 space-y-5">
                 {loading ? (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                     {[1, 2, 3, 4].map((i) => (
@@ -749,16 +557,16 @@ function ExploreContent() {
                     <div className="w-14 h-14 rounded-2xl bg-forest-green/10 text-forest-green flex items-center justify-center mx-auto mb-2">
                       <Search className="w-7 h-7" />
                     </div>
-                    <h3 className="text-lg font-serif font-black text-forest-green">{t.explorePage.noResultsTitle}</h3>
+                    <h3 className="text-lg font-serif font-black text-forest-green">No Sanctuaries Found</h3>
                     <p className="text-xs text-slate-muted leading-relaxed">
-                      No stays match your active filters. Try resetting price range or clearing specific amenities.
+                      No stays match your active combination of filters. Tap reset to explore all available Karnataka eco-retreats.
                     </p>
                     <button
                       type="button"
                       onClick={handleResetFilters}
                       className="px-5 py-2.5 rounded-full bg-forest-green text-white text-xs font-bold shadow-md hover:bg-forest-dark transition cursor-pointer"
                     >
-                      {t.explorePage.resetFilters}
+                      Reset All Filters
                     </button>
                   </div>
                 ) : (
@@ -782,9 +590,9 @@ function ExploreContent() {
                 )}
               </div>
 
-              {/* Right Column: Sticky Interactive Leaflet Map */}
-              <div className="hidden lg:block lg:col-span-5 xl:col-span-5 sticky top-24 self-start">
-                <div className="h-[calc(100vh-140px)] min-h-[520px] rounded-3xl overflow-hidden shadow-2xl border border-sage-border/80 bg-white">
+              {/* Right Column: Sticky Leaflet Map (5 cols) */}
+              <div className="hidden lg:block lg:col-span-5 sticky top-24 self-start">
+                <div className="h-[calc(100vh-140px)] min-h-[560px] rounded-3xl overflow-hidden shadow-xl border border-sage-border/80 bg-white">
                   <SanctuaryMap
                     properties={filteredProperties}
                     selectedPropertyId={selectedPropertyId}
@@ -802,33 +610,9 @@ function ExploreContent() {
           </div>
         )}
 
-        {/* =========================================================================
-            VIEW MODE 2: GRID ONLY (Full Width Cards with Top Map Banner)
-           ========================================================================= */}
+        {/* 2. GRID ONLY VIEW (Full Width 4-Col Cards Grid) */}
         {viewMode === "grid" && (
           <div className="space-y-6">
-            {/* Top Interactive Map Banner */}
-            <div className="bg-gradient-to-r from-[#173D32] to-[#244D3E] p-4 sm:p-5 rounded-2xl sm:rounded-3xl text-white shadow-lg flex items-center justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-[#65E6B5]/20 flex items-center justify-center text-[#65E6B5] shrink-0">
-                  <MapIcon className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="text-sm sm:text-base font-serif font-bold">Interactive Karnataka Eco-Map</h3>
-                  <p className="text-xs text-emerald-200/80 font-light">
-                    View all {filteredProperties.length} verified sanctuaries plotted geographically with price pins.
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setViewMode("split")}
-                className="px-4 py-2 rounded-full bg-[#65E6B5] hover:bg-[#85f2c7] text-[#0A201A] text-xs font-bold shadow-md transition cursor-pointer shrink-0"
-              >
-                Open Map 🗺️
-              </button>
-            </div>
-
             {loading ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
                 {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
@@ -840,16 +624,16 @@ function ExploreContent() {
                 <div className="w-16 h-16 rounded-3xl bg-forest-green/10 text-forest-green flex items-center justify-center mx-auto mb-2">
                   <Search className="w-8 h-8" />
                 </div>
-                <h3 className="text-xl font-serif font-black text-forest-green">{t.explorePage.noResultsTitle}</h3>
+                <h3 className="text-xl font-serif font-black text-forest-green">No Sanctuaries Found</h3>
                 <p className="text-xs text-slate-muted leading-relaxed">
-                  {t.explorePage.noResultsDesc}
+                  Try clearing specific filters or explore stays across other regions of Karnataka.
                 </p>
                 <button
                   type="button"
                   onClick={handleResetFilters}
                   className="px-6 py-2.5 rounded-full bg-forest-green text-white text-xs font-bold shadow-md hover:bg-forest-dark transition cursor-pointer"
                 >
-                  {t.explorePage.resetFilters}
+                  Reset All Filters
                 </button>
               </div>
             ) : (
@@ -866,12 +650,10 @@ function ExploreContent() {
           </div>
         )}
 
-        {/* =========================================================================
-            VIEW MODE 3: FULL SCREEN MAP
-           ========================================================================= */}
+        {/* 3. FULL MAP VIEW (100% Canvas Interactive Map) */}
         {viewMode === "map" && (
           <div className="space-y-4">
-            <div className="h-[80vh] min-h-[500px] rounded-3xl overflow-hidden shadow-2xl border border-sage-border/80 bg-white relative">
+            <div className="h-[80vh] min-h-[520px] rounded-3xl overflow-hidden shadow-2xl border border-sage-border/80 bg-white relative">
               <SanctuaryMap
                 properties={filteredProperties}
                 selectedPropertyId={selectedPropertyId}
@@ -886,25 +668,73 @@ function ExploreContent() {
           </div>
         )}
 
-        {/* FLOATING AIRBNB-STYLE MAP/LIST SWITCHER BUTTON */}
+        {/* MOBILE FULL-SCREEN MAP MODAL (Activated smoothly when mobile user taps "Show Map") */}
+        {mobileMapOpen && (
+          <div className="lg:hidden fixed inset-0 z-50 bg-white flex flex-col animate-in fade-in duration-200">
+            {/* Top Bar with Close */}
+            <div className="p-3.5 bg-[#173D32] text-white flex items-center justify-between shadow-md">
+              <div className="flex items-center gap-2">
+                <MapPin className="w-4 h-4 text-[#65E6B5]" />
+                <span className="text-xs font-bold font-serif">Karnataka Eco-Map ({filteredProperties.length} Stays)</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMobileMapOpen(false)}
+                className="px-3 py-1 rounded-full bg-white/20 hover:bg-white/30 text-white text-xs font-bold cursor-pointer"
+              >
+                Close Map ✕
+              </button>
+            </div>
+            {/* Map Canvas */}
+            <div className="flex-1 w-full h-full relative">
+              <SanctuaryMap
+                properties={filteredProperties}
+                selectedPropertyId={selectedPropertyId}
+                hoveredPropertyId={hoveredPropertyId}
+                userCoords={userCoords}
+                userPincode={activePincode}
+                radiusKm={radiusKm}
+                height="100%"
+                onSelectProperty={(p) => setSelectedPropertyId(p.id)}
+              />
+            </div>
+          </div>
+        )}
+
+        {/* FLOATING AIRBNB-STYLE MAP/LIST PILL BUTTON (Mobile & Desktop) */}
         <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40">
-          <button
-            type="button"
-            onClick={() => setViewMode((prev) => (prev === "grid" ? "split" : "grid"))}
-            className="flex items-center gap-2 px-5 py-3 rounded-full bg-[#173D32] hover:bg-[#0A201A] text-white text-xs sm:text-sm font-bold shadow-[0_12px_30px_rgba(23,61,50,0.35)] border border-emerald-500/40 backdrop-blur-md transition-all active:scale-95 cursor-pointer btn-spring"
-          >
-            {viewMode === "grid" ? (
-              <>
-                <MapIcon className="w-4 h-4 text-[#65E6B5]" />
-                <span>Show Map 🗺️</span>
-              </>
-            ) : (
-              <>
-                <LayoutGrid className="w-4 h-4 text-[#65E6B5]" />
-                <span>Show Grid 📋</span>
-              </>
-            )}
-          </button>
+          {/* On Mobile: Toggles the dedicated full-screen map modal */}
+          <div className="lg:hidden">
+            <button
+              type="button"
+              onClick={() => setMobileMapOpen(!mobileMapOpen)}
+              className="flex items-center gap-2 px-5 py-3 rounded-full bg-[#173D32] hover:bg-[#0A201A] text-white text-xs font-bold shadow-[0_12px_30px_rgba(23,61,50,0.35)] border border-emerald-500/40 backdrop-blur-md transition-all active:scale-95 cursor-pointer btn-spring"
+            >
+              <MapIcon className="w-4 h-4 text-[#65E6B5]" />
+              <span>{mobileMapOpen ? "Show List 📋" : "Show Map 🗺️"}</span>
+            </button>
+          </div>
+
+          {/* On Desktop: Switches between Split Map and Grid Only */}
+          <div className="hidden lg:block">
+            <button
+              type="button"
+              onClick={() => setViewMode((prev) => (prev === "grid" ? "split" : "grid"))}
+              className="flex items-center gap-2 px-5 py-3 rounded-full bg-[#173D32] hover:bg-[#0A201A] text-white text-xs sm:text-sm font-bold shadow-[0_12px_30px_rgba(23,61,50,0.35)] border border-emerald-500/40 backdrop-blur-md transition-all active:scale-95 cursor-pointer btn-spring"
+            >
+              {viewMode === "grid" ? (
+                <>
+                  <MapIcon className="w-4 h-4 text-[#65E6B5]" />
+                  <span>Show Map 🗺️</span>
+                </>
+              ) : (
+                <>
+                  <LayoutGrid className="w-4 h-4 text-[#65E6B5]" />
+                  <span>Grid Only 📋</span>
+                </>
+              )}
+            </button>
+          </div>
         </div>
 
         {/* Mobile Filters Bottom Sheet */}
@@ -912,7 +742,7 @@ function ExploreContent() {
           <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-sm p-0 sm:p-4 animate-in fade-in duration-200">
             <div className="bg-white w-full max-w-lg rounded-t-[32px] sm:rounded-[32px] p-6 max-h-[88vh] overflow-y-auto space-y-5 border border-sage-border/80 shadow-2xl animate-in slide-in-from-bottom duration-300">
               
-              {/* Header with Title, Clear All, and Close */}
+              {/* Header */}
               <div className="flex items-center justify-between pb-3 border-b border-sage-border/60 sticky top-0 bg-white z-10 -mt-2 pt-2">
                 <div className="flex items-center gap-2 font-bold text-base text-forest-green">
                   <Filter className="w-4 h-4 text-emerald-700" />
@@ -942,14 +772,14 @@ function ExploreContent() {
               {/* Destination Dropdown */}
               <div>
                 <label className="block text-[11px] font-black uppercase tracking-wider text-slate-muted mb-1.5">
-                  {t.explorePage.destinationFilter}
+                  Destination:
                 </label>
                 <select
                   value={destination}
                   onChange={(e) => handleDestinationChange(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-sage-border bg-white text-xs font-bold text-forest-green focus:outline-none focus:ring-2 focus:ring-forest-green/20 cursor-pointer"
                 >
-                  <option value="">{t.explorePage.allDestinations}</option>
+                  <option value="">All Karnataka</option>
                   {destinations.map((d) => (
                     <option key={d.id} value={d.slug}>
                       {translateDestination(d.name, language)} ({translateDestination(d.district, language)})
@@ -958,20 +788,20 @@ function ExploreContent() {
                 </select>
               </div>
 
-              {/* Accommodation Category */}
+              {/* Accommodation Stay Type (Room, Tent, Cottage, etc.) */}
               <div>
                 <label className="block text-[11px] font-black uppercase tracking-wider text-slate-muted mb-1.5">
-                  {t.explorePage.categoryFilter}
+                  Stay Type (Room, Tent, Treehouse, etc.):
                 </label>
                 <select
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-sage-border bg-white text-xs font-bold text-forest-green focus:outline-none focus:ring-2 focus:ring-forest-green/20 cursor-pointer"
                 >
-                  <option value="">{t.explorePage.allCategories}</option>
-                  {categories.map((c) => (
-                    <option key={c.id} value={c.slug}>
-                      {translateCategory(c.name, language)}
+                  <option value="">All Stay Types</option>
+                  {STAY_TYPE_CATEGORIES.filter((c) => c.slug).map((c) => (
+                    <option key={c.slug} value={c.slug}>
+                      {c.name} ({c.tag})
                     </option>
                   ))}
                 </select>
@@ -1004,114 +834,45 @@ function ExploreContent() {
                 </button>
               </div>
 
-              {/* Price Range & Presets */}
+              {/* Price Presets */}
               <div className="space-y-2 pt-1 border-t border-sage-border/60">
-                <div className="flex items-center justify-between">
-                  <label className="text-[11px] font-black uppercase tracking-wider text-slate-muted">
-                    {t.explorePage.priceRange}
-                  </label>
-                  {(minPrice || maxPrice) && (
-                    <button
-                      type="button"
-                      onClick={() => { setMinPrice(undefined); setMaxPrice(undefined); }}
-                      className="text-[11px] text-rose-600 hover:underline font-semibold cursor-pointer"
-                    >
-                      Reset
-                    </button>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-2 gap-2.5">
-                  <div className="relative">
-                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-muted font-bold">₹</span>
-                    <input
-                      type="number"
-                      placeholder="Min"
-                      value={minPrice || ""}
-                      onChange={(e) => setMinPrice(e.target.value ? Number(e.target.value) : undefined)}
-                      className="w-full pl-7 pr-3 py-2 rounded-xl border border-sage-border text-xs font-medium bg-white text-charcoal focus:outline-none focus:ring-2 focus:ring-forest-green/20"
-                    />
-                  </div>
-                  <div className="relative">
-                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-muted font-bold">₹</span>
-                    <input
-                      type="number"
-                      placeholder="Max"
-                      value={maxPrice || ""}
-                      onChange={(e) => setMaxPrice(e.target.value ? Number(e.target.value) : undefined)}
-                      className="w-full pl-7 pr-3 py-2 rounded-xl border border-sage-border text-xs font-medium bg-white text-charcoal focus:outline-none focus:ring-2 focus:ring-forest-green/20"
-                    />
-                  </div>
-                </div>
-
-                {/* Quick Price Preset Chips */}
-                <div className="flex items-center gap-2 pt-1">
+                <label className="text-[11px] font-black uppercase tracking-wider text-slate-muted block">
+                  Price Presets:
+                </label>
+                <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => { setMinPrice(undefined); setMaxPrice(3000); }}
-                    className={`flex-1 py-1.5 px-2 rounded-xl border text-center text-xs font-bold transition-all cursor-pointer ${
+                    className={`flex-1 py-2 px-2 rounded-xl border text-center text-xs font-bold transition-all cursor-pointer ${
                       !minPrice && maxPrice === 3000
                         ? "bg-[#173D32] text-white border-[#173D32]"
                         : "bg-white border-sage-border text-[#596A61] hover:bg-[#F8F6F0]"
                     }`}
                   >
-                    {language === "kn" ? "< ₹೩k" : "< ₹3k"}
+                    &lt; ₹3k
                   </button>
                   <button
                     type="button"
                     onClick={() => { setMinPrice(3000); setMaxPrice(6000); }}
-                    className={`flex-1 py-1.5 px-2 rounded-xl border text-center text-xs font-bold transition-all cursor-pointer ${
+                    className={`flex-1 py-2 px-2 rounded-xl border text-center text-xs font-bold transition-all cursor-pointer ${
                       minPrice === 3000 && maxPrice === 6000
                         ? "bg-[#173D32] text-white border-[#173D32]"
                         : "bg-white border-sage-border text-[#596A61] hover:bg-[#F8F6F0]"
                     }`}
                   >
-                    {language === "kn" ? "₹೩k - ೬k" : "₹3k - 6k"}
+                    ₹3k - 6k
                   </button>
                   <button
                     type="button"
                     onClick={() => { setMinPrice(6000); setMaxPrice(undefined); }}
-                    className={`flex-1 py-1.5 px-2 rounded-xl border text-center text-xs font-bold transition-all cursor-pointer ${
+                    className={`flex-1 py-2 px-2 rounded-xl border text-center text-xs font-bold transition-all cursor-pointer ${
                       minPrice === 6000 && !maxPrice
                         ? "bg-[#173D32] text-white border-[#173D32]"
                         : "bg-white border-sage-border text-[#596A61] hover:bg-[#F8F6F0]"
                     }`}
                   >
-                    {language === "kn" ? "₹೬k+" : "₹6k+"}
+                    ₹6k+
                   </button>
-                </div>
-              </div>
-
-              {/* Amenities Filter */}
-              <div className="space-y-2 pt-1 border-t border-sage-border/60">
-                <label className="block text-[11px] font-black uppercase tracking-wider text-slate-muted">
-                  {t.explorePage.amenities}
-                </label>
-                <div className="grid grid-cols-2 gap-1.5">
-                  {availableAmenities.map((amenity) => {
-                    const isSelected = selectedAmenities.includes(amenity);
-                    return (
-                      <button
-                        key={amenity}
-                        type="button"
-                        onClick={() => handleToggleAmenity(amenity)}
-                        className={`flex items-center justify-between p-2 rounded-xl text-xs text-left transition-all border cursor-pointer ${
-                          isSelected
-                            ? "bg-[#173D32]/10 border-[#173D32]/30 text-[#173D32] font-bold"
-                            : "bg-white border-sage-border text-[#596A61] hover:bg-[#F8F6F0]"
-                        }`}
-                      >
-                        <span className="truncate mr-1">{translateAmenity(amenity, language)}</span>
-                        <div
-                          className={`w-4 h-4 rounded flex items-center justify-center border shrink-0 transition-all ${
-                            isSelected ? "bg-[#173D32] border-[#173D32] text-white" : "border-sage-border bg-white"
-                          }`}
-                        >
-                          {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
-                        </div>
-                      </button>
-                    );
-                  })}
                 </div>
               </div>
 
@@ -1122,7 +883,7 @@ function ExploreContent() {
                   onClick={() => setIsMobileFilterOpen(false)}
                   className="w-full py-3.5 bg-[#173D32] hover:bg-[#1E4D3E] text-white font-bold text-xs rounded-full shadow-lg transition-all cursor-pointer"
                 >
-                  {t.explorePage.showingResults(filteredProperties.length)}
+                  Show {filteredProperties.length} Sanctuaries
                 </button>
               </div>
             </div>

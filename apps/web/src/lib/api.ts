@@ -269,7 +269,12 @@ function filterFallbackSanctuaries(params: SearchParams = {}) {
     list = list.filter(
       (p) =>
         p.categorySlug.toLowerCase().includes(c) ||
-        p.categoryName.toLowerCase().includes(c)
+        p.categoryName.toLowerCase().includes(c) ||
+        ((c === "glamping" || c === "tent") && (p.categorySlug.includes("glamping") || p.categoryName.toLowerCase().includes("glamping") || p.name.toLowerCase().includes("tent") || (p.tagline || "").toLowerCase().includes("tent"))) ||
+        ((c === "cottages" || c === "room") && (p.categorySlug.includes("cottage") || p.categoryName.toLowerCase().includes("cottage") || p.name.toLowerCase().includes("cottage"))) ||
+        ((c === "nature-stays" || c === "treehouse") && (p.categorySlug.includes("nature") || p.categoryName.toLowerCase().includes("treehouse") || p.name.toLowerCase().includes("treehouse"))) ||
+        ((c === "homestays" || c === "heritage") && (p.categorySlug.includes("homestay") || p.categoryName.toLowerCase().includes("homestay"))) ||
+        ((c === "plantation" || c === "estate") && (p.categoryName.toLowerCase().includes("plantation") || (p.tagline || "").toLowerCase().includes("plantation") || p.name.toLowerCase().includes("estate") || p.name.toLowerCase().includes("spice")))
     );
   }
 

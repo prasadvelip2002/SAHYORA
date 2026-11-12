@@ -205,31 +205,26 @@ export default function SanctuaryMap({
         const isHovered = hoveredPropertyId === prop.id;
 
         const markerHtml = `
-          <div class="sanctuary-map-marker group cursor-pointer transition-all duration-300 transform ${
-            isSelected || isHovered ? "scale-115 z-50" : "scale-100 z-10"
+          <div class="sanctuary-map-marker group cursor-pointer transition-all duration-200 transform ${
+            isSelected || isHovered ? "scale-110 z-50" : "scale-100 z-10"
           }">
-            <div class="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold shadow-2xl border transition-all ${
+            <div class="flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold shadow-md border transition-all ${
               isSelected || isHovered
-                ? "bg-[#0A201A] text-[#65E6B5] border-[#65E6B5] ring-4 ring-[#65E6B5]/40 shadow-2xl scale-110"
-                : "bg-[#173D32] text-white border-white/60 hover:bg-[#0A201A] hover:border-[#65E6B5] shadow-lg"
+                ? "bg-[#0A201A] text-[#65E6B5] border-[#65E6B5] ring-2 ring-[#65E6B5]/50 scale-105"
+                : "bg-[#173D32] text-white border-white/80 hover:bg-[#0A201A] hover:border-[#65E6B5]"
             }">
-              <span class="text-xs">🌲</span>
-              <span class="tracking-tight font-sans">₹${prop.startingPrice.toLocaleString("en-IN")}</span>
-              ${
-                prop.averageRating
-                  ? `<span class="flex items-center text-[10px] text-amber-300 ml-0.5 font-normal">★${prop.averageRating.toFixed(1)}</span>`
-                  : ""
-              }
+              <span class="text-[10px]">🌲</span>
+              <span class="tracking-tight font-sans font-extrabold">₹${prop.startingPrice.toLocaleString("en-IN")}</span>
             </div>
-            <div class="w-2 h-2 bg-[#173D32] rounded-full mx-auto -mt-1 shadow-md"></div>
+            <div class="w-1.5 h-1.5 bg-[#173D32] rounded-full mx-auto -mt-0.5 shadow-xs"></div>
           </div>
         `;
 
         const customIcon = L.divIcon({
           html: markerHtml,
           className: "custom-sanctuary-pin",
-          iconSize: [95, 36],
-          iconAnchor: [47, 36],
+          iconSize: [72, 28],
+          iconAnchor: [36, 28],
         });
 
         const marker = L.marker([prop.latitude, prop.longitude], {
@@ -370,49 +365,28 @@ export default function SanctuaryMap({
       {/* Underlying Map Div */}
       <div ref={mapContainerRef} className="w-full h-full min-h-[380px] z-0" />
 
-      {/* Floating Controls */}
+      {/* Floating Controls: Sleek and Uncongested */}
       {showControls && (
-        <div className="absolute top-4 right-4 z-20 flex flex-col gap-2">
-          {/* Layer Toggle */}
-          <button
-            type="button"
-            onClick={() => setMapType((prev) => (prev === "terrain" ? "satellite" : "terrain"))}
-            className="flex items-center gap-1.5 px-3 py-2 bg-white/95 hover:bg-white text-[#173D32] rounded-xl text-xs font-bold shadow-lg border border-[#DCE4DF] backdrop-blur-md transition-all active:scale-95 cursor-pointer"
-            title="Toggle Eco Map vs Canopy Satellite"
-          >
-            <Layers className="w-3.5 h-3.5 text-emerald-700" />
-            <span className="capitalize">{mapType === "terrain" ? "Satellite" : "Eco Map"}</span>
-          </button>
+        <>
+          {/* Bottom-Left Layer Switcher Pill */}
+          <div className="absolute bottom-4 left-4 z-20">
+            <button
+              type="button"
+              onClick={() => setMapType((prev) => (prev === "terrain" ? "satellite" : "terrain"))}
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-white/95 hover:bg-white text-[#173D32] rounded-full text-xs font-bold shadow-md border border-[#DCE4DF] backdrop-blur-md transition-all active:scale-95 cursor-pointer"
+              title="Toggle Eco Map vs Canopy Satellite"
+            >
+              <Layers className="w-3.5 h-3.5 text-emerald-700" />
+              <span>{mapType === "terrain" ? "Satellite Imagery" : "Eco Map"}</span>
+            </button>
+          </div>
 
-          {/* Reset View */}
-          <button
-            type="button"
-            onClick={handleFitAll}
-            className="p-2.5 bg-white/95 hover:bg-white text-[#173D32] rounded-xl shadow-lg border border-[#DCE4DF] backdrop-blur-md transition-all active:scale-95 flex items-center justify-center cursor-pointer"
-            title="Fit All Sanctuaries in View"
-          >
-            <Maximize2 className="w-4 h-4" />
-          </button>
-
-          {/* Locate Me */}
-          <button
-            type="button"
-            onClick={handleLocateMe}
-            disabled={isLocating}
-            className={`p-2.5 bg-white/95 hover:bg-white text-[#173D32] rounded-xl shadow-lg border border-[#DCE4DF] backdrop-blur-md transition-all active:scale-95 flex items-center justify-center cursor-pointer ${
-              isLocating ? "animate-pulse text-emerald-600" : ""
-            }`}
-            title="Locate My Live Position"
-          >
-            <Navigation className="w-4 h-4 text-emerald-700" />
-          </button>
-
-          {/* Zoom Controls */}
-          <div className="bg-white/95 rounded-xl shadow-lg border border-[#DCE4DF] backdrop-blur-md flex flex-col overflow-hidden">
+          {/* Top-Right Clean Vertical Navigation Pill */}
+          <div className="absolute top-4 right-4 z-20 bg-white/95 backdrop-blur-md rounded-2xl shadow-lg border border-[#DCE4DF] p-1 flex flex-col gap-0.5">
             <button
               type="button"
               onClick={handleZoomIn}
-              className="p-2 hover:bg-slate-100 text-[#173D32] border-b border-[#EAECE8] flex items-center justify-center active:scale-95 cursor-pointer"
+              className="p-2 hover:bg-slate-100 text-[#173D32] rounded-xl flex items-center justify-center transition active:scale-95 cursor-pointer"
               title="Zoom In"
             >
               <ZoomIn className="w-4 h-4" />
@@ -420,13 +394,33 @@ export default function SanctuaryMap({
             <button
               type="button"
               onClick={handleZoomOut}
-              className="p-2 hover:bg-slate-100 text-[#173D32] flex items-center justify-center active:scale-95 cursor-pointer"
+              className="p-2 hover:bg-slate-100 text-[#173D32] rounded-xl flex items-center justify-center transition active:scale-95 cursor-pointer"
               title="Zoom Out"
             >
               <ZoomOut className="w-4 h-4" />
             </button>
+            <div className="w-full h-px bg-slate-200 my-0.5"></div>
+            <button
+              type="button"
+              onClick={handleFitAll}
+              className="p-2 hover:bg-slate-100 text-[#173D32] rounded-xl flex items-center justify-center transition active:scale-95 cursor-pointer"
+              title="Reset View (Fit All Stays)"
+            >
+              <Maximize2 className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={handleLocateMe}
+              disabled={isLocating}
+              className={`p-2 hover:bg-slate-100 text-[#173D32] rounded-xl flex items-center justify-center transition active:scale-95 cursor-pointer ${
+                isLocating ? "animate-pulse text-emerald-600 bg-emerald-50" : ""
+              }`}
+              title="Locate My Live Position"
+            >
+              <Navigation className="w-3.5 h-3.5 text-emerald-700" />
+            </button>
           </div>
-        </div>
+        </>
       )}
 
       {/* Interactive Floating Preview Card */}
