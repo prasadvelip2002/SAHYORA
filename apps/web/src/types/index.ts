@@ -51,6 +51,10 @@ export interface PropertySummary {
   reviewCount: number;
   isInstantBookable: boolean;
   amenities: string[];
+  pincode?: string;
+  latitude?: number;
+  longitude?: number;
+  distanceKm?: number;
 }
 
 export interface PropertyImage {

@@ -1,3 +1,4 @@
+import { calculateDistanceKm, KN_PINCODE_DIRECTORY } from "@/lib/geoUtils";
 import {
   User,
   Destination,
@@ -358,6 +359,10 @@ export interface SearchParams {
   sortBy?: string;
   page?: number;
   pageSize?: number;
+  pincode?: string;
+  userLat?: number;
+  userLng?: number;
+  radiusKm?: number;
 }
 
 export async function searchProperties(params: SearchParams = {}): Promise<{
@@ -369,6 +374,10 @@ export async function searchProperties(params: SearchParams = {}): Promise<{
 }> {
   const query = new URLSearchParams();
   if (params.destination) query.set("destination", params.destination);
+  if (params.pincode) query.set("pincode", params.pincode);
+  if (params.userLat) query.set("userLat", params.userLat.toString());
+  if (params.userLng) query.set("userLng", params.userLng.toString());
+  if (params.radiusKm) query.set("radiusKm", params.radiusKm.toString());
   if (params.category) query.set("category", params.category);
   if (params.checkIn) query.set("checkIn", params.checkIn);
   if (params.checkOut) query.set("checkOut", params.checkOut);

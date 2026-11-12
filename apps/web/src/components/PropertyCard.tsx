@@ -18,7 +18,8 @@ import {
   ShieldCheck,
   Trees,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  Navigation
 } from "lucide-react";
 import AuthModal from "@/components/AuthModal";
 
@@ -211,6 +212,9 @@ export default function PropertyCard({ property, isSavedInitial = false, querySt
             <div className="flex items-center gap-1.5 text-white text-xs font-semibold drop-shadow-md truncate mr-2">
               <MapPin className="w-3.5 h-3.5 text-[#65E6B5] shrink-0" />
               <span className="truncate">{translateDestination(property.destinationName, language)}, {t.propertyCard.karnataka}</span>
+              {property.pincode && (
+                <span className="text-[10px] text-emerald-200/90 font-mono shrink-0">({property.pincode})</span>
+              )}
             </div>
 
             {/* Slide Pagination Indicator */}
@@ -245,22 +249,31 @@ export default function PropertyCard({ property, isSavedInitial = false, querySt
             )}
 
             {/* Rating / Vetted Tag */}
-            <div className="flex items-center gap-2 pt-0.5">
-              {property.averageRating && property.averageRating > 0 ? (
-                <>
-                  <div className="flex items-center gap-1 text-xs font-bold text-[#173D32]">
-                    <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
-                    <span>{property.averageRating.toFixed(1)}</span>
-                  </div>
-                  <span className="text-xs text-[#596A61]">•</span>
-                  <span className="text-xs text-[#596A61]">
-                    {t.propertyCard.verifiedReviews(property.reviewCount)}
+            <div className="flex items-center justify-between gap-2 pt-0.5">
+              <div className="flex items-center gap-2">
+                {property.averageRating && property.averageRating > 0 ? (
+                  <>
+                    <div className="flex items-center gap-1 text-xs font-bold text-[#173D32]">
+                      <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
+                      <span>{property.averageRating.toFixed(1)}</span>
+                    </div>
+                    <span className="text-xs text-[#596A61]">•</span>
+                    <span className="text-xs text-[#596A61]">
+                      {t.propertyCard.verifiedReviews(property.reviewCount)}
+                    </span>
+                  </>
+                ) : (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#173D32] bg-[#E8EFEA] px-2 py-0.5 rounded-full">
+                    <ShieldCheck className="w-3 h-3 text-[#173D32]" />
+                    <span>{t.propertyCard.inPersonVetted}</span>
                   </span>
-                </>
-              ) : (
-                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#173D32] bg-[#E8EFEA] px-2 py-0.5 rounded-full">
-                  <ShieldCheck className="w-3 h-3 text-[#173D32]" />
-                  <span>{t.propertyCard.inPersonVetted}</span>
+                )}
+              </div>
+
+              {property.distanceKm !== undefined && (
+                <span className="inline-flex items-center gap-1 bg-emerald-50 text-emerald-900 border border-emerald-200/80 text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 shadow-2xs">
+                  <Navigation className="w-2.5 h-2.5 text-emerald-700" />
+                  <span>{property.distanceKm < 1 ? "< 1 km" : `${property.distanceKm.toFixed(1)} km`}</span>
                 </span>
               )}
             </div>

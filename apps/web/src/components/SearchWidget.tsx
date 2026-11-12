@@ -180,7 +180,7 @@ export default function SearchWidget({
                 value={destination}
                 onChange={(e) => setDestination(e.target.value)}
                 onFocus={() => setShowDestSuggestions(true)}
-                placeholder={t.searchWidget.destinationPlaceholder}
+                placeholder="Destination or 6-digit PIN (e.g. 581401)..."
                 className="w-full bg-transparent text-xs sm:text-sm font-bold text-[#173D32] placeholder-[#73847B] focus:outline-none truncate"
               />
               {destination && (

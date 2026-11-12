@@ -13,6 +13,8 @@ import {
   addOwnerUnit,
 } from "@/lib/api";
 import { OwnerDashboardStats, PropertySummary, Booking } from "@/types";
+import SanctuaryMap from "@/components/SanctuaryMap";
+import { lookupPincode, KN_PINCODE_DIRECTORY } from "@/lib/geoUtils";
 import {
   Building2,
   CalendarCheck,
@@ -140,6 +142,9 @@ export default function OwnerDashboardPage() {
   const [resortDistrict, setResortDistrict] = useState("Uttara Kannada");
   const [resortState, setResortState] = useState("Karnataka");
   const [resortAddress, setResortAddress] = useState("Kali Riverfront, Joida - Dandeli Eco Belt, Karnataka 581186");
+  const [resortPincode, setResortPincode] = useState("581186");
+  const [resortLat, setResortLat] = useState(15.1528);
+  const [resortLng, setResortLng] = useState(74.4856);
   const [checkInTime, setCheckInTime] = useState("12:00 PM");
   const [checkOutTime, setCheckOutTime] = useState("10:30 AM");
   const [selectedAmenities, setSelectedAmenities] = useState<string[]>([
@@ -193,6 +198,9 @@ export default function OwnerDashboardPage() {
         if (data.district) setResortDistrict(data.district);
         if (data.state) setResortState(data.state);
         if (data.address) setResortAddress(data.address);
+        if (data.pincode) setResortPincode(data.pincode);
+        if (data.latitude) setResortLat(data.latitude);
+        if (data.longitude) setResortLng(data.longitude);
         if (Array.isArray(data.photos) && data.photos.length > 0) setResortPhotos(data.photos);
         if (Array.isArray(data.amenities)) setSelectedAmenities(data.amenities);
       }
@@ -353,6 +361,9 @@ export default function OwnerDashboardPage() {
       district: resortDistrict.trim(),
       state: resortState.trim(),
       address: resortAddress.trim(),
+      pincode: resortPincode.trim(),
+      latitude: resortLat,
+      longitude: resortLng,
       photos: resortPhotos,
       amenities: selectedAmenities,
       checkInTime,
@@ -983,6 +994,51 @@ export default function OwnerDashboardPage() {
               </div>
 
               <div>
+                <label className="block font-bold text-[#173D32] mb-1">Postal PIN Code</label>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={resortPincode}
+                    onChange={(e) => {
+                      const clean = e.target.value.trim().replace(/\D/g, "");
+                      setResortPincode(clean);
+                      if (clean.length === 6) {
+                        const info = KN_PINCODE_DIRECTORY[clean];
+                        if (info) {
+                          setResortDistrict(info.district);
+                          setResortState(info.state);
+                          setResortLat(info.latitude);
+                          setResortLng(info.longitude);
+                          showToast(`PIN Code ${clean} resolved: ${info.town}, ${info.district}`);
+                        }
+                      }
+                    }}
+                    placeholder="e.g. 581401"
+                    maxLength={6}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#D5E0D8] text-[#1A201C] font-mono font-bold"
+                  />
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const info = await lookupPincode(resortPincode);
+                      if (info) {
+                        setResortDistrict(info.district);
+                        setResortState(info.state);
+                        setResortLat(info.latitude);
+                        setResortLng(info.longitude);
+                        showToast(`PIN ${resortPincode}: ${info.town}, ${info.district}`);
+                      } else {
+                        showToast("Please enter a valid 6-digit Indian PIN code.");
+                      }
+                    }}
+                    className="px-3 py-2 bg-[#173D32] text-white rounded-xl text-xs font-bold shrink-0 cursor-pointer"
+                  >
+                    Verify PIN
+                  </button>
+                </div>
+              </div>
+
+              <div>
                 <label className="block font-bold text-[#173D32] mb-1">District</label>
                 <input
                   type="text"
@@ -1010,6 +1066,46 @@ export default function OwnerDashboardPage() {
                   onChange={(e) => setResortAddress(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-[#D5E0D8] text-[#1A201C]"
                 />
+              </div>
+
+              <div className="md:col-span-2 space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="block font-bold text-[#173D32]">Resort GPS Coordinates & Live Map Pin</label>
+                  <span className="text-xs text-[#596A61] font-mono">
+                    {resortLat.toFixed(4)}° N, {resortLng.toFixed(4)}° E • PIN {resortPincode}
+                  </span>
+                </div>
+                <div className="h-64 rounded-2xl overflow-hidden border border-[#D5E0D8] shadow-inner">
+                  <SanctuaryMap
+                    properties={[
+                      {
+                        id: "owner-resort-preview",
+                        name: resortName || "My Eco Sanctuary",
+                        slug: "my-eco-sanctuary",
+                        categoryName: "Eco Resort",
+                        categorySlug: "cottages",
+                        destinationName: resortDistrict,
+                        destinationSlug: resortDistrict.toLowerCase(),
+                        addressLine: resortAddress,
+                        startingPrice: roomsList?.[0]?.baseNightlyRate || 3500,
+                        averageRating: 4.9,
+                        reviewCount: 32,
+                        isInstantBookable: true,
+                        amenities: selectedAmenities,
+                        latitude: resortLat,
+                        longitude: resortLng,
+                        pincode: resortPincode,
+                      },
+                    ]}
+                    centerLat={resortLat}
+                    centerLng={resortLng}
+                    zoom={12}
+                    height="100%"
+                  />
+                </div>
+                <p className="text-[11px] text-[#596A61]">
+                  This interactive map pin is used by travelers searching by PIN code or clicking "Near Me (GPS)" to calculate distance and drive times directly to your resort.
+                </p>
               </div>
 
               <div>

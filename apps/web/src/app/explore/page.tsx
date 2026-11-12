@@ -7,6 +7,8 @@ import { PropertySummary, Destination, Category } from "@/types";
 import { useLanguage } from "@/context/LanguageContext";
 import { translateCategory, translateDestination, translateAmenity, toKannadaDigits } from "@/lib/translations";
 import PropertyCard from "@/components/PropertyCard";
+import SanctuaryMap from "@/components/SanctuaryMap";
+import { lookupPincode, findNearestPincode, KN_PINCODE_DIRECTORY, calculateDistanceKm } from "@/lib/geoUtils";
 import {
   Filter,
   X,
@@ -26,7 +28,10 @@ import {
   Compass,
   PhoneCall,
   Heart,
-  ArrowRight
+  ArrowRight,
+  Navigation,
+  Map as MapIcon,
+  LocateFixed
 } from "lucide-react";
 
 const BASE_DESTINATION_HUBS = [
@@ -57,6 +62,17 @@ function ExploreContent() {
 
   // Layout View State: Split with Sticky Sidebar (false) vs Full-Width Grid (true)
   const [isFullWidth, setIsFullWidth] = useState<boolean>(false);
+  const [viewMode, setViewMode] = useState<"grid" | "split" | "map">("grid");
+  const [hoveredPropertyId, setHoveredPropertyId] = useState<string | null>(null);
+  const [selectedPropertyId, setSelectedPropertyId] = useState<string | null>(null);
+
+  // Pincode & GPS Proximity State
+  const [pincodeInput, setPincodeInput] = useState<string>(searchParams.get("pincode") || "");
+  const [activePincode, setActivePincode] = useState<string | null>(searchParams.get("pincode") || null);
+  const [pincodeLocation, setPincodeLocation] = useState<string | null>(null);
+  const [userCoords, setUserCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const [radiusKm, setRadiusKm] = useState<number>(100);
+  const [isLocating, setIsLocating] = useState<boolean>(false);
 
   // Data State
   const [properties, setProperties] = useState<PropertySummary[]>([]);
@@ -135,7 +151,7 @@ function ExploreContent() {
     }
 
     fetchResults();
-  }, [destination, category, checkIn, checkOut, guests, minPrice, maxPrice, instantOnly, selectedAmenities, sortBy]);
+  }, [destination, category, checkIn, checkOut, guests, minPrice, maxPrice, instantOnly, selectedAmenities, sortBy, activePincode, userCoords, radiusKm]);
 
   const handleDestinationChange = (newDest: string) => {
     const clean = (newDest || "").toLowerCase().trim();
@@ -148,7 +164,60 @@ function ExploreContent() {
     );
   };
 
+  // Handle PIN Code lookup and proximity sorting
+  const handlePincodeSubmit = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const clean = (pincodeInput || "").trim().replace(/\D/g, "");
+    if (clean.length === 6) {
+      const info = await lookupPincode(clean);
+      if (info) {
+        setActivePincode(clean);
+        setPincodeLocation(`${info.town}, ${info.district}`);
+        setUserCoords({ lat: info.latitude, lng: info.longitude });
+        setSortBy("distance");
+      } else {
+        setActivePincode(clean);
+        setPincodeLocation("Karnataka Region");
+      }
+    }
+  };
+
+  // Live GPS Near Me Button
+  const handleNearMeGPS = () => {
+    if (!navigator.geolocation) {
+      alert("Geolocation is not supported by your browser.");
+      return;
+    }
+    setIsLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setIsLocating(false);
+        const coords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        setUserCoords(coords);
+        const nearest = findNearestPincode(coords.lat, coords.lng);
+        setActivePincode(nearest.pincode);
+        setPincodeLocation(`${nearest.town} (Live GPS)`);
+        setPincodeInput(nearest.pincode);
+        setSortBy("distance");
+      },
+      (err) => {
+        setIsLocating(false);
+        alert("Location access was denied or timed out. You can still type any 6-digit PIN code like 581401.");
+      },
+      { timeout: 10000, enableHighAccuracy: true }
+    );
+  };
+
+  const handleClearLocation = () => {
+    setActivePincode(null);
+    setPincodeLocation(null);
+    setUserCoords(null);
+    setPincodeInput("");
+    if (sortBy === "distance") setSortBy("featured");
+  };
+
   const handleResetFilters = () => {
+    handleClearLocation();
     setDestination("");
     setCategory("");
     setCheckIn("");
@@ -262,6 +331,7 @@ function ExploreContent() {
                 className="bg-transparent focus:outline-none text-forest-green font-bold cursor-pointer"
               >
                 <option value="featured">{t.explorePage.sortFeatured}</option>
+                <option value="distance">Nearest to Location / PIN</option>
                 <option value="price_asc">{t.explorePage.sortPriceAsc}</option>
                 <option value="price_desc">{t.explorePage.sortPriceDesc}</option>
                 <option value="newest">{t.explorePage.sortNewest}</option>
@@ -310,6 +380,112 @@ function ExploreContent() {
             );
           })}
         </div>
+
+        
+        {/* PINCODE & NEARBY GPS PROXIMITY SEARCH BAR */}
+        <div className="bg-white/95 backdrop-blur-md p-3 sm:p-4 rounded-2xl sm:rounded-3xl border border-sage-border/80 shadow-md space-y-3">
+          <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+            {/* Left: PIN Code Input Form */}
+            <form
+              onSubmit={handlePincodeSubmit}
+              className="flex items-center gap-2 flex-1 max-w-lg bg-[#F4F7F5] px-3.5 py-1.5 rounded-2xl border border-sage-border/70 focus-within:border-emerald-700 transition"
+            >
+              <MapPin className="w-4 h-4 text-emerald-700 shrink-0" />
+              <input
+                type="text"
+                value={pincodeInput}
+                onChange={(e) => {
+                  setPincodeInput(e.target.value);
+                  const clean = e.target.value.trim().replace(/\D/g, "");
+                  if (clean.length === 6) {
+                    const info = KN_PINCODE_DIRECTORY[clean];
+                    if (info) {
+                      setActivePincode(info.pincode);
+                      setPincodeLocation(`${info.town}, ${info.district}`);
+                      setUserCoords({ lat: info.latitude, lng: info.longitude });
+                      setSortBy("distance");
+                    }
+                  }
+                }}
+                placeholder="Search by 6-digit PIN code (e.g. 581401 for Sirsi, 581186 for Joida)..."
+                className="bg-transparent text-xs sm:text-sm font-semibold text-charcoal placeholder:text-slate-muted focus:outline-none w-full"
+              />
+              {pincodeInput && (
+                <button
+                  type="button"
+                  onClick={handleClearLocation}
+                  className="p-1 rounded-full text-slate-muted hover:text-charcoal"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+              <button
+                type="submit"
+                className="px-3 py-1.5 rounded-xl bg-[#173D32] hover:bg-[#0A201A] text-white text-xs font-bold shrink-0 transition"
+              >
+                Find PIN
+              </button>
+            </form>
+
+            {/* Right: GPS Near Me button + Radius Selector */}
+            <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
+              {/* Live GPS Button */}
+              <button
+                type="button"
+                onClick={handleNearMeGPS}
+                disabled={isLocating}
+                className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border transition shadow-xs active:scale-95 ${
+                  isLocating
+                    ? "bg-emerald-100 text-emerald-800 border-emerald-300 animate-pulse"
+                    : userCoords && !activePincode
+                    ? "bg-[#173D32] text-[#65E6B5] border-[#173D32]"
+                    : "bg-white text-forest-green border-sage-border hover:bg-emerald-50/50"
+                }`}
+                title="Use my live GPS location to find nearest stays"
+              >
+                <Navigation className="w-3.5 h-3.5 text-emerald-700 fill-current" />
+                <span>{isLocating ? "Detecting GPS..." : "Near Me (Live GPS)"}</span>
+              </button>
+
+              {/* Radius Selector */}
+              <div className="flex items-center gap-1.5 bg-[#F4F7F5] px-3 py-1.5 rounded-xl border border-sage-border/70 text-xs font-semibold text-charcoal">
+                <span className="text-slate-muted text-[11px]">Radius:</span>
+                <select
+                  value={radiusKm}
+                  onChange={(e) => setRadiusKm(Number(e.target.value))}
+                  className="bg-transparent focus:outline-none font-bold text-forest-green cursor-pointer"
+                >
+                  <option value={25}>Within 25 km</option>
+                  <option value={50}>Within 50 km</option>
+                  <option value={100}>Within 100 km</option>
+                  <option value={999}>Any Distance</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          {/* Active Proximity Badge */}
+          {activePincode && (
+            <div className="flex items-center justify-between px-4 py-2 rounded-xl bg-[#173D32] text-white text-xs border border-emerald-700 shadow-sm animate-in fade-in">
+              <div className="flex items-center gap-2">
+                <span className="p-1 rounded-full bg-emerald-500/20 text-[#65E6B5]">
+                  <MapPin className="w-3.5 h-3.5" />
+                </span>
+                <span>
+                  <strong>Showing stays near PIN: {activePincode}</strong> ({pincodeLocation || "Karnataka"}) • Within {radiusKm < 900 ? `${radiusKm} km` : "any distance"} • Sorted by nearest
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={handleClearLocation}
+                className="text-emerald-300 hover:text-white underline font-semibold ml-3"
+              >
+                Clear PIN
+              </button>
+            </div>
+          )}
+        </div>
+
 
         {/* MOBILE QUICK FILTER CHIPS (Instant, Price Presets, Filters Button) */}
         <div className="lg:hidden flex items-center gap-2 overflow-x-auto scrollbar-none py-1 -mx-4 px-4">

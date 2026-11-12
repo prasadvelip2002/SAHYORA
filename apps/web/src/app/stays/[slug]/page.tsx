@@ -9,6 +9,8 @@ import { translateCategory, toKannadaDigits, translatePropertyName, translatePro
 import { useAuth } from "@/context/AuthContext";
 import AuthModal from "@/components/AuthModal";
 import RazorpayModal from "@/components/RazorpayModal";
+import SanctuaryMap from "@/components/SanctuaryMap";
+import { getNearbyLandmarks } from "@/lib/geoUtils";
 import {
   MapPin,
   Star,

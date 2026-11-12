@@ -105,6 +105,9 @@ export const FALLBACK_SANCTUARIES: PropertySummary[] = [
     reviewCount: 38,
     isInstantBookable: true,
     amenities: ["River Access", "Campfire", "Homecooked Meals", "Forest View", "Guided Trek", "Hot Water", "Free Parking"],
+    pincode: "581186",
+    latitude: 15.1528,
+    longitude: 74.4856,
   },
   {
     id: "fb-2",
@@ -122,6 +125,9 @@ export const FALLBACK_SANCTUARIES: PropertySummary[] = [
     reviewCount: 47,
     isInstantBookable: true,
     amenities: ["Forest View", "Hot Water", "Homecooked Meals", "Guided Trek", "Free Parking"],
+    pincode: "581325",
+    latitude: 15.2427,
+    longitude: 74.6231,
   },
   {
     id: "fb-3",
@@ -139,6 +145,9 @@ export const FALLBACK_SANCTUARIES: PropertySummary[] = [
     reviewCount: 29,
     isInstantBookable: true,
     amenities: ["River Access", "Kayak Rental", "Campfire", "Forest View", "Free Parking"],
+    pincode: "581363",
+    latitude: 15.1764,
+    longitude: 74.6394,
   },
   {
     id: "fb-4",
@@ -156,6 +165,9 @@ export const FALLBACK_SANCTUARIES: PropertySummary[] = [
     reviewCount: 54,
     isInstantBookable: true,
     amenities: ["Homecooked Meals", "Campfire", "Guided Trek", "Hot Water", "WiFi", "Free Parking"],
+    pincode: "581186",
+    latitude: 15.14,
+    longitude: 74.492,
   },
   {
     id: "fb-5",
@@ -224,6 +236,9 @@ export const FALLBACK_SANCTUARIES: PropertySummary[] = [
     reviewCount: 35,
     isInstantBookable: true,
     amenities: ["Kayak Rental", "River Access", "Campfire", "Homecooked Meals", "Free Parking"],
+    pincode: "581301",
+    latitude: 14.8136,
+    longitude: 74.1298,
   },
   {
     id: "fb-9",
@@ -241,6 +256,9 @@ export const FALLBACK_SANCTUARIES: PropertySummary[] = [
     reviewCount: 58,
     isInstantBookable: true,
     amenities: ["River Access", "Kayak Rental", "Campfire", "Guided Trek", "Homecooked Meals", "Hot Water", "Free Parking"],
+    pincode: "581365",
+    latitude: 15.289,
+    longitude: 74.55,
   },
   {
     id: "fb-10",
@@ -258,6 +276,9 @@ export const FALLBACK_SANCTUARIES: PropertySummary[] = [
     reviewCount: 22,
     isInstantBookable: true,
     amenities: ["Homecooked Meals", "Guided Trek", "Campfire", "Hot Water", "Free Parking"],
+    pincode: "581121",
+    latitude: 15.0125,
+    longitude: 74.52,
   },
   {
     id: "fb-11",
@@ -275,6 +296,9 @@ export const FALLBACK_SANCTUARIES: PropertySummary[] = [
     reviewCount: 39,
     isInstantBookable: true,
     amenities: ["River Access", "Forest View", "Guided Trek", "Homecooked Meals", "Campfire", "Hot Water", "Free Parking"],
+    pincode: "581186",
+    latitude: 15.195,
+    longitude: 74.52,
   },
   {
     id: "fb-12",
@@ -292,6 +316,9 @@ export const FALLBACK_SANCTUARIES: PropertySummary[] = [
     reviewCount: 44,
     isInstantBookable: true,
     amenities: ["Kayak Rental", "Campfire", "Homecooked Meals", "WiFi", "Hot Water", "Free Parking"],
+    pincode: "581301",
+    latitude: 14.83,
+    longitude: 74.11,
   },
   {
     id: "fb-13",
@@ -309,6 +336,9 @@ export const FALLBACK_SANCTUARIES: PropertySummary[] = [
     reviewCount: 42,
     isInstantBookable: true,
     amenities: ["Forest View", "Campfire", "Homecooked Meals", "WiFi", "Hot Water", "Free Parking", "Guided Trek"],
+    pincode: "581401",
+    latitude: 14.6196,
+    longitude: 74.8354,
   },
   {
     id: "fb-14",
@@ -326,6 +356,9 @@ export const FALLBACK_SANCTUARIES: PropertySummary[] = [
     reviewCount: 36,
     isInstantBookable: true,
     amenities: ["River Access", "Forest View", "Campfire", "Homecooked Meals", "Hot Water", "Free Parking", "Kayak Rental"],
+    pincode: "581336",
+    latitude: 14.5833,
+    longitude: 74.5667,
   },
   {
     id: "fb-15",
@@ -343,6 +376,9 @@ export const FALLBACK_SANCTUARIES: PropertySummary[] = [
     reviewCount: 29,
     isInstantBookable: true,
     amenities: ["River Access", "Campfire", "Homecooked Meals", "WiFi", "Hot Water", "Free Parking"],
+    pincode: "581403",
+    latitude: 14.685,
+    longitude: 74.802,
   },
 ];
 
