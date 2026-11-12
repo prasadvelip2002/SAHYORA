@@ -1,22 +1,20 @@
 "use client";
 
-import React, { useEffect, useRef, useState, useCallback } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { PropertySummary } from "@/types";
 import {
-  MapPin,
   Layers,
-  Compass,
   Navigation,
   ZoomIn,
   ZoomOut,
   Maximize2,
   Star,
   ExternalLink,
-  Sparkles,
   TreePine,
-  ShieldCheck,
-  X
+  X,
+  MapPin,
+  Compass
 } from "lucide-react";
 
 interface SanctuaryMapProps {
@@ -47,7 +45,7 @@ export default function SanctuaryMap({
   userPincode,
   radiusKm,
   className = "",
-  height = "100%",
+  height = "420px",
   showControls = true,
 }: SanctuaryMapProps) {
   const mapContainerRef = useRef<HTMLDivElement>(null);
@@ -60,23 +58,38 @@ export default function SanctuaryMap({
   const [mapType, setMapType] = useState<"terrain" | "satellite">("terrain");
   const [activePopupProp, setActivePopupProp] = useState<PropertySummary | null>(null);
   const [isLocating, setIsLocating] = useState(false);
+  const [isReady, setIsReady] = useState(false);
 
-  // Initialize Map
+  // 1. Ensure Leaflet CSS is dynamically attached in document.head
+  useEffect(() => {
+    if (typeof document !== "undefined") {
+      const cssId = "leaflet-direct-cdn-css";
+      if (!document.getElementById(cssId)) {
+        const link = document.createElement("link");
+        link.id = cssId;
+        link.rel = "stylesheet";
+        link.href = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";
+        link.crossOrigin = "";
+        document.head.appendChild(link);
+      }
+    }
+  }, []);
+
+  // 2. Initialize Leaflet Map Instance
   useEffect(() => {
     let isMounted = true;
     if (!mapContainerRef.current) return;
 
-    // Dynamically import Leaflet so it never executes during SSR
     import("leaflet").then((L) => {
       if (!isMounted || !mapContainerRef.current) return;
 
-      // Avoid re-initialization
+      // Clean existing instance
       if (mapInstanceRef.current) {
         mapInstanceRef.current.remove();
         mapInstanceRef.current = null;
       }
 
-      // Initial center: if properties exist, compute average; else fallback
+      // Initial coordinates
       let initialLat = centerLat;
       let initialLng = centerLng;
       const validProps = properties.filter((p) => p.latitude && p.longitude);
@@ -92,21 +105,50 @@ export default function SanctuaryMap({
         attributionControl: false,
       });
 
-      // Default OpenStreetMap Terrain/Eco tile layer with high-res retina support
-      const terrainUrl = "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png";
-      const tileLayer = L.tileLayer(terrainUrl, {
+      // Standard OpenStreetMap Eco/Street tiles
+      const tileUrl = "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png";
+      const tileLayer = L.tileLayer(tileUrl, {
         maxZoom: 19,
         subdomains: ["a", "b", "c"],
       }).addTo(map);
 
       tileLayerRef.current = tileLayer;
       mapInstanceRef.current = map;
+      setIsReady(true);
 
-      // Fit bounds if multiple properties exist
+      // CRUCIAL: Invalidate size repeatedly to prevent blank tile bug in flex/grid layouts
+      const triggerInvalidate = () => {
+        if (mapInstanceRef.current) {
+          mapInstanceRef.current.invalidateSize();
+        }
+      };
+
+      triggerInvalidate();
+      const t1 = setTimeout(triggerInvalidate, 100);
+      const t2 = setTimeout(triggerInvalidate, 400);
+      const t3 = setTimeout(triggerInvalidate, 800);
+      const t4 = setTimeout(triggerInvalidate, 1500);
+
+      // Watch container resize
+      let ro: ResizeObserver | null = null;
+      if (typeof ResizeObserver !== "undefined" && mapContainerRef.current) {
+        ro = new ResizeObserver(() => triggerInvalidate());
+        ro.observe(mapContainerRef.current);
+      }
+
+      // Initial bounds fit
       if (validProps.length > 1) {
         const bounds = L.latLngBounds(validProps.map((p) => [p.latitude!, p.longitude!]));
-        map.fitBounds(bounds, { padding: [50, 50], maxZoom: 13 });
+        map.fitBounds(bounds, { padding: [40, 40], maxZoom: 13 });
       }
+
+      return () => {
+        clearTimeout(t1);
+        clearTimeout(t2);
+        clearTimeout(t3);
+        clearTimeout(t4);
+        if (ro) ro.disconnect();
+      };
     });
 
     return () => {
@@ -118,7 +160,7 @@ export default function SanctuaryMap({
     };
   }, []); // Run once on mount
 
-  // Switch between Eco Terrain & High-Res Satellite View
+  // 3. Tile layer switch between Eco Terrain & Satellite
   useEffect(() => {
     if (!mapInstanceRef.current) return;
     import("leaflet").then((L) => {
@@ -136,10 +178,12 @@ export default function SanctuaryMap({
         maxZoom: 19,
         subdomains: ["a", "b", "c"],
       }).addTo(mapInstanceRef.current);
+
+      mapInstanceRef.current.invalidateSize();
     });
   }, [mapType]);
 
-  // Update Sanctuary Markers whenever properties list changes
+  // 4. Update Sanctuary Markers
   useEffect(() => {
     if (!mapInstanceRef.current) return;
 
@@ -147,46 +191,45 @@ export default function SanctuaryMap({
       const map = mapInstanceRef.current;
       if (!map) return;
 
-      // Remove existing sanctuary markers
+      // Clear previous markers
       Object.values(markersRef.current).forEach((marker: any) => {
         if (marker) map.removeLayer(marker);
       });
       markersRef.current = {};
 
-      // Add fresh luxury markers for each sanctuary
+      // Add pins
       properties.forEach((prop) => {
         if (!prop.latitude || !prop.longitude) return;
 
         const isSelected = selectedPropertyId === prop.id;
         const isHovered = hoveredPropertyId === prop.id;
 
-        // Custom HTML marker styled as a luxury forest price pill
         const markerHtml = `
           <div class="sanctuary-map-marker group cursor-pointer transition-all duration-300 transform ${
-            isSelected || isHovered ? "scale-110 z-50" : "scale-100 z-10"
+            isSelected || isHovered ? "scale-115 z-50" : "scale-100 z-10"
           }">
-            <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold shadow-xl border transition-all ${
+            <div class="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold shadow-2xl border transition-all ${
               isSelected || isHovered
-                ? "bg-[#0A201A] text-[#65E6B5] border-[#65E6B5] ring-4 ring-[#65E6B5]/30 shadow-2xl"
-                : "bg-[#173D32] text-white border-white/40 hover:bg-[#0A201A] hover:border-[#65E6B5]"
+                ? "bg-[#0A201A] text-[#65E6B5] border-[#65E6B5] ring-4 ring-[#65E6B5]/40 shadow-2xl scale-110"
+                : "bg-[#173D32] text-white border-white/60 hover:bg-[#0A201A] hover:border-[#65E6B5] shadow-lg"
             }">
-              <span class="text-[10px]">🌲</span>
-              <span class="tracking-tight">₹${prop.startingPrice.toLocaleString("en-IN")}</span>
+              <span class="text-xs">🌲</span>
+              <span class="tracking-tight font-sans">₹${prop.startingPrice.toLocaleString("en-IN")}</span>
               ${
                 prop.averageRating
                   ? `<span class="flex items-center text-[10px] text-amber-300 ml-0.5 font-normal">★${prop.averageRating.toFixed(1)}</span>`
                   : ""
               }
             </div>
-            <div class="w-1.5 h-1.5 bg-[#173D32] rounded-full mx-auto -mt-0.5 shadow-sm"></div>
+            <div class="w-2 h-2 bg-[#173D32] rounded-full mx-auto -mt-1 shadow-md"></div>
           </div>
         `;
 
         const customIcon = L.divIcon({
           html: markerHtml,
           className: "custom-sanctuary-pin",
-          iconSize: [85, 34],
-          iconAnchor: [42, 34],
+          iconSize: [95, 36],
+          iconAnchor: [47, 36],
         });
 
         const marker = L.marker([prop.latitude, prop.longitude], {
@@ -205,18 +248,20 @@ export default function SanctuaryMap({
         markersRef.current[prop.id] = marker;
       });
 
-      // If user coords or properties changed, re-fit bounds if appropriate
+      // Fit bounds if appropriate
       const validProps = properties.filter((p) => p.latitude && p.longitude);
       if (validProps.length > 0 && !selectedPropertyId) {
         const points: [number, number][] = validProps.map((p) => [p.latitude!, p.longitude!]);
         if (userCoords) points.push([userCoords.lat, userCoords.lng]);
-        const bounds = L.latLngBounds(points);
-        map.fitBounds(bounds, { padding: [50, 50], maxZoom: 13 });
+        if (points.length > 1) {
+          const bounds = L.latLngBounds(points);
+          map.fitBounds(bounds, { padding: [40, 40], maxZoom: 13 });
+        }
       }
     });
   }, [properties, selectedPropertyId, hoveredPropertyId, userCoords]);
 
-  // Update User / Pincode GPS Marker and Radius Circle
+  // 5. Update User Location / PIN Pin
   useEffect(() => {
     if (!mapInstanceRef.current) return;
 
@@ -224,7 +269,6 @@ export default function SanctuaryMap({
       const map = mapInstanceRef.current;
       if (!map) return;
 
-      // Clean old user marker & radius
       if (userMarkerRef.current) {
         map.removeLayer(userMarkerRef.current);
         userMarkerRef.current = null;
@@ -237,9 +281,9 @@ export default function SanctuaryMap({
       if (userCoords) {
         const userHtml = `
           <div class="user-gps-pulse relative flex items-center justify-center">
-            <div class="absolute w-10 h-10 bg-emerald-400/30 rounded-full animate-ping"></div>
-            <div class="relative w-6 h-6 bg-gradient-to-tr from-emerald-700 to-[#65E6B5] text-white rounded-full flex items-center justify-center border-2 border-white shadow-xl">
-              <span class="text-[10px]">📍</span>
+            <div class="absolute w-12 h-12 bg-emerald-400/35 rounded-full animate-ping"></div>
+            <div class="relative w-7 h-7 bg-gradient-to-tr from-[#173D32] to-[#65E6B5] text-white rounded-full flex items-center justify-center border-2 border-white shadow-2xl">
+              <span class="text-xs">📍</span>
             </div>
           </div>
         `;
@@ -247,8 +291,8 @@ export default function SanctuaryMap({
         const userIcon = L.divIcon({
           html: userHtml,
           className: "user-location-pin",
-          iconSize: [40, 40],
-          iconAnchor: [20, 20],
+          iconSize: [44, 44],
+          iconAnchor: [22, 22],
         });
 
         userMarkerRef.current = L.marker([userCoords.lat, userCoords.lng], {
@@ -258,20 +302,19 @@ export default function SanctuaryMap({
 
         if (userPincode) {
           userMarkerRef.current.bindTooltip(
-            `<b>PIN: ${userPincode}</b><br><span style="font-size:10px">Your Searched Location</span>`,
-            { permanent: false, direction: "top", offset: [0, -20] }
+            `<b>PIN: ${userPincode}</b><br><span style="font-size:11px">Your Location</span>`,
+            { permanent: false, direction: "top", offset: [0, -22] }
           );
         }
 
-        // Draw search radius circle if specified
-        if (radiusKm && radiusKm > 0) {
+        if (radiusKm && radiusKm > 0 && radiusKm < 900) {
           radiusCircleRef.current = L.circle([userCoords.lat, userCoords.lng], {
             radius: radiusKm * 1000,
             color: "#65E6B5",
             fillColor: "#65E6B5",
-            fillOpacity: 0.08,
-            weight: 1.5,
-            dashArray: "4, 6",
+            fillOpacity: 0.1,
+            weight: 2,
+            dashArray: "6, 6",
           }).addTo(map);
         }
 
@@ -282,16 +325,10 @@ export default function SanctuaryMap({
     });
   }, [userCoords, userPincode, radiusKm]);
 
-  // Handle Zoom In / Out
-  const handleZoomIn = () => {
-    if (mapInstanceRef.current) mapInstanceRef.current.zoomIn();
-  };
+  // Map Controls
+  const handleZoomIn = () => mapInstanceRef.current?.zoomIn();
+  const handleZoomOut = () => mapInstanceRef.current?.zoomOut();
 
-  const handleZoomOut = () => {
-    if (mapInstanceRef.current) mapInstanceRef.current.zoomOut();
-  };
-
-  // Reset to show all markers
   const handleFitAll = () => {
     if (!mapInstanceRef.current) return;
     import("leaflet").then((L) => {
@@ -299,11 +336,10 @@ export default function SanctuaryMap({
       if (validProps.length === 0) return;
       const points: [number, number][] = validProps.map((p) => [p.latitude!, p.longitude!]);
       if (userCoords) points.push([userCoords.lat, userCoords.lng]);
-      mapInstanceRef.current.fitBounds(L.latLngBounds(points), { padding: [50, 50] });
+      mapInstanceRef.current.fitBounds(L.latLngBounds(points), { padding: [40, 40] });
     });
   };
 
-  // Locate Me using Browser GPS
   const handleLocateMe = () => {
     if (!navigator.geolocation) {
       alert("Geolocation is not supported by your browser.");
@@ -320,60 +356,63 @@ export default function SanctuaryMap({
       },
       () => {
         setIsLocating(false);
-        alert("Unable to retrieve your location. Please check location permissions.");
+        alert("Unable to retrieve location. Please grant browser location permissions.");
       },
       { timeout: 10000, enableHighAccuracy: true }
     );
   };
 
   return (
-    <div className={`relative w-full overflow-hidden rounded-2xl sm:rounded-3xl border border-[#DCE4DF] shadow-md bg-[#E8EFEA] ${className}`} style={{ height }}>
-      {/* Map Container */}
-      <div ref={mapContainerRef} className="w-full h-full z-0" />
+    <div
+      className={`relative w-full overflow-hidden rounded-2xl sm:rounded-3xl border border-[#DCE4DF] shadow-md bg-[#E8EFEA] min-h-[380px] ${className}`}
+      style={{ height: height.includes("px") || height.includes("vh") || height.includes("%") ? height : `${height}px` }}
+    >
+      {/* Underlying Map Div */}
+      <div ref={mapContainerRef} className="w-full h-full min-h-[380px] z-0" />
 
-      {/* Floating Map Controls */}
+      {/* Floating Controls */}
       {showControls && (
         <div className="absolute top-4 right-4 z-20 flex flex-col gap-2">
-          {/* Eco Terrain vs Satellite Toggle */}
+          {/* Layer Toggle */}
           <button
             type="button"
             onClick={() => setMapType((prev) => (prev === "terrain" ? "satellite" : "terrain"))}
-            className="flex items-center gap-1.5 px-3 py-2 bg-white/95 hover:bg-white text-[#173D32] rounded-xl text-xs font-bold shadow-lg border border-[#DCE4DF] backdrop-blur-md transition-all active:scale-95"
-            title="Toggle Canopy Satellite vs Eco Terrain"
+            className="flex items-center gap-1.5 px-3 py-2 bg-white/95 hover:bg-white text-[#173D32] rounded-xl text-xs font-bold shadow-lg border border-[#DCE4DF] backdrop-blur-md transition-all active:scale-95 cursor-pointer"
+            title="Toggle Eco Map vs Canopy Satellite"
           >
             <Layers className="w-3.5 h-3.5 text-emerald-700" />
             <span className="capitalize">{mapType === "terrain" ? "Satellite" : "Eco Map"}</span>
           </button>
 
-          {/* Reset / Fit View */}
+          {/* Reset View */}
           <button
             type="button"
             onClick={handleFitAll}
-            className="p-2.5 bg-white/95 hover:bg-white text-[#173D32] rounded-xl shadow-lg border border-[#DCE4DF] backdrop-blur-md transition-all active:scale-95 flex items-center justify-center"
+            className="p-2.5 bg-white/95 hover:bg-white text-[#173D32] rounded-xl shadow-lg border border-[#DCE4DF] backdrop-blur-md transition-all active:scale-95 flex items-center justify-center cursor-pointer"
             title="Fit All Sanctuaries in View"
           >
             <Maximize2 className="w-4 h-4" />
           </button>
 
-          {/* GPS Locate Me */}
+          {/* Locate Me */}
           <button
             type="button"
             onClick={handleLocateMe}
             disabled={isLocating}
-            className={`p-2.5 bg-white/95 hover:bg-white text-[#173D32] rounded-xl shadow-lg border border-[#DCE4DF] backdrop-blur-md transition-all active:scale-95 flex items-center justify-center ${
+            className={`p-2.5 bg-white/95 hover:bg-white text-[#173D32] rounded-xl shadow-lg border border-[#DCE4DF] backdrop-blur-md transition-all active:scale-95 flex items-center justify-center cursor-pointer ${
               isLocating ? "animate-pulse text-emerald-600" : ""
             }`}
-            title="Find My Live Location"
+            title="Locate My Live Position"
           >
             <Navigation className="w-4 h-4 text-emerald-700" />
           </button>
 
-          {/* Zoom Buttons */}
+          {/* Zoom Controls */}
           <div className="bg-white/95 rounded-xl shadow-lg border border-[#DCE4DF] backdrop-blur-md flex flex-col overflow-hidden">
             <button
               type="button"
               onClick={handleZoomIn}
-              className="p-2 hover:bg-slate-100 text-[#173D32] border-b border-[#EAECE8] flex items-center justify-center active:scale-95"
+              className="p-2 hover:bg-slate-100 text-[#173D32] border-b border-[#EAECE8] flex items-center justify-center active:scale-95 cursor-pointer"
               title="Zoom In"
             >
               <ZoomIn className="w-4 h-4" />
@@ -381,7 +420,7 @@ export default function SanctuaryMap({
             <button
               type="button"
               onClick={handleZoomOut}
-              className="p-2 hover:bg-slate-100 text-[#173D32] flex items-center justify-center active:scale-95"
+              className="p-2 hover:bg-slate-100 text-[#173D32] flex items-center justify-center active:scale-95 cursor-pointer"
               title="Zoom Out"
             >
               <ZoomOut className="w-4 h-4" />
@@ -390,21 +429,19 @@ export default function SanctuaryMap({
         </div>
       )}
 
-      {/* Floating Active Sanctuary Preview Card (Bottom Center / Responsive) */}
+      {/* Interactive Floating Preview Card */}
       {activePopupProp && (
         <div className="absolute bottom-4 left-4 right-4 sm:left-auto sm:right-4 sm:w-88 z-30 animate-in fade-in slide-in-from-bottom-3 duration-300">
           <div className="bg-white/95 backdrop-blur-md p-3.5 sm:p-4 rounded-2xl sm:rounded-3xl border border-[#DCE4DF] shadow-2xl space-y-3 relative">
-            {/* Close Preview */}
             <button
               type="button"
               onClick={() => setActivePopupProp(null)}
-              className="absolute top-2.5 right-2.5 p-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 transition"
+              className="absolute top-2.5 right-2.5 p-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 transition cursor-pointer"
             >
               <X className="w-3.5 h-3.5" />
             </button>
 
             <div className="flex gap-3">
-              {/* Photo */}
               <div className="w-20 h-20 rounded-xl overflow-hidden bg-slate-100 shrink-0 relative">
                 <img
                   src={
@@ -421,7 +458,6 @@ export default function SanctuaryMap({
                 )}
               </div>
 
-              {/* Info */}
               <div className="flex-1 min-w-0 pr-4">
                 <div className="flex items-center gap-1 text-[10px] font-bold text-emerald-800 uppercase tracking-wider">
                   <TreePine className="w-3 h-3 text-emerald-700" />
@@ -455,7 +491,6 @@ export default function SanctuaryMap({
               </div>
             </div>
 
-            {/* Bottom Tariff & Action Button */}
             <div className="flex items-center justify-between pt-2 border-t border-[#F0EFEB]">
               <div>
                 <span className="text-base font-serif font-bold text-[#173D32]">
@@ -466,7 +501,7 @@ export default function SanctuaryMap({
 
               <Link
                 href={`/stays/${activePopupProp.slug}`}
-                className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full bg-[#173D32] hover:bg-[#0A201A] text-white text-xs font-bold transition shadow-xs"
+                className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full bg-[#173D32] hover:bg-[#0A201A] text-white text-xs font-bold transition shadow-xs cursor-pointer"
               >
                 <span>View Sanctuary</span>
                 <ExternalLink className="w-3 h-3 text-[#65E6B5]" />

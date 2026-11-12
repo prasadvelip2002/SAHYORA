@@ -7,6 +7,16 @@ import { getDestinations, getCategories, searchProperties } from "@/lib/api";
 import { Destination, Category, PropertySummary } from "@/types";
 import SearchWidget from "@/components/SearchWidget";
 import PropertyCard from "@/components/PropertyCard";
+import nextDynamic from "next/dynamic";
+
+const SanctuaryMap = nextDynamic(() => import("@/components/SanctuaryMap"), {
+  ssr: false,
+  loading: () => (
+    <div className="w-full h-[480px] rounded-3xl bg-emerald-950/10 animate-pulse flex flex-col items-center justify-center text-emerald-800 text-xs font-semibold">
+      <span>Loading Karnataka Sanctuary Map...</span>
+    </div>
+  ),
+});
 import { FALLBACK_SANCTUARIES } from "@/lib/fallbackData";
 import {
   Compass,
@@ -1656,6 +1666,43 @@ export default function HomePage() {
             <span>{t.home.featuredSection.exploreAll}</span>
             <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
           </Link>
+        </div>
+      </section>
+
+      {/* 4.5. INTERACTIVE KARNATAKA ECO-MAP EXPLORER */}
+      <section id="map-explorer" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full scroll-mt-24">
+        <div className="bg-white/90 backdrop-blur-md rounded-[32px] sm:rounded-[40px] p-5 sm:p-8 border border-sage-border/80 shadow-xl space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+            <div>
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-[10px] font-extrabold uppercase tracking-widest text-emerald-800 mb-2">
+                <Compass className="w-3.5 h-3.5 text-emerald-700" />
+                <span>Interactive Proximity Map</span>
+              </div>
+              <h2 className="text-xl sm:text-3xl font-serif font-black tracking-tight text-[#173D32]">
+                Explore Verified Karnataka Sanctuaries On The Map
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-muted mt-1 font-light">
+                Discover rainforest homestays, riverfront cottages, and treehouses across Sirsi, Joida, Dandeli, Gokarna, and Karwar.
+              </p>
+            </div>
+            <Link
+              href="/explore"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#173D32] hover:bg-[#0A201A] text-white text-xs font-bold shadow-md transition-all self-start sm:self-auto cursor-pointer"
+            >
+              <span>Open Split Map & Filters</span>
+              <ArrowRight className="w-3.5 h-3.5 text-[#65E6B5]" />
+            </Link>
+          </div>
+
+          <div className="rounded-2xl sm:rounded-3xl overflow-hidden border border-sage-border/60 shadow-inner">
+            <SanctuaryMap
+              properties={allStays.length > 0 ? allStays : FALLBACK_SANCTUARIES}
+              height="480px"
+              centerLat={14.8}
+              centerLng={74.6}
+              zoom={9}
+            />
+          </div>
         </div>
       </section>
 

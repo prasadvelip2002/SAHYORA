@@ -444,3 +444,4 @@ export function getNearbyLandmarks(destinationSlug: string, stayLat: number, sta
     };
   });
 }
+

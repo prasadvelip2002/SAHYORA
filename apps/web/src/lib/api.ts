@@ -226,6 +226,32 @@ function filterFallbackSanctuaries(params: SearchParams = {}) {
   const customStays = getCustomSanctuaries();
   let list = [...customStays, ...FALLBACK_SANCTUARIES];
 
+  // Resolve user coordinates from lat/lng or PIN
+  let userLat = params.userLat;
+  let userLng = params.userLng;
+  if ((!userLat || !userLng) && params.pincode) {
+    const pinInfo = KN_PINCODE_DIRECTORY[params.pincode.trim()];
+    if (pinInfo) {
+      userLat = pinInfo.latitude;
+      userLng = pinInfo.longitude;
+    }
+  }
+
+  // Calculate distance for all properties if coordinates known
+  if (userLat && userLng) {
+    list = list.map((p) => {
+      if (p.latitude && p.longitude) {
+        const dist = calculateDistanceKm(userLat!, userLng!, p.latitude, p.longitude);
+        return { ...p, distanceKm: Math.round(dist * 10) / 10 };
+      }
+      return p;
+    });
+
+    if (params.radiusKm && params.radiusKm < 900) {
+      list = list.filter((p) => p.distanceKm === undefined || p.distanceKm <= params.radiusKm!);
+    }
+  }
+
   if (params.destination && params.destination.trim()) {
     const rawD = params.destination.toLowerCase().trim();
     const d = rawD === "siri" ? "sirsi" : rawD;
@@ -268,7 +294,9 @@ function filterFallbackSanctuaries(params: SearchParams = {}) {
     );
   }
 
-  if (params.sortBy === "price_asc") {
+  if (params.sortBy === "distance" && userLat && userLng) {
+    list.sort((a, b) => (a.distanceKm ?? 9999) - (b.distanceKm ?? 9999));
+  } else if (params.sortBy === "price_asc") {
     list.sort((a, b) => a.startingPrice - b.startingPrice);
   } else if (params.sortBy === "price_desc") {
     list.sort((a, b) => b.startingPrice - a.startingPrice);

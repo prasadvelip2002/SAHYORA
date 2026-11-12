@@ -9,7 +9,16 @@ import { translateCategory, toKannadaDigits, translatePropertyName, translatePro
 import { useAuth } from "@/context/AuthContext";
 import AuthModal from "@/components/AuthModal";
 import RazorpayModal from "@/components/RazorpayModal";
-import SanctuaryMap from "@/components/SanctuaryMap";
+import nextDynamic from "next/dynamic";
+
+const SanctuaryMap = nextDynamic(() => import("@/components/SanctuaryMap"), {
+  ssr: false,
+  loading: () => (
+    <div className="w-full h-80 rounded-3xl bg-emerald-950/10 animate-pulse flex flex-col items-center justify-center text-emerald-800 text-xs font-semibold">
+      <span>Loading Sanctuary Location Map...</span>
+    </div>
+  ),
+});
 import { getNearbyLandmarks } from "@/lib/geoUtils";
 import {
   MapPin,
