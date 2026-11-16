@@ -6,7 +6,6 @@ import {
   Download,
   X,
   Smartphone,
-  Share2,
   Sparkles,
   ShieldCheck,
   Star,
@@ -20,27 +19,15 @@ export default function AppDownloadSuggestion() {
   const isKn = language === "kn";
 
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
+  // Always true when opening the website as requested by the user
   const [showBanner, setShowBanner] = useState<boolean>(true);
   const [showModal, setShowModal] = useState<boolean>(false);
   const [platform, setPlatform] = useState<"ios" | "android" | "desktop">("desktop");
-  const [isStandalone, setIsStandalone] = useState<boolean>(false);
-  const [isInstalled, setIsInstalled] = useState<boolean>(false);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
 
-    // 1. Check if already running as installed PWA / standalone
-    const standaloneMode =
-      window.matchMedia("(display-mode: standalone)").matches ||
-      (window.navigator as any).standalone === true;
-
-    if (standaloneMode) {
-      setIsStandalone(true);
-      setShowBanner(false);
-      return;
-    }
-
-    // 2. Detect Platform
+    // Detect Platform (iOS, Android, or Desktop)
     const userAgent = window.navigator.userAgent.toLowerCase();
     const isIos = /iphone|ipad|ipod/.test(userAgent);
     const isAndroid = /android/.test(userAgent);
@@ -53,7 +40,7 @@ export default function AppDownloadSuggestion() {
       setPlatform("desktop");
     }
 
-    // 3. Listen for native browser PWA prompt (Chrome, Edge, Android)
+    // Capture native PWA install prompt
     const handleBeforeInstallPrompt = (e: Event) => {
       e.preventDefault();
       setDeferredPrompt(e);
@@ -61,92 +48,65 @@ export default function AppDownloadSuggestion() {
 
     window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
 
-    // 4. Listen for appinstalled event
-    const handleAppInstalled = () => {
-      setIsInstalled(true);
-      setShowBanner(false);
-      setShowModal(false);
-      localStorage.setItem("aavora_app_installed", "true");
-    };
-
-    window.addEventListener("appinstalled", handleAppInstalled);
-
-    // 5. Global listener to open app download modal from Footer or Navbar
+    // Global listener to trigger install modal from anywhere (Navbar, Footer, etc.)
     const handleOpenModal = () => {
       setShowModal(true);
     };
 
     window.addEventListener("open-aavora-app-modal", handleOpenModal);
 
-    // Check if dismissed in this current session
-    const sessionDismissed = sessionStorage.getItem("aavora_app_banner_dismissed");
-    if (sessionDismissed === "true") {
-      setShowBanner(false);
-    } else {
-      setShowBanner(true);
-    }
-
     return () => {
       window.removeEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
-      window.removeEventListener("appinstalled", handleAppInstalled);
       window.removeEventListener("open-aavora-app-modal", handleOpenModal);
     };
   }, []);
 
-  // Dismiss banner for current session
+  // Dismiss for current view if user clicks X
   const handleDismiss = (e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
     setShowBanner(false);
-    sessionStorage.setItem("aavora_app_banner_dismissed", "true");
   };
 
   // Trigger Install or Guide Modal
   const handleInstallClick = async () => {
     if (deferredPrompt) {
-      // Trigger native browser install prompt (Android / Chrome / Edge)
       try {
         deferredPrompt.prompt();
         const choiceResult = await deferredPrompt.userChoice;
         if (choiceResult.outcome === "accepted") {
-          setIsInstalled(true);
           setShowBanner(false);
-          localStorage.setItem("aavora_app_installed", "true");
         }
         setDeferredPrompt(null);
       } catch (err) {
         setShowModal(true);
       }
     } else {
-      // Open step-by-step interactive visual sheet (iOS Safari or desktop guide)
       setShowModal(true);
     }
   };
 
-  // If already running standalone or installed, don't show
-  if (isStandalone || isInstalled) return null;
-
   return (
     <>
       {/* =========================================================================
-          1. HIGH-VISIBILITY TOP SMART APP BANNER (Appears right on website open)
+          1. HIGH-VISIBILITY TOP SMART APP BANNER (Always shows on opening website)
          ========================================================================= */}
       {showBanner && (
         <div
           role="region"
           aria-label="App download announcement"
-          className="w-full bg-gradient-to-r from-[#0C241D] via-[#173D32] to-[#0C241D] text-white border-b border-emerald-500/30 shadow-md relative z-40 px-3 py-2.5 sm:py-2 transition-all"
+          className="w-full bg-gradient-to-r from-[#0C241D] via-[#173D32] to-[#0C241D] text-white border-b border-emerald-400/40 shadow-lg relative z-50 px-3 py-2.5 sm:py-2 transition-all animate-in fade-in duration-300"
         >
           <div className="max-w-7xl mx-auto flex items-center justify-between gap-3">
             {/* Left: App Logo & Description */}
             <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-[#244D3E] to-[#0A201A] border border-emerald-400/50 p-1 flex items-center justify-center shrink-0 shadow-sm relative">
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-[#244D3E] to-[#0A201A] border border-emerald-400/60 p-1 flex items-center justify-center shrink-0 shadow-md relative">
                 <svg width="24" height="24" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
                   <rect x="2" y="2" width="44" height="44" rx="12" fill="#173D32" stroke="#2F5245" strokeWidth="1.2" />
                   <path d="M24 9L11 37H17L24 21L31 37H37L24 9Z" fill="#FAF8F5" />
                   <path d="M16 29C19 25 21 31 25 27C28 24 31 26 34 22" stroke="#65E6B5" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
                   <circle cx="24" cy="10" r="2" fill="#E8C98F" />
                 </svg>
-                <span className="absolute -bottom-1 -right-1 w-3.5 h-3.5 bg-emerald-500 text-white rounded-full flex items-center justify-center text-[8px] font-bold">
+                <span className="absolute -bottom-1 -right-1 w-3.5 h-3.5 bg-emerald-500 text-white rounded-full flex items-center justify-center text-[8px] font-bold shadow-xs">
                   ✓
                 </span>
               </div>
@@ -154,19 +114,19 @@ export default function AppDownloadSuggestion() {
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5 flex-wrap">
                   <span className="font-serif font-black text-xs sm:text-sm text-white tracking-tight">
-                    {isKn ? "ಆವೋರಾ (AAVORA) ಆ್ಯಪ್" : "Download AAVORA App"}
+                    {isKn ? "ಆವೋರಾ (AAVORA) ಆ್ಯಪ್ ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ" : "Download AAVORA App"}
                   </span>
-                  <span className="hidden sm:inline-block px-1.5 py-0.5 bg-[#65E6B5]/20 text-[#65E6B5] border border-[#65E6B5]/40 text-[9px] font-bold rounded uppercase tracking-wider">
+                  <span className="px-1.5 py-0.5 bg-[#65E6B5]/20 text-[#65E6B5] border border-[#65E6B5]/40 text-[9px] font-bold rounded uppercase tracking-wider">
                     Official App
                   </span>
                   <span className="hidden md:flex items-center gap-1 text-[11px] text-amber-300 font-bold ml-1">
-                    ★★★★★ <span className="text-emerald-200 text-[10px] font-normal">4.9 (1.2k+ reviews)</span>
+                    ★★★★★ <span className="text-emerald-200 text-[10px] font-normal">4.9 • 100% Free</span>
                   </span>
                 </div>
                 <p className="text-[11px] sm:text-xs text-emerald-100/90 truncate">
                   {isKn
-                    ? "ವೇಗದ ಬುಕಿಂಗ್, ವಿಶೇಷ ರಿಯಾಯಿತಿ ಮತ್ತು ಆಫ್‌ಲೈನ್ ಮ್ಯಾಪ್‌ಗಳಿಗಾಗಿ ಆ್ಯಪ್ ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ."
-                    : "Install our free app for instant 1-tap booking, offline forest maps & exclusive stays!"}
+                    ? "ವೇಗದ ಬುಕಿಂಗ್, ವಿಶೇಷ ರಿಯಾಯಿತಿ ಮತ್ತು ಆಫ್‌ಲೈನ್ ಮ್ಯಾಪ್‌ಗಳಿಗಾಗಿ ಅಧಿಕೃತ ಆ್ಯಪ್ ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ."
+                    : "Install our free app for instant 1-tap booking, offline forest maps & member discounts!"}
                 </p>
               </div>
             </div>
@@ -185,8 +145,9 @@ export default function AppDownloadSuggestion() {
               <button
                 type="button"
                 onClick={handleDismiss}
-                className="p-1 sm:p-1.5 rounded-lg text-emerald-200/60 hover:text-white hover:bg-white/10 transition cursor-pointer"
+                className="p-1 sm:p-1.5 rounded-lg text-emerald-200/70 hover:text-white hover:bg-white/10 transition cursor-pointer"
                 aria-label="Dismiss banner"
+                title="Dismiss"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -196,7 +157,38 @@ export default function AppDownloadSuggestion() {
       )}
 
       {/* =========================================================================
-          2. STEP-BY-STEP APP INSTALLATION MODAL (For iOS / Android / Desktop)
+          2. FLOATING BOTTOM APP CAPSULE (Visible on mobile/desktop as you browse)
+         ========================================================================= */}
+      {showBanner && (
+        <aside
+          aria-label="Floating app download pill"
+          className="fixed bottom-20 md:bottom-6 right-3 sm:right-6 z-40 max-w-sm animate-in fade-in slide-in-from-bottom-4 duration-500"
+        >
+          <div
+            onClick={handleInstallClick}
+            className="bg-[#173D32]/95 backdrop-blur-xl text-white px-3.5 py-2.5 rounded-2xl border border-emerald-400/40 shadow-2xl flex items-center gap-3 cursor-pointer hover:border-[#65E6B5] transition-all group"
+          >
+            <div className="w-9 h-9 rounded-xl bg-[#0A201A] border border-emerald-500/40 flex items-center justify-center shrink-0">
+              <Smartphone className="w-4 h-4 text-[#65E6B5] group-hover:scale-110 transition-transform" />
+            </div>
+            <div className="min-w-0 pr-1">
+              <p className="text-xs font-black text-white leading-tight flex items-center gap-1.5">
+                <span>{isKn ? "ಆವೋರಾ ಆ್ಯಪ್ ಬಳಸಿ" : "Get AAVORA App"}</span>
+                <span className="text-[9px] px-1 py-0.2 bg-[#65E6B5]/20 text-[#65E6B5] rounded font-bold">Free</span>
+              </p>
+              <p className="text-[10px] text-emerald-200/80 truncate">
+                {isKn ? "ವೇಗವಾದ ಬುಕಿಂಗ್ & ಆಫ್‌ಲೈನ್ ಮ್ಯಾಪ್" : "Faster booking & offline stays"}
+              </p>
+            </div>
+            <div className="px-2.5 py-1 rounded-lg bg-[#65E6B5] text-[#0A201A] font-bold text-[11px] shrink-0">
+              {isKn ? "ಇನ್‌ಸ್ಟಾಲ್" : "Install"}
+            </div>
+          </div>
+        </aside>
+      )}
+
+      {/* =========================================================================
+          3. STEP-BY-STEP APP INSTALLATION MODAL (For iOS / Android / Desktop)
          ========================================================================= */}
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-md p-4 animate-in fade-in duration-200">
