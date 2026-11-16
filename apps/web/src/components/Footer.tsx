@@ -3,7 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { useLanguage } from "@/context/LanguageContext";
-import { MapPin, ShieldCheck, Heart, Trees, Compass, Sparkles, Mail, Phone, Lock } from "lucide-react";
+import { MapPin, ShieldCheck, Heart, Trees, Compass, Sparkles, Mail, Phone, Lock, Smartphone, Download } from "lucide-react";
 import AavoraLogo from "@/components/AavoraLogo";
 
 import { useAuth } from "@/context/AuthContext";
@@ -48,6 +48,23 @@ export default function Footer() {
                 <ShieldCheck className="w-3.5 h-3.5" />
                 <span>{t.footer.vettedBadge}</span>
               </div>
+            </div>
+
+            {/* Install / Download App CTA */}
+            <div className="pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  if (typeof window !== "undefined") {
+                    window.dispatchEvent(new CustomEvent("open-aavora-app-modal"));
+                  }
+                }}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#173D32] hover:bg-[#244D3E] text-white text-xs font-bold border border-[#2F5245] shadow-sm transition-all cursor-pointer"
+              >
+                <Smartphone className="w-4 h-4 text-[#65E6B5]" />
+                <span>{language === "kn" ? "ಆವೋರಾ ಆ್ಯಪ್ ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ" : "Download AAVORA App"}</span>
+                <span className="text-[10px] text-[#65E6B5] bg-[#0A1B14] px-1.5 py-0.5 rounded font-mono">App</span>
+              </button>
             </div>
           </div>
 

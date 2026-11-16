@@ -24,7 +24,9 @@ import {
   ChevronDown,
   ArrowUpRight,
   PlusCircle,
-  MapPin
+  MapPin,
+  Smartphone,
+  Download
 } from "lucide-react";
 import AuthModal from "@/components/AuthModal";
 import AavoraLogo from "@/components/AavoraLogo";
@@ -164,6 +166,23 @@ export default function Navbar() {
               >
                 <Heart className="w-4 h-4" />
               </Link>
+
+              {/* Install / Download App Button */}
+              <button
+                type="button"
+                onClick={() => {
+                  if (typeof window !== "undefined") {
+                    window.dispatchEvent(new CustomEvent("open-aavora-app-modal"));
+                  }
+                }}
+                className="w-8 h-8 text-[#596A61] hover:text-[#173D32] hover:bg-white rounded-full border border-transparent hover:border-[#DCE4DF] transition-all hidden sm:flex items-center justify-center shadow-none hover:shadow-2xs cursor-pointer relative shrink-0"
+                title={isKn ? "ಆವೋರಾ ಆ್ಯಪ್ ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ" : "Install AAVORA App"}
+              >
+                <Smartphone className="w-4 h-4" />
+                <span className="absolute -top-1 -right-1 px-1 py-0.2 bg-[#65E6B5] text-[#0A201A] font-bold text-[8px] rounded-full shadow-xs">
+                  App
+                </span>
+              </button>
 
               {/* Sanctuary Wallet Icon Button (Clean icon matching Wishlist & Notifications, visible on sm+) */}
               <button
@@ -362,6 +381,26 @@ export default function Navbar() {
                   {link.label}
                 </Link>
               ))}
+
+              {/* Download / Install App Button in Mobile Menu */}
+              <button
+                type="button"
+                onClick={() => {
+                  setIsMobileMenuOpen(false);
+                  if (typeof window !== "undefined") {
+                    window.dispatchEvent(new CustomEvent("open-aavora-app-modal"));
+                  }
+                }}
+                className="w-full mt-2 flex items-center justify-between p-3 rounded-2xl bg-[#173D32] text-white text-xs font-bold shadow-md cursor-pointer hover:bg-[#0A201A] transition-all"
+              >
+                <div className="flex items-center gap-2">
+                  <Smartphone className="w-4 h-4 text-[#65E6B5]" />
+                  <span>{isKn ? "ಆವೋರಾ ಆ್ಯಪ್ ಇನ್‌ಸ್ಟಾಲ್ ಮಾಡಿ" : "Install AAVORA App"}</span>
+                </div>
+                <span className="px-2 py-0.5 rounded-full bg-[#65E6B5] text-[#0A201A] text-[10px] font-black uppercase">
+                  Free
+                </span>
+              </button>
             </div>
 
             {/* Resort Admin - only visible to Resort Owners */}

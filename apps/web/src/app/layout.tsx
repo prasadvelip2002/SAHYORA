@@ -10,6 +10,7 @@ import MobileBottomNav from "@/components/MobileBottomNav";
 import Footer from "@/components/Footer";
 import OnboardingModal from "@/components/OnboardingModal";
 import WalletModal from "@/components/WalletModal";
+import AppDownloadSuggestion from "@/components/AppDownloadSuggestion";
 import { Suspense } from "react";
 
 export const viewport: Viewport = {
@@ -38,6 +39,12 @@ export const metadata: Metadata = {
   title: "AAVORA — Closer to Nature. Farther from Ordinary.",
   description:
     "Discover authentic riverfront cottages, heritage plantation homestays, and serene rainforest sanctuaries across Joida, Dandeli, and Uttara Kannada, Karnataka.",
+  manifest: "/manifest.json",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "AAVORA",
+  },
   icons: {
     icon: "/favicon.svg",
     shortcut: "/favicon.svg",
@@ -106,6 +113,7 @@ export default async function RootLayout({
               </Suspense>
               <OnboardingModal />
               <WalletModal />
+              <AppDownloadSuggestion />
             </WalletProvider>
           </LanguageProvider>
         </AuthProvider>
