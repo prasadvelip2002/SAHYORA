@@ -512,19 +512,21 @@ function verifyLocalUser(email: string, password: string): User {
   }
 
   // 2. Check standard platform seeded demo accounts
-  const seededAccounts: Record<string, { pass: string; name: string; role: "Customer" | "OrgMember" | "PlatformAdmin" }> = {
-    "superadmin@aavora.in": { pass: "Admin@123456", name: "AAVORA Platform Admin", role: "PlatformAdmin" },
-    "admin@aavora.in": { pass: "Admin@123456", name: "AAVORA Admin", role: "PlatformAdmin" },
-    "customer@aavora.in": { pass: "Customer@123456", name: "Aditi Rao", role: "Customer" },
-    "joidastays@aavora.in": { pass: "Owner@123456", name: "Ramesh Hegde", role: "OrgMember" },
-    "resortowner@aavora.in": { pass: "Owner@123456", name: "Rajesh Hegde (Resort Owner)", role: "OrgMember" },
-    "owner@aavora.in": { pass: "Owner@123456", name: "Resort Owner Admin", role: "OrgMember" },
+  const seededAccounts: Record<string, { pass: string[]; name: string; role: "Customer" | "OrgMember" | "PlatformAdmin" }> = {
+    "superadmin@aavora.in": { pass: ["Admin@123456", "Admin@123"], name: "AAVORA Platform Admin", role: "PlatformAdmin" },
+    "superadmin@aavora.com": { pass: ["Admin@123456", "Admin@123"], name: "AAVORA Platform Admin", role: "PlatformAdmin" },
+    "admin@aavora.in": { pass: ["Admin@123456", "Admin@123"], name: "AAVORA Admin", role: "PlatformAdmin" },
+    "admin@aavora.com": { pass: ["Admin@123456", "Admin@123"], name: "AAVORA Admin", role: "PlatformAdmin" },
+    "customer@aavora.in": { pass: ["Customer@123456", "Customer@123"], name: "Aditi Rao", role: "Customer" },
+    "joidastays@aavora.in": { pass: ["Owner@123456", "Owner@123"], name: "Ramesh Hegde", role: "OrgMember" },
+    "resortowner@aavora.in": { pass: ["Owner@123456", "Owner@123"], name: "Rajesh Hegde (Resort Owner)", role: "OrgMember" },
+    "owner@aavora.in": { pass: ["Owner@123456", "Owner@123"], name: "Resort Owner Admin", role: "OrgMember" },
   };
 
   if (seededAccounts[normEmail]) {
     const acc = seededAccounts[normEmail];
-    if (acc.pass !== password) {
-      throw new Error("Incorrect password. Please verify your credentials.");
+    if (!acc.pass.includes(password)) {
+      throw new Error("Incorrect password. Please verify your credentials (e.g. Admin@123456).");
     }
     return {
       id: "seed-" + normEmail,
