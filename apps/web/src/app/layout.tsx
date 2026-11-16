@@ -99,6 +99,7 @@ export default async function RootLayout({
         <AuthProvider>
           <LanguageProvider initialLanguage={initialLang}>
             <WalletProvider>
+              <AppDownloadSuggestion />
               <Suspense fallback={null}>
                 <Navbar />
               </Suspense>
@@ -113,7 +114,6 @@ export default async function RootLayout({
               </Suspense>
               <OnboardingModal />
               <WalletModal />
-              <AppDownloadSuggestion />
             </WalletProvider>
           </LanguageProvider>
         </AuthProvider>
