@@ -5,13 +5,11 @@ import { useLanguage } from "@/context/LanguageContext";
 import {
   Download,
   X,
-  Smartphone,
   Sparkles,
   ShieldCheck,
   Star,
   CheckCircle2,
-  Compass,
-  ArrowRight
+  Compass
 } from "lucide-react";
 
 export default function AppDownloadSuggestion() {
@@ -154,37 +152,6 @@ export default function AppDownloadSuggestion() {
             </div>
           </div>
         </div>
-      )}
-
-      {/* =========================================================================
-          2. FLOATING BOTTOM APP CAPSULE (Visible on mobile/desktop as you browse)
-         ========================================================================= */}
-      {showBanner && (
-        <aside
-          aria-label="Floating app download pill"
-          className="fixed bottom-20 md:bottom-6 right-3 sm:right-6 z-40 max-w-sm animate-in fade-in slide-in-from-bottom-4 duration-500"
-        >
-          <div
-            onClick={handleInstallClick}
-            className="bg-[#173D32]/95 backdrop-blur-xl text-white px-3.5 py-2.5 rounded-2xl border border-emerald-400/40 shadow-2xl flex items-center gap-3 cursor-pointer hover:border-[#65E6B5] transition-all group"
-          >
-            <div className="w-9 h-9 rounded-xl bg-[#0A201A] border border-emerald-500/40 flex items-center justify-center shrink-0">
-              <Smartphone className="w-4 h-4 text-[#65E6B5] group-hover:scale-110 transition-transform" />
-            </div>
-            <div className="min-w-0 pr-1">
-              <p className="text-xs font-black text-white leading-tight flex items-center gap-1.5">
-                <span>{isKn ? "ಆವೋರಾ ಆ್ಯಪ್ ಬಳಸಿ" : "Get AAVORA App"}</span>
-                <span className="text-[9px] px-1 py-0.2 bg-[#65E6B5]/20 text-[#65E6B5] rounded font-bold">Free</span>
-              </p>
-              <p className="text-[10px] text-emerald-200/80 truncate">
-                {isKn ? "ವೇಗವಾದ ಬುಕಿಂಗ್ & ಆಫ್‌ಲೈನ್ ಮ್ಯಾಪ್" : "Faster booking & offline stays"}
-              </p>
-            </div>
-            <div className="px-2.5 py-1 rounded-lg bg-[#65E6B5] text-[#0A201A] font-bold text-[11px] shrink-0">
-              {isKn ? "ಇನ್‌ಸ್ಟಾಲ್" : "Install"}
-            </div>
-          </div>
-        </aside>
       )}
 
       {/* =========================================================================
