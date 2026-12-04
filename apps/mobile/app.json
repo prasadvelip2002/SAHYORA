@@ -48,7 +48,8 @@
         {
           "locationWhenInUsePermission": "SAHYORA uses your location to discover nearby eco-stays and homestays."
         }
-      ]
+      ],
+      "expo-video"
     ],
     "experiments": {
       "typedRoutes": true
