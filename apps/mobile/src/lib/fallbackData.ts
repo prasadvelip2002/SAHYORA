@@ -213,7 +213,7 @@ export const FALLBACK_SANCTUARIES: PropertySummary[] = [
     destinationName: "Gokarna",
     destinationSlug: "gokarna",
     addressLine: "Om Beach Cliff Path, Gokarna, Uttara Kannada",
-    primaryImageUrl: "https://images.unsplash.com/photo-1540555700478-4be289fbecef?auto=format&fit=crop&w=1200&q=80",
+    primaryImageUrl: "https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=1200&q=80",
     startingPrice: 5200,
     averageRating: 4.96,
     reviewCount: 42,

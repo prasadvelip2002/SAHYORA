@@ -13,7 +13,7 @@ export default function TabLayout() {
   const insets = useSafeAreaInsets();
   const { isWideWeb } = useResponsiveLayout();
   const isKn = language === "kn";
-  const bottomPad = Math.max(insets.bottom, 8);
+  const bottomPad = Math.max(insets.bottom, 10);
 
   return (
     <View style={{ flex: 1, backgroundColor: Theme.colors.warmIvory }}>
@@ -29,14 +29,18 @@ export default function TabLayout() {
                 backgroundColor: Theme.colors.white,
                 borderTopColor: Theme.colors.sageBorder,
                 borderTopWidth: 1,
-                height: 56 + bottomPad,
+                height: 60 + bottomPad,
                 paddingBottom: bottomPad,
                 paddingTop: 6,
                 elevation: 8,
               },
+          tabBarItemStyle: {
+            paddingVertical: 2,
+          },
           tabBarLabelStyle: {
             fontSize: 11,
             fontWeight: "700",
+            lineHeight: 14,
           },
         }}
       >

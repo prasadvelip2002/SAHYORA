@@ -11,6 +11,7 @@ import {
   View,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
+import { StatusBar } from "expo-status-bar";
 import { addDays, format } from "date-fns";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -78,7 +79,7 @@ const HERO_VIDEOS = [
 ];
 
 const CURATED_STYLE_IMAGES = [
-  "https://images.unsplash.com/photo-1544551763-46a013bb70d5?auto=format&fit=crop&w=700&q=80",
+  "https://images.unsplash.com/photo-1510312305653-8ed496efae75?auto=format&fit=crop&w=700&q=80",
   "https://images.unsplash.com/photo-1518780664697-55e3ad937233?auto=format&fit=crop&w=700&q=80",
   "https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?auto=format&fit=crop&w=700&q=80",
   "https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=700&q=80",
@@ -203,7 +204,7 @@ export default function HomeScreen() {
   return (
     <ScrollView
       style={styles.screen}
-      contentContainerStyle={{ paddingBottom: 48 }}
+      contentContainerStyle={{ paddingBottom: 40 }}
       showsVerticalScrollIndicator={false}
       refreshControl={
         <RefreshControl
@@ -216,6 +217,7 @@ export default function HomeScreen() {
         />
       }
     >
+      <StatusBar style="dark" />
       {/* Mobile Header Bar (only shown when desktop WebTopNav is hidden) */}
       {!isWideWeb && (
         <View style={[styles.mobileHeader, { paddingTop: insets.top + 8 }]}>
@@ -271,9 +273,11 @@ export default function HomeScreen() {
           {/* Centered Editorial Content */}
           <View style={styles.heroCenter}>
             <View style={styles.storyBadge}>
-              <Sparkles size={11} color={Theme.colors.amberGold} />
-              <Text style={styles.storyBadgeText}>
-                {t.home.heroBadge.replace(/^✦\s*/, "")}
+              <Sparkles size={10} color={Theme.colors.amberGold} />
+              <Text style={styles.storyBadgeText} numberOfLines={1}>
+                {isTablet
+                  ? t.home.heroBadge.replace(/^✦\s*/, "")
+                  : "JOIDA & THE WESTERN GHATS"}
               </Text>
             </View>
 
@@ -284,30 +288,32 @@ export default function HomeScreen() {
               {t.home.heroHeadline2}
             </Text>
 
-            <Text style={styles.heroSub}>{t.home.heroSubtitle}</Text>
+            <Text style={[styles.heroSub, !isTablet && styles.heroSubMobile]} numberOfLines={isTablet ? undefined : 2}>
+              {t.home.heroSubtitle}
+            </Text>
 
             {/* Primary Dual CTAs */}
             <View style={styles.heroCtas}>
               <Pressable
                 onPress={() => router.push("/(tabs)/explore")}
-                style={styles.ctaPrimary}
+                style={[styles.ctaPrimary, !isTablet && styles.ctaCompact]}
               >
-                <Text style={styles.ctaPrimaryText}>
-                  {isKn ? "ತಾಣಗಳನ್ನು ಅನ್ವೇಷಿಸಿ" : "Explore Sanctuaries"}
+                <Text style={[styles.ctaPrimaryText, !isTablet && { fontSize: 11.5 }]}>
+                  {isKn ? "ಅನ್ವೇಷಿಸಿ" : isTablet ? "Explore Sanctuaries" : "Explore Stays"}
                 </Text>
-                <ArrowRight size={14} color={Theme.colors.forestDeep} />
+                <ArrowRight size={13} color={Theme.colors.forestDeep} />
               </Pressable>
 
               <Pressable
                 onPress={() =>
                   router.push({ pathname: "/(tabs)/explore", params: { destination: "dandeli" } })
                 }
-                style={styles.ctaSecondary}
+                style={[styles.ctaSecondary, !isTablet && styles.ctaCompact]}
               >
-                <Text style={styles.ctaSecondaryText}>
-                  {isKn ? "ಚಟುವಟಿಕೆಗಳು" : "Sanctuary Activities"}
+                <Text style={[styles.ctaSecondaryText, !isTablet && { fontSize: 11.5 }]}>
+                  {isKn ? "ಚಟುವಟಿಕೆಗಳು" : isTablet ? "Sanctuary Activities" : "Activities"}
                 </Text>
-                <ArrowUpRight size={14} color={Theme.colors.white} />
+                <ArrowUpRight size={13} color={Theme.colors.white} />
               </Pressable>
             </View>
 
@@ -332,13 +338,13 @@ export default function HomeScreen() {
             {/* Floating White Search Capsule */}
             <View style={[styles.searchCapsule, isTablet && styles.searchCapsuleWide]}>
               <View style={styles.searchField}>
-                <Text style={styles.searchFieldLabel}>DESTINATION</Text>
+                {isTablet && <Text style={styles.searchFieldLabel}>DESTINATION</Text>}
                 <View style={styles.searchInputRow}>
-                  <MapPin size={14} color={Theme.colors.forestEvergreen} />
+                  <MapPin size={15} color={Theme.colors.forestEvergreen} />
                   <TextInput
                     value={searchQuery}
                     onChangeText={setSearchQuery}
-                    placeholder="Destination or PIN..."
+                    placeholder={isTablet ? "Destination or PIN..." : "Search Joida, Sirsi, PIN..."}
                     placeholderTextColor={Theme.colors.slateMuted}
                     style={styles.searchInput}
                     returnKeyType="search"
@@ -386,9 +392,12 @@ export default function HomeScreen() {
                 </>
               )}
 
-              <Pressable onPress={handleDiscover} style={styles.discoverBtn}>
-                <Search size={14} color={Theme.colors.white} />
-                <Text style={styles.discoverBtnText}>DISCOVER STAYS</Text>
+              <Pressable
+                onPress={handleDiscover}
+                style={isTablet ? styles.discoverBtn : styles.discoverIconBtn}
+              >
+                <Search size={15} color={Theme.colors.white} />
+                {isTablet && <Text style={styles.discoverBtnText}>DISCOVER STAYS</Text>}
               </Pressable>
             </View>
           </View>
@@ -417,58 +426,74 @@ export default function HomeScreen() {
 
       {/* 2. FOUR-PILLAR VALUE PROPOSITION WHITE CARD */}
       <View style={[containerStyle, styles.sectionPad]}>
-        <View style={[styles.pillarsCard, isTablet && styles.pillarsCardRow]}>
-          <View style={styles.pillarCol}>
+        <View style={[styles.pillarsCard, isTablet ? styles.pillarsCardRow : styles.pillarsCardGrid]}>
+          <View style={[isTablet ? styles.pillarCol : styles.pillarColMobile]}>
             <View style={styles.pillarIcon}>
-              <ShieldCheck size={16} color={Theme.colors.forestDeep} />
+              <ShieldCheck size={15} color={Theme.colors.forestDeep} />
             </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.pillarTitle}>{t.home.pillars.vettedTitle}</Text>
-              <Text style={styles.pillarDesc}>{t.home.pillars.vettedDesc}</Text>
+            <View style={isTablet ? { flex: 1 } : undefined}>
+              <Text style={[styles.pillarTitle, !isTablet && styles.pillarTitleMobile]}>
+                {t.home.pillars.vettedTitle}
+              </Text>
+              <Text style={[styles.pillarDesc, !isTablet && styles.pillarDescMobile]} numberOfLines={isTablet ? undefined : 3}>
+                {t.home.pillars.vettedDesc}
+              </Text>
             </View>
           </View>
 
-          <View style={styles.pillarCol}>
+          <View style={[isTablet ? styles.pillarCol : styles.pillarColMobile]}>
             <View style={styles.pillarIcon}>
-              <Lock size={16} color={Theme.colors.forestDeep} />
+              <Lock size={15} color={Theme.colors.forestDeep} />
             </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.pillarTitle}>{t.home.pillars.dateLockTitle}</Text>
-              <Text style={styles.pillarDesc}>{t.home.pillars.dateLockDesc}</Text>
+            <View style={isTablet ? { flex: 1 } : undefined}>
+              <Text style={[styles.pillarTitle, !isTablet && styles.pillarTitleMobile]}>
+                {t.home.pillars.dateLockTitle}
+              </Text>
+              <Text style={[styles.pillarDesc, !isTablet && styles.pillarDescMobile]} numberOfLines={isTablet ? undefined : 3}>
+                {t.home.pillars.dateLockDesc}
+              </Text>
             </View>
           </View>
 
-          <View style={styles.pillarCol}>
+          <View style={[isTablet ? styles.pillarCol : styles.pillarColMobile]}>
             <View style={styles.pillarIcon}>
-              <Award size={16} color={Theme.colors.forestDeep} />
+              <Award size={15} color={Theme.colors.forestDeep} />
             </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.pillarTitle}>{t.home.pillars.directHostTitle}</Text>
-              <Text style={styles.pillarDesc}>{t.home.pillars.directHostDesc}</Text>
+            <View style={isTablet ? { flex: 1 } : undefined}>
+              <Text style={[styles.pillarTitle, !isTablet && styles.pillarTitleMobile]}>
+                {t.home.pillars.directHostTitle}
+              </Text>
+              <Text style={[styles.pillarDesc, !isTablet && styles.pillarDescMobile]} numberOfLines={isTablet ? undefined : 3}>
+                {t.home.pillars.directHostDesc}
+              </Text>
             </View>
           </View>
 
-          <View style={[styles.pillarCol, styles.pillarHighlight]}>
+          <View style={[isTablet ? styles.pillarCol : styles.pillarColMobile, styles.pillarHighlight]}>
             <View style={styles.pillarIconDark}>
-              <Sparkles size={16} color={Theme.colors.mintFresh} />
+              <Sparkles size={15} color={Theme.colors.mintFresh} />
             </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.pillarTitle}>{t.home.pillars.transparentPricingTitle}</Text>
-              <Text style={styles.pillarDesc}>{t.home.pillars.transparentPricingDesc}</Text>
+            <View style={isTablet ? { flex: 1 } : undefined}>
+              <Text style={[styles.pillarTitle, !isTablet && styles.pillarTitleMobile]}>
+                {t.home.pillars.transparentPricingTitle}
+              </Text>
+              <Text style={[styles.pillarDesc, !isTablet && styles.pillarDescMobile]} numberOfLines={isTablet ? undefined : 3}>
+                {t.home.pillars.transparentPricingDesc}
+              </Text>
             </View>
           </View>
         </View>
       </View>
 
       {/* 3. TOUR CATEGORIES (Centered Editorial Header + Fan Showcase on Desktop / Snap Track on Mobile) */}
-      <View style={[containerStyle, styles.tourSection]}>
-        <Text style={styles.tourEyebrow}>
+      <View style={[containerStyle, styles.tourSection, !isTablet && { marginTop: 24 }]}>
+        <Text style={[styles.tourEyebrow, !isTablet && { fontSize: 14 }]}>
           {isKn ? "ನಿಮಗಾಗಿ ವಿಶೇಷ ತಾಣಗಳು" : "Wonderful Place For You"}
         </Text>
-        <Text style={styles.tourTitle}>
+        <Text style={[styles.tourTitle, !isTablet && { fontSize: 25 }]}>
           {isKn ? "ಪ್ರವಾಸ ವಿಭಾಗಗಳು" : "Tour Categories"}
         </Text>
-        <View style={styles.titleRule} />
+        <View style={[styles.titleRule, !isTablet && { marginBottom: 12 }]} />
 
         <ScrollView
           horizontal
@@ -504,7 +529,7 @@ export default function HomeScreen() {
                     params: { category: cat.slug || "all" },
                   });
                 }}
-                style={[styles.tourCard, fanStyle]}
+                style={[styles.tourCard, !isTablet && styles.tourCardMobile, fanStyle]}
               >
                 <Image source={{ uri: img }} style={StyleSheet.absoluteFill} />
                 <LinearGradient
@@ -513,16 +538,18 @@ export default function HomeScreen() {
                 />
                 <View style={styles.tourTopRow}>
                   <View style={styles.tourBadge}>
-                    <Text style={styles.tourBadgeText}>{cat.badge}</Text>
+                    <Text style={[styles.tourBadgeText, !isTablet && { fontSize: 8.5 }]}>{cat.badge}</Text>
                   </View>
                   <View style={styles.tourIconCircle}>
-                    <Icon size={14} color={Theme.colors.white} />
+                    <Icon size={13} color={Theme.colors.white} />
                   </View>
                 </View>
 
                 <View>
-                  <Text style={styles.tourCardTitle}>{cat.title}</Text>
-                  <Text style={styles.tourCardSub} numberOfLines={2}>
+                  <Text style={[styles.tourCardTitle, !isTablet && { fontSize: 16 }]} numberOfLines={2}>
+                    {cat.title}
+                  </Text>
+                  <Text style={[styles.tourCardSub, !isTablet && { fontSize: 10.5 }]} numberOfLines={2}>
                     {cat.subtitle}
                   </Text>
                   <View style={styles.readMoreRow}>
@@ -554,7 +581,9 @@ export default function HomeScreen() {
         </View>
 
         <View style={[styles.featuredHeaderRow, isTablet && styles.featuredHeaderRowWide]}>
-          <Text style={styles.featuredHeading}>{t.home.featuredSection.title}</Text>
+          <Text style={[styles.featuredHeading, !isTablet && { fontSize: 22 }]}>
+            {t.home.featuredSection.title}
+          </Text>
 
           <ScrollView
             horizontal
@@ -791,11 +820,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
   },
   videoHeroCard: {
-    minHeight: 470,
-    borderRadius: 28,
+    minHeight: 330,
+    borderRadius: 24,
     overflow: "hidden",
     backgroundColor: Theme.colors.forestMidnight,
-    padding: 18,
+    padding: 14,
     justifyContent: "space-between",
     borderWidth: 1,
     borderColor: Theme.colors.sageBorder,
@@ -839,33 +868,33 @@ const styles = StyleSheet.create({
   },
   heroCenter: {
     alignItems: "center",
-    paddingVertical: 14,
+    paddingVertical: 10,
     zIndex: 10,
   },
   storyBadge: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
+    gap: 5,
     backgroundColor: "rgba(10, 27, 20, 0.55)",
     borderWidth: 1,
     borderColor: "rgba(255,255,255,0.18)",
-    paddingHorizontal: 12,
-    paddingVertical: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
     borderRadius: 999,
-    marginBottom: 14,
+    marginBottom: 8,
   },
   storyBadgeText: {
-    fontSize: 9.5,
+    fontSize: 9,
     fontWeight: "800",
-    letterSpacing: 0.9,
+    letterSpacing: 0.7,
     color: Theme.colors.white,
   },
   heroLine1: {
-    fontSize: 29,
+    fontSize: 22,
     fontWeight: "800",
     color: Theme.colors.white,
     textAlign: "center",
-    lineHeight: 34,
+    lineHeight: 26,
   },
   heroLine1Desktop: {
     fontSize: 52,
@@ -875,12 +904,12 @@ const styles = StyleSheet.create({
   heroLine2: {
     fontFamily: Theme.fonts.serif,
     fontStyle: "italic",
-    fontSize: 28,
+    fontSize: 22,
     fontWeight: "700",
     color: Theme.colors.mintFresh,
     textAlign: "center",
-    lineHeight: 34,
-    marginBottom: 10,
+    lineHeight: 27,
+    marginBottom: 6,
   },
   heroLine2Desktop: {
     fontSize: 50,
@@ -895,12 +924,17 @@ const styles = StyleSheet.create({
     maxWidth: 620,
     marginBottom: 18,
   },
+  heroSubMobile: {
+    fontSize: 11.5,
+    lineHeight: 16,
+    marginBottom: 12,
+  },
   heroCtas: {
     flexDirection: "row",
     flexWrap: "wrap",
     justifyContent: "center",
-    gap: 10,
-    marginBottom: 16,
+    gap: 8,
+    marginBottom: 12,
   },
   ctaPrimary: {
     flexDirection: "row",
@@ -910,6 +944,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     paddingVertical: 11,
     borderRadius: 999,
+  },
+  ctaCompact: {
+    paddingHorizontal: 13,
+    paddingVertical: 8,
   },
   ctaPrimaryText: {
     fontSize: 12.5,
@@ -962,16 +1000,25 @@ const styles = StyleSheet.create({
     width: "100%",
     maxWidth: 920,
     backgroundColor: Theme.colors.white,
-    borderRadius: 24,
-    padding: 10,
-    paddingLeft: 16,
+    borderRadius: 999,
+    paddingVertical: 5,
+    paddingLeft: 14,
+    paddingRight: 5,
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
+    gap: 8,
     shadowColor: "#000",
     shadowOpacity: 0.22,
     shadowRadius: 16,
     elevation: 8,
+  },
+  discoverIconBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: Theme.colors.forestDeep,
+    alignItems: "center",
+    justifyContent: "center",
   },
   searchCapsuleWide: {
     borderRadius: 999,
@@ -1098,6 +1145,13 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     padding: 18,
   },
+  pillarsCardGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "space-between",
+    padding: 10,
+    gap: 8,
+  },
   pillarCol: {
     flex: 1,
     flexDirection: "row",
@@ -1105,6 +1159,23 @@ const styles = StyleSheet.create({
     gap: 10,
     padding: 10,
     borderRadius: 16,
+  },
+  pillarColMobile: {
+    width: "48%",
+    flexDirection: "column",
+    alignItems: "flex-start",
+    gap: 6,
+    padding: 10,
+    backgroundColor: Theme.colors.warmIvory,
+    borderRadius: 14,
+  },
+  pillarTitleMobile: {
+    fontSize: 13,
+    marginBottom: 2,
+  },
+  pillarDescMobile: {
+    fontSize: 10.5,
+    lineHeight: 14,
   },
   pillarHighlight: {
     backgroundColor: Theme.colors.warmIvory,
@@ -1190,6 +1261,12 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.18,
     shadowRadius: 14,
     elevation: 5,
+  },
+  tourCardMobile: {
+    width: 170,
+    height: 222,
+    borderRadius: 20,
+    padding: 12,
   },
   tourTopRow: {
     flexDirection: "row",
