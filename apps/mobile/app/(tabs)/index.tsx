@@ -102,7 +102,9 @@ export default function HomeScreen() {
         <View style={styles.heroCopy}>
           <View style={styles.heroBadge}>
             <Sparkles size={12} color={Theme.colors.forestDeep} />
-            <Text style={styles.heroBadgeText}>{t.home.heroBadge}</Text>
+            <Text style={styles.heroBadgeText}>
+              {t.home.heroBadge.replace(/^✦\s*/, "")}
+            </Text>
           </View>
 
           <Text style={styles.heroTitle}>
@@ -130,7 +132,7 @@ export default function HomeScreen() {
 
       {/* Quick Category Pills */}
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Browse by Stay Style</Text>
+        <Text style={[styles.sectionTitle, styles.sectionTitlePadded]}>Browse by Stay Style</Text>
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -307,14 +309,15 @@ const styles = StyleSheet.create({
     alignSelf: "flex-start",
     backgroundColor: Theme.colors.mintFresh,
     paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: Theme.radius.full,
+    paddingVertical: 5,
+    borderRadius: 12,
     marginBottom: 10,
   },
   heroBadgeText: {
-    fontSize: 11,
+    fontSize: 10.5,
     fontWeight: "800",
     color: Theme.colors.forestDeep,
+    flexShrink: 1,
   },
   heroTitle: {
     fontSize: 24,
@@ -373,6 +376,8 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: "800",
     color: Theme.colors.charcoal,
+  },
+  sectionTitlePadded: {
     paddingHorizontal: 18,
     marginBottom: 10,
   },

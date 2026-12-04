@@ -5,7 +5,8 @@ import { Theme } from "../../src/constants/theme";
 import { useLanguage } from "../../src/context/LanguageContext";
 
 export default function TabLayout() {
-  const { t } = useLanguage();
+  const { language } = useLanguage();
+  const isKn = language === "kn";
 
   return (
     <Tabs
@@ -29,35 +30,35 @@ export default function TabLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: t.nav.home,
+          title: isKn ? "ಮುಖಪುಟ" : "Home",
           tabBarIcon: ({ color, size }) => <Compass size={size} color={color} />,
         }}
       />
       <Tabs.Screen
         name="explore"
         options={{
-          title: t.nav.explore,
+          title: isKn ? "ಹುಡುಕಿ" : "Explore",
           tabBarIcon: ({ color, size }) => <Search size={size} color={color} />,
         }}
       />
       <Tabs.Screen
         name="trips"
         options={{
-          title: t.nav.myBookings,
+          title: isKn ? "ಬುಕಿಂಗ್" : "Trips",
           tabBarIcon: ({ color, size }) => <Briefcase size={size} color={color} />,
         }}
       />
       <Tabs.Screen
         name="saved"
         options={{
-          title: t.nav.savedStays,
+          title: isKn ? "ಉಳಿಸಿದ" : "Saved",
           tabBarIcon: ({ color, size }) => <Heart size={size} color={color} />,
         }}
       />
       <Tabs.Screen
         name="profile"
         options={{
-          title: t.nav.profile,
+          title: isKn ? "ಪ್ರೊಫೈಲ್" : "Profile",
           tabBarIcon: ({ color, size }) => <User size={size} color={color} />,
         }}
       />
