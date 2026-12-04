@@ -11,13 +11,41 @@ import {
 } from "react-native";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Bell, Compass, Globe, Leaf, MapPin, Search, ShieldCheck, Sparkles } from "lucide-react-native";
+import {
+  Bell,
+  Compass,
+  Globe,
+  Home as HomeIcon,
+  Leaf,
+  MapPin,
+  Search,
+  ShieldCheck,
+  Sparkles,
+  Tent,
+  TreePine,
+  Waves,
+  Zap,
+} from "lucide-react-native";
 import { Theme } from "../../src/constants/theme";
 import { useAuth } from "../../src/context/AuthContext";
 import { useLanguage } from "../../src/context/LanguageContext";
 import { getCategories, getDestinations, searchProperties } from "../../src/lib/api";
 import { Category, Destination, PropertySummary } from "../../src/types";
 import { PropertyCard } from "../../src/components/PropertyCard";
+
+function renderCategoryIcon(iconName: string) {
+  const color = Theme.colors.forestDeep;
+  switch (iconName) {
+    case "Waves":
+      return <Waves size={18} color={color} />;
+    case "TreePine":
+      return <TreePine size={18} color={color} />;
+    case "Tent":
+      return <Tent size={18} color={color} />;
+    default:
+      return <HomeIcon size={18} color={color} />;
+  }
+}
 
 export default function HomeScreen() {
   const router = useRouter();
@@ -58,7 +86,8 @@ export default function HomeScreen() {
   return (
     <ScrollView
       style={styles.screen}
-      contentContainerStyle={{ paddingBottom: 28 }}
+      contentContainerStyle={{ paddingBottom: 32 }}
+      showsVerticalScrollIndicator={false}
       refreshControl={
         <RefreshControl
           refreshing={refreshing}
@@ -70,7 +99,7 @@ export default function HomeScreen() {
         />
       }
     >
-      {/* Top Forest Header */}
+      {/* Hero Banner */}
       <View style={[styles.hero, { paddingTop: insets.top + 14 }]}>
         <View style={styles.topBar}>
           <View style={styles.brandRow}>
@@ -85,7 +114,7 @@ export default function HomeScreen() {
 
           <View style={styles.headerActions}>
             <Pressable onPress={toggleLang} style={styles.langPill}>
-              <Globe size={14} color={Theme.colors.mintFresh} />
+              <Globe size={13} color={Theme.colors.mintFresh} />
               <Text style={styles.langText}>{language === "en" ? "EN" : "ಕನ್ನಡ"}</Text>
             </Pressable>
 
@@ -94,21 +123,19 @@ export default function HomeScreen() {
               style={styles.iconCircle}
               hitSlop={8}
             >
-              <Bell size={18} color={Theme.colors.white} />
+              <Bell size={17} color={Theme.colors.white} />
             </Pressable>
           </View>
         </View>
 
         <View style={styles.heroCopy}>
           <View style={styles.heroBadge}>
-            <Sparkles size={12} color={Theme.colors.forestDeep} />
-            <Text style={styles.heroBadgeText}>
-              {t.home.heroBadge.replace(/^✦\s*/, "")}
-            </Text>
+            <Sparkles size={11} color={Theme.colors.mintFresh} />
+            <Text style={styles.heroBadgeText}>JOIDA & THE WESTERN GHATS</Text>
           </View>
 
           <Text style={styles.heroTitle}>
-            {user ? `Namaste, ${user.fullName.split(" ")[0]}. ` : ""}
+            {user ? `Namaste, ${user.fullName.split(" ")[0]}.\n` : ""}
             {t.home.heroHeadline1} {t.home.heroHeadline2}
           </Text>
           <Text style={styles.heroSubtitle}>{t.home.heroSubtitle}</Text>
@@ -117,9 +144,11 @@ export default function HomeScreen() {
         {/* Search Launcher */}
         <Pressable
           onPress={() => router.push("/(tabs)/explore")}
-          style={styles.searchBar}
+          style={({ pressed }) => [styles.searchBar, pressed && { opacity: 0.95 }]}
         >
-          <Search size={18} color={Theme.colors.forestDeep} />
+          <View style={styles.searchIconBox}>
+            <Search size={17} color={Theme.colors.forestDeep} />
+          </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.searchTitle}>{t.searchWidget.destinationPlaceholder}</Text>
             <Text style={styles.searchHint}>Joida · Dandeli · Sirsi · Gokarna · Karwar</Text>
@@ -130,9 +159,32 @@ export default function HomeScreen() {
         </Pressable>
       </View>
 
-      {/* Quick Category Pills */}
+      {/* Highlights Strip */}
+      <View style={styles.trustStrip}>
+        <View style={styles.trustItem}>
+          <ShieldCheck size={15} color={Theme.colors.forestDeep} />
+          <Text style={styles.trustLabel}>Vetted Stays</Text>
+        </View>
+        <View style={styles.trustDivider} />
+        <View style={styles.trustItem}>
+          <Zap size={15} color={Theme.colors.forestDeep} />
+          <Text style={styles.trustLabel}>Instant Lock</Text>
+        </View>
+        <View style={styles.trustDivider} />
+        <View style={styles.trustItem}>
+          <Leaf size={15} color={Theme.colors.forestDeep} />
+          <Text style={styles.trustLabel}>Direct Host Price</Text>
+        </View>
+      </View>
+
+      {/* Stay Styles */}
       <View style={styles.section}>
-        <Text style={[styles.sectionTitle, styles.sectionTitlePadded]}>Browse by Stay Style</Text>
+        <View style={styles.sectionHeader}>
+          <View>
+            <Text style={styles.sectionTitle}>Browse by Stay Style</Text>
+            <Text style={styles.sectionSubtitle}>Curated architectural retreats in nature</Text>
+          </View>
+        </View>
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -144,10 +196,13 @@ export default function HomeScreen() {
               onPress={() =>
                 router.push({ pathname: "/(tabs)/explore", params: { category: cat.slug } })
               }
-              style={styles.catChip}
+              style={({ pressed }) => [styles.catCard, pressed && { opacity: 0.9 }]}
             >
-              <Text style={styles.catChipTitle}>{cat.name}</Text>
-              <Text style={styles.catChipCount}>{formatNumber(cat.propertiesCount)} stays</Text>
+              <View style={styles.catIconWrap}>{renderCategoryIcon(cat.iconName)}</View>
+              <View>
+                <Text style={styles.catChipTitle}>{cat.name}</Text>
+                <Text style={styles.catChipCount}>{formatNumber(cat.propertiesCount)} stays</Text>
+              </View>
             </Pressable>
           ))}
         </ScrollView>
@@ -156,9 +211,12 @@ export default function HomeScreen() {
       {/* Destinations Carousel */}
       <View style={styles.section}>
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Karnataka Nature Hubs</Text>
-          <Pressable onPress={() => router.push("/(tabs)/explore")}>
-            <Text style={styles.seeAll}>Explore all →</Text>
+          <View>
+            <Text style={styles.sectionTitle}>Karnataka Nature Hubs</Text>
+            <Text style={styles.sectionSubtitle}>Rainforests, rivers & coastal cliffs</Text>
+          </View>
+          <Pressable onPress={() => router.push("/(tabs)/explore")} style={styles.seeAllPill}>
+            <Text style={styles.seeAll}>Explore all</Text>
           </Pressable>
         </View>
 
@@ -173,18 +231,20 @@ export default function HomeScreen() {
               onPress={() =>
                 router.push({ pathname: "/destination/[slug]", params: { slug: dest.slug } })
               }
-              style={styles.destCard}
+              style={({ pressed }) => [styles.destCard, pressed && { opacity: 0.94 }]}
             >
               <Image source={{ uri: dest.imageUrl }} style={styles.destImg} />
-              <View style={styles.destOverlay}>
+              <View style={styles.destCountPill}>
+                <Text style={styles.destCountPillText}>
+                  {formatNumber(dest.propertiesCount)} stays
+                </Text>
+              </View>
+              <View style={styles.destFloatingCard}>
                 <View style={styles.destLocRow}>
-                  <MapPin size={12} color={Theme.colors.mintFresh} />
+                  <MapPin size={11} color={Theme.colors.mintFresh} />
                   <Text style={styles.destDistrict}>{dest.district}</Text>
                 </View>
                 <Text style={styles.destName}>{dest.name}</Text>
-                <Text style={styles.destCount}>
-                  {formatNumber(dest.propertiesCount)} verified stays
-                </Text>
               </View>
             </Pressable>
           ))}
@@ -194,9 +254,12 @@ export default function HomeScreen() {
       {/* Featured Sanctuaries */}
       <View style={styles.section}>
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Handpicked Sanctuaries</Text>
-          <Pressable onPress={() => router.push("/(tabs)/explore")}>
-            <Text style={styles.seeAll}>View map →</Text>
+          <View>
+            <Text style={styles.sectionTitle}>Handpicked Sanctuaries</Text>
+            <Text style={styles.sectionSubtitle}>Top-rated eco-stays ready to book</Text>
+          </View>
+          <Pressable onPress={() => router.push("/(tabs)/explore")} style={styles.seeAllPill}>
+            <Text style={styles.seeAll}>View map</Text>
           </Pressable>
         </View>
 
@@ -219,7 +282,9 @@ export default function HomeScreen() {
 
       {/* Eco Promise Banner */}
       <View style={styles.promiseBox}>
-        <ShieldCheck size={22} color={Theme.colors.mintFresh} />
+        <View style={styles.promiseIconWrap}>
+          <ShieldCheck size={20} color={Theme.colors.forestDeep} />
+        </View>
         <View style={{ flex: 1 }}>
           <Text style={styles.promiseTitle}>{t.home.pillars.vettedTitle}</Text>
           <Text style={styles.promiseDesc}>{t.home.pillars.vettedDesc}</Text>
@@ -238,14 +303,14 @@ const styles = StyleSheet.create({
     backgroundColor: Theme.colors.forestDeep,
     paddingHorizontal: 18,
     paddingBottom: 24,
-    borderBottomLeftRadius: 26,
-    borderBottomRightRadius: 26,
+    borderBottomLeftRadius: 28,
+    borderBottomRightRadius: 28,
   },
   topBar: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 18,
+    marginBottom: 20,
   },
   brandRow: {
     flexDirection: "row",
@@ -253,38 +318,42 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   logoIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
+    width: 38,
+    height: 38,
+    borderRadius: 12,
     backgroundColor: Theme.colors.forestEvergreen,
     alignItems: "center",
     justifyContent: "center",
+    borderWidth: 1,
+    borderColor: "rgba(101, 230, 181, 0.28)",
   },
   brandName: {
     color: Theme.colors.white,
     fontSize: 18,
     fontWeight: "800",
-    letterSpacing: 1,
+    letterSpacing: 1.4,
   },
   brandSub: {
     color: Theme.colors.mintMuted,
     fontSize: 9,
     fontWeight: "700",
-    letterSpacing: 0.8,
+    letterSpacing: 0.9,
   },
   headerActions: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
+    gap: 8,
   },
   langPill: {
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
     backgroundColor: Theme.colors.forestEvergreen,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingHorizontal: 11,
+    paddingVertical: 7,
     borderRadius: Theme.radius.full,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.12)",
   },
   langText: {
     color: Theme.colors.white,
@@ -292,12 +361,14 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   iconCircle: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     backgroundColor: Theme.colors.forestEvergreen,
     alignItems: "center",
     justifyContent: "center",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.12)",
   },
   heroCopy: {
     marginBottom: 18,
@@ -307,42 +378,54 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 6,
     alignSelf: "flex-start",
-    backgroundColor: Theme.colors.mintFresh,
-    paddingHorizontal: 10,
+    backgroundColor: "rgba(101, 230, 181, 0.14)",
+    borderWidth: 1,
+    borderColor: "rgba(101, 230, 181, 0.35)",
+    paddingHorizontal: 11,
     paddingVertical: 5,
-    borderRadius: 12,
-    marginBottom: 10,
+    borderRadius: Theme.radius.full,
+    marginBottom: 12,
   },
   heroBadgeText: {
-    fontSize: 10.5,
+    fontSize: 10,
     fontWeight: "800",
-    color: Theme.colors.forestDeep,
-    flexShrink: 1,
+    letterSpacing: 0.9,
+    color: Theme.colors.mintFresh,
   },
   heroTitle: {
-    fontSize: 24,
+    fontSize: 26,
     fontWeight: "800",
     color: Theme.colors.white,
-    lineHeight: 30,
-    marginBottom: 6,
+    lineHeight: 33,
+    letterSpacing: -0.3,
+    marginBottom: 8,
   },
   heroSubtitle: {
-    fontSize: 13,
-    lineHeight: 19,
-    color: Theme.colors.mutedSage,
+    fontSize: 13.5,
+    lineHeight: 20,
+    color: Theme.colors.warmSand,
   },
   searchBar: {
     backgroundColor: Theme.colors.white,
-    borderRadius: Theme.radius.lg,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
+    borderRadius: 16,
+    padding: 10,
+    paddingLeft: 12,
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
+    gap: 11,
     shadowColor: "#000",
-    shadowOpacity: 0.14,
-    shadowRadius: 8,
-    elevation: 4,
+    shadowOpacity: 0.18,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 5,
+  },
+  searchIconBox: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: Theme.colors.mutedSage,
+    alignItems: "center",
+    justifyContent: "center",
   },
   searchTitle: {
     fontSize: 14,
@@ -352,18 +435,46 @@ const styles = StyleSheet.create({
   searchHint: {
     fontSize: 11,
     color: Theme.colors.slateMuted,
-    marginTop: 2,
+    marginTop: 1,
   },
   searchGo: {
-    width: 34,
-    height: 34,
+    width: 36,
+    height: 36,
     borderRadius: 10,
     backgroundColor: Theme.colors.mintFresh,
     alignItems: "center",
     justifyContent: "center",
   },
+  trustStrip: {
+    marginHorizontal: 18,
+    marginTop: 14,
+    backgroundColor: Theme.colors.white,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: Theme.colors.sageBorder,
+    paddingVertical: 11,
+    paddingHorizontal: 10,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-around",
+  },
+  trustItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+  },
+  trustLabel: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: Theme.colors.forestDeep,
+  },
+  trustDivider: {
+    width: 1,
+    height: 16,
+    backgroundColor: Theme.colors.sageBorder,
+  },
   section: {
-    marginTop: 22,
+    marginTop: 24,
   },
   sectionHeader: {
     flexDirection: "row",
@@ -373,61 +484,107 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   sectionTitle: {
-    fontSize: 18,
+    fontSize: 19,
     fontWeight: "800",
     color: Theme.colors.charcoal,
+    letterSpacing: -0.2,
   },
-  sectionTitlePadded: {
-    paddingHorizontal: 18,
-    marginBottom: 10,
+  sectionSubtitle: {
+    fontSize: 12,
+    color: Theme.colors.slateMuted,
+    marginTop: 2,
+  },
+  seeAllPill: {
+    backgroundColor: Theme.colors.mutedSage,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: Theme.radius.full,
   },
   seeAll: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: "700",
-    color: Theme.colors.forestEvergreen,
+    color: Theme.colors.forestDeep,
   },
   horizontalList: {
     paddingHorizontal: 18,
     gap: 12,
   },
-  catChip: {
+  catCard: {
     backgroundColor: Theme.colors.white,
     borderWidth: 1,
     borderColor: Theme.colors.sageBorder,
-    borderRadius: Theme.radius.md,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
+    borderRadius: 16,
+    padding: 12,
+    paddingRight: 16,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 11,
+    shadowColor: "#0E241A",
+    shadowOpacity: 0.04,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 1,
+  },
+  catIconWrap: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: Theme.colors.mutedSage,
+    alignItems: "center",
+    justifyContent: "center",
   },
   catChipTitle: {
-    fontSize: 13,
+    fontSize: 13.5,
     fontWeight: "700",
-    color: Theme.colors.forestDeep,
+    color: Theme.colors.charcoal,
   },
   catChipCount: {
-    fontSize: 11,
+    fontSize: 11.5,
     color: Theme.colors.slateMuted,
     marginTop: 2,
   },
   destCard: {
-    width: 170,
-    height: 210,
-    borderRadius: Theme.radius.lg,
+    width: 174,
+    height: 222,
+    borderRadius: 18,
     overflow: "hidden",
     backgroundColor: Theme.colors.forestDark,
     position: "relative",
+    shadowColor: "#0E241A",
+    shadowOpacity: 0.14,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 3,
   },
   destImg: {
     width: "100%",
     height: "100%",
-    opacity: 0.85,
   },
-  destOverlay: {
+  destCountPill: {
     position: "absolute",
-    bottom: 0,
-    left: 0,
-    right: 0,
-    padding: 12,
-    backgroundColor: "rgba(14, 36, 26, 0.72)",
+    top: 10,
+    left: 10,
+    backgroundColor: "rgba(255, 255, 255, 0.92)",
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: Theme.radius.full,
+  },
+  destCountPillText: {
+    fontSize: 10.5,
+    fontWeight: "800",
+    color: Theme.colors.forestDeep,
+  },
+  destFloatingCard: {
+    position: "absolute",
+    bottom: 10,
+    left: 10,
+    right: 10,
+    paddingHorizontal: 11,
+    paddingVertical: 9,
+    borderRadius: 13,
+    backgroundColor: "rgba(14, 36, 26, 0.84)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.14)",
   },
   destLocRow: {
     flexDirection: "row",
@@ -436,20 +593,16 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   destDistrict: {
-    fontSize: 10,
+    fontSize: 9.5,
     fontWeight: "700",
-    color: Theme.colors.mintMuted,
+    color: Theme.colors.mintFresh,
     textTransform: "uppercase",
+    letterSpacing: 0.5,
   },
   destName: {
     fontSize: 17,
     fontWeight: "800",
     color: Theme.colors.white,
-  },
-  destCount: {
-    fontSize: 11,
-    color: Theme.colors.warmSand,
-    marginTop: 2,
   },
   cardsColumn: {
     paddingHorizontal: 18,
@@ -458,21 +611,29 @@ const styles = StyleSheet.create({
     marginHorizontal: 18,
     marginTop: 8,
     backgroundColor: Theme.colors.forestDeep,
-    borderRadius: Theme.radius.lg,
+    borderRadius: 18,
     padding: 16,
     flexDirection: "row",
     gap: 12,
     alignItems: "flex-start",
   },
+  promiseIconWrap: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: Theme.colors.mintFresh,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   promiseTitle: {
     fontSize: 14,
-    fontWeight: "700",
+    fontWeight: "800",
     color: Theme.colors.white,
     marginBottom: 4,
   },
   promiseDesc: {
     fontSize: 12,
     lineHeight: 18,
-    color: Theme.colors.mutedSage,
+    color: Theme.colors.warmSand,
   },
 });

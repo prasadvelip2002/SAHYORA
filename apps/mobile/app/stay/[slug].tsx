@@ -14,6 +14,7 @@ import {
 } from "react-native";
 import { addDays, format } from "date-fns";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   Calendar,
   Check,
@@ -47,6 +48,7 @@ const { width: SCREEN_WIDTH } = Dimensions.get("window");
 export default function StayDetailScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const { formatPrice, formatNumber } = useLanguage();
   const { savedIds, toggleSaved } = useSaved();
@@ -232,7 +234,7 @@ export default function StayDetailScreen() {
         }}
       />
 
-      <ScrollView contentContainerStyle={{ paddingBottom: 110 }}>
+      <ScrollView contentContainerStyle={{ paddingBottom: 110 + insets.bottom }}>
         {/* Image Gallery */}
         <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false}>
           {property.images.map((img) => (
@@ -525,7 +527,7 @@ export default function StayDetailScreen() {
       </ScrollView>
 
       {/* Bottom Sticky Booking Bar */}
-      <View style={styles.bottomBar}>
+      <View style={[styles.bottomBar, { paddingBottom: Math.max(insets.bottom, 12) }]}>
         <View>
           <Text style={styles.bottomPrice}>
             {quote ? formatPrice(quote.totalPayable) : formatPrice(selectedUnit?.baseNightlyRate || 3500)}

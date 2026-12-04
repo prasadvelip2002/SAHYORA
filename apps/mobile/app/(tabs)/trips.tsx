@@ -55,8 +55,8 @@ export default function TripsScreen() {
   };
 
   return (
-    <View style={[styles.screen, { paddingTop: insets.top }]}>
-      <View style={styles.header}>
+    <View style={styles.screen}>
+      <View style={[styles.header, { paddingTop: insets.top + 14 }]}>
         <View>
           <Text style={styles.title}>{t.myBookings.title}</Text>
           <Text style={styles.subtitle}>Vouchers, check-in passes & stay status</Text>
@@ -109,7 +109,7 @@ export default function TripsScreen() {
                     source={{
                       uri:
                         item.primaryImageUrl ||
-                        "https://images.unsplash.com/photo-1544644181-1484b3fdfc62?auto=format&fit=crop&w=600&q=80",
+                        "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=600&q=80",
                     }}
                     style={styles.thumb}
                   />
@@ -175,7 +175,9 @@ const styles = StyleSheet.create({
   header: {
     backgroundColor: Theme.colors.forestDeep,
     paddingHorizontal: 18,
-    paddingVertical: 16,
+    paddingBottom: 16,
+    borderBottomLeftRadius: 20,
+    borderBottomRightRadius: 20,
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",

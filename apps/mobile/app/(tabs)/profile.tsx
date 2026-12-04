@@ -32,10 +32,11 @@ export default function ProfileScreen() {
 
   return (
     <ScrollView
-      style={[styles.screen, { paddingTop: insets.top }]}
+      style={styles.screen}
       contentContainerStyle={{ paddingBottom: 36 }}
+      showsVerticalScrollIndicator={false}
     >
-      <View style={styles.header}>
+      <View style={[styles.header, { paddingTop: insets.top + 18 }]}>
         <View style={styles.avatar}>
           <UserIcon size={28} color={Theme.colors.forestDeep} />
         </View>
@@ -155,7 +156,10 @@ const styles = StyleSheet.create({
   },
   header: {
     backgroundColor: Theme.colors.forestDeep,
-    padding: 20,
+    paddingHorizontal: 20,
+    paddingBottom: 22,
+    borderBottomLeftRadius: 24,
+    borderBottomRightRadius: 24,
     flexDirection: "row",
     alignItems: "center",
     gap: 14,

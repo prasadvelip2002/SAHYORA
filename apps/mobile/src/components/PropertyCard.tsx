@@ -23,7 +23,7 @@ export function PropertyCard({ property, onPress, compact = false }: PropertyCar
       style={({ pressed }) => [
         styles.card,
         compact && styles.cardCompact,
-        pressed && { opacity: 0.94, transform: [{ scale: 0.99 }] },
+        pressed && { opacity: 0.96, transform: [{ scale: 0.992 }] },
       ]}
     >
       <View style={[styles.imageWrap, compact && styles.imageWrapCompact]}>
@@ -31,7 +31,7 @@ export function PropertyCard({ property, onPress, compact = false }: PropertyCar
           source={{
             uri:
               property.primaryImageUrl ||
-              "https://images.unsplash.com/photo-1544644181-1484b3fdfc62?auto=format&fit=crop&w=1000&q=80",
+              "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1000&q=80",
           }}
           style={styles.image}
           resizeMode="cover"
@@ -40,8 +40,8 @@ export function PropertyCard({ property, onPress, compact = false }: PropertyCar
         <View style={styles.topOverlay}>
           {property.isInstantBookable ? (
             <View style={styles.instantBadge}>
-              <Zap size={12} color={Theme.colors.forestDeep} fill={Theme.colors.mintFresh} />
-              <Text style={styles.instantText}>Instant</Text>
+              <Zap size={11} color={Theme.colors.forestDeep} fill={Theme.colors.mintFresh} />
+              <Text style={styles.instantText}>INSTANT BOOK</Text>
             </View>
           ) : (
             <View style={styles.categoryPill}>
@@ -55,37 +55,43 @@ export function PropertyCard({ property, onPress, compact = false }: PropertyCar
               toggleSaved(property);
             }}
             hitSlop={10}
-            style={styles.heartBtn}
+            style={[styles.heartBtn, isSaved && styles.heartBtnSaved]}
           >
             <Heart
-              size={18}
+              size={17}
               color={isSaved ? Theme.colors.danger : Theme.colors.white}
-              fill={isSaved ? Theme.colors.danger : "rgba(14,36,26,0.45)"}
+              fill={isSaved ? Theme.colors.danger : "transparent"}
             />
           </Pressable>
         </View>
 
-        {property.distanceKm !== undefined && (
-          <View style={styles.distanceBadge}>
-            <Text style={styles.distanceText}>{formatNumber(property.distanceKm)} km away</Text>
+        <View style={styles.bottomOverlay}>
+          {property.distanceKm !== undefined ? (
+            <View style={styles.distanceBadge}>
+              <Text style={styles.distanceText}>{formatNumber(property.distanceKm)} km away</Text>
+            </View>
+          ) : (
+            <View />
+          )}
+
+          <View style={styles.floatingRating}>
+            <Star size={12} color={Theme.colors.amberGold} fill={Theme.colors.amberGold} />
+            <Text style={styles.floatingRatingText}>
+              {formatNumber(property.averageRating.toFixed(1))}
+            </Text>
+            <Text style={styles.floatingReviewCount}>
+              ({formatNumber(property.reviewCount)})
+            </Text>
           </View>
-        )}
+        </View>
       </View>
 
       <View style={styles.body}>
-        <View style={styles.headerRow}>
-          <View style={styles.locationRow}>
-            <MapPin size={13} color={Theme.colors.forestEvergreen} />
-            <Text style={styles.locationText} numberOfLines={1}>
-              {property.destinationName} · {property.categoryName}
-            </Text>
-          </View>
-          <View style={styles.ratingRow}>
-            <Star size={13} color={Theme.colors.amberGold} fill={Theme.colors.amberGold} />
-            <Text style={styles.ratingText}>
-              {formatNumber(property.averageRating.toFixed(1))} ({formatNumber(property.reviewCount)})
-            </Text>
-          </View>
+        <View style={styles.locationRow}>
+          <MapPin size={12} color={Theme.colors.forestEvergreen} />
+          <Text style={styles.locationText} numberOfLines={1}>
+            {property.destinationName.toUpperCase()} · {property.categoryName.toUpperCase()}
+          </Text>
         </View>
 
         <Text style={styles.title} numberOfLines={1}>
@@ -113,7 +119,10 @@ export function PropertyCard({ property, onPress, compact = false }: PropertyCar
             <Text style={styles.price}>{formatPrice(property.startingPrice)}</Text>
             <Text style={styles.perNight}> / night</Text>
           </View>
-          <Text style={styles.viewCta}>Explore →</Text>
+
+          <View style={styles.viewPill}>
+            <Text style={styles.viewCta}>View Stay</Text>
+          </View>
         </View>
       </View>
     </Pressable>
@@ -123,16 +132,16 @@ export function PropertyCard({ property, onPress, compact = false }: PropertyCar
 const styles = StyleSheet.create({
   card: {
     backgroundColor: Theme.colors.white,
-    borderRadius: Theme.radius.lg,
+    borderRadius: 18,
     borderWidth: 1,
     borderColor: Theme.colors.sageBorder,
     overflow: "hidden",
     marginBottom: 16,
     shadowColor: "#0E241A",
-    shadowOpacity: 0.06,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 2,
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 5 },
+    elevation: 3,
   },
   cardCompact: {
     width: 268,
@@ -140,12 +149,12 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   imageWrap: {
-    height: 196,
+    height: 204,
     backgroundColor: Theme.colors.mutedSage,
     position: "relative",
   },
   imageWrapCompact: {
-    height: 160,
+    height: 164,
   },
   image: {
     width: "100%",
@@ -164,18 +173,19 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    backgroundColor: Theme.colors.mintFresh,
+    backgroundColor: "rgba(101, 230, 181, 0.95)",
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: Theme.radius.full,
   },
   instantText: {
-    fontSize: 11,
-    fontWeight: "700",
+    fontSize: 10,
+    fontWeight: "800",
+    letterSpacing: 0.4,
     color: Theme.colors.forestDeep,
   },
   categoryPill: {
-    backgroundColor: "rgba(23,61,50,0.82)",
+    backgroundColor: "rgba(14, 36, 26, 0.78)",
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: Theme.radius.full,
@@ -186,62 +196,74 @@ const styles = StyleSheet.create({
     color: Theme.colors.white,
   },
   heartBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: "rgba(14,36,26,0.35)",
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: "rgba(14, 36, 26, 0.45)",
     alignItems: "center",
     justifyContent: "center",
   },
-  distanceBadge: {
+  heartBtnSaved: {
+    backgroundColor: "rgba(255, 255, 255, 0.95)",
+  },
+  bottomOverlay: {
     position: "absolute",
     bottom: 10,
     left: 12,
-    backgroundColor: "rgba(23,61,50,0.88)",
-    paddingHorizontal: 9,
+    right: 12,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  distanceBadge: {
+    backgroundColor: "rgba(14, 36, 26, 0.85)",
+    paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: Theme.radius.full,
   },
   distanceText: {
     fontSize: 11,
-    fontWeight: "600",
+    fontWeight: "700",
     color: Theme.colors.mintMuted,
   },
-  body: {
-    padding: 14,
-  },
-  headerRow: {
+  floatingRating: {
     flexDirection: "row",
-    justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 6,
-    gap: 8,
+    gap: 4,
+    backgroundColor: "rgba(255, 255, 255, 0.95)",
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: Theme.radius.full,
+  },
+  floatingRatingText: {
+    fontSize: 12,
+    fontWeight: "800",
+    color: Theme.colors.charcoal,
+  },
+  floatingReviewCount: {
+    fontSize: 11,
+    fontWeight: "500",
+    color: Theme.colors.slateMuted,
+  },
+  body: {
+    padding: 15,
   },
   locationRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    flex: 1,
+    marginBottom: 5,
   },
   locationText: {
-    fontSize: 12,
-    fontWeight: "600",
+    fontSize: 10.5,
+    fontWeight: "800",
+    letterSpacing: 0.6,
     color: Theme.colors.forestEvergreen,
     flex: 1,
   },
-  ratingRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-  },
-  ratingText: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: Theme.colors.charcoal,
-  },
   title: {
     fontSize: 17,
-    fontWeight: "700",
+    fontWeight: "800",
     color: Theme.colors.charcoal,
     marginBottom: 4,
   },
@@ -258,14 +280,16 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   amenityChip: {
-    backgroundColor: Theme.colors.mutedSage,
-    paddingHorizontal: 8,
+    backgroundColor: Theme.colors.warmIvory,
+    borderWidth: 1,
+    borderColor: Theme.colors.warmSand,
+    paddingHorizontal: 9,
     paddingVertical: 4,
     borderRadius: Theme.radius.sm,
   },
   amenityText: {
     fontSize: 11,
-    fontWeight: "500",
+    fontWeight: "600",
     color: Theme.colors.forestDeep,
   },
   footerRow: {
@@ -274,24 +298,31 @@ const styles = StyleSheet.create({
     alignItems: "center",
     borderTopWidth: 1,
     borderTopColor: Theme.colors.sandLight,
-    paddingTop: 10,
+    paddingTop: 11,
   },
   priceGroup: {
     flexDirection: "row",
     alignItems: "baseline",
   },
   price: {
-    fontSize: 18,
+    fontSize: 19,
     fontWeight: "800",
     color: Theme.colors.forestDeep,
   },
   perNight: {
     fontSize: 12,
+    fontWeight: "500",
     color: Theme.colors.slateMuted,
   },
+  viewPill: {
+    backgroundColor: Theme.colors.forestDeep,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: Theme.radius.md,
+  },
   viewCta: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: Theme.colors.forestEvergreen,
+    fontSize: 12,
+    fontWeight: "800",
+    color: Theme.colors.mintFresh,
   },
 });

@@ -15,8 +15,8 @@ export default function SavedScreen() {
   const { savedProperties, isLoading, refreshSaved } = useSaved();
 
   return (
-    <View style={[styles.screen, { paddingTop: insets.top }]}>
-      <View style={styles.header}>
+    <View style={styles.screen}>
+      <View style={[styles.header, { paddingTop: insets.top + 14 }]}>
         <Text style={styles.title}>{t.savedPage.title}</Text>
         <Text style={styles.subtitle}>
           {t.savedPage.countSubtitle(savedProperties.length)}
@@ -67,7 +67,9 @@ const styles = StyleSheet.create({
   header: {
     backgroundColor: Theme.colors.forestDeep,
     paddingHorizontal: 18,
-    paddingVertical: 16,
+    paddingBottom: 16,
+    borderBottomLeftRadius: 20,
+    borderBottomRightRadius: 20,
   },
   title: {
     fontSize: 20,

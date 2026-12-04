@@ -13,7 +13,7 @@ import {
 import * as Location from "expo-location";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { List, Map as MapIcon, Navigation, Search, X } from "lucide-react-native";
+import { List, Map as MapIcon, Navigation, Search, SlidersHorizontal, X } from "lucide-react-native";
 import { Theme } from "../../src/constants/theme";
 import { searchProperties } from "../../src/lib/api";
 import { PropertySummary } from "../../src/types";
@@ -31,7 +31,7 @@ const DESTINATIONS = [
 ];
 
 const CATEGORIES = [
-  { slug: "all", label: "All Stays" },
+  { slug: "all", label: "All Styles" },
   { slug: "cottages", label: "Cottages" },
   { slug: "homestays", label: "Homestays" },
   { slug: "glamping", label: "Glamping" },
@@ -40,8 +40,8 @@ const CATEGORIES = [
 
 const SORTS = [
   { key: "rating", label: "Top Rated" },
-  { key: "price_asc", label: "Price: Low-High" },
-  { key: "price_desc", label: "Price: High-Low" },
+  { key: "price_asc", label: "Price ↑" },
+  { key: "price_desc", label: "Price ↓" },
   { key: "distance", label: "Nearest" },
 ];
 
@@ -55,6 +55,7 @@ export default function ExploreScreen() {
   const [destination, setDestination] = useState(params.destination || "all");
   const [category, setCategory] = useState(params.category || "all");
   const [sortBy, setSortBy] = useState("rating");
+  const [showFilters, setShowFilters] = useState(false);
   const [viewMode, setViewMode] = useState<"list" | "map">("list");
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [locating, setLocating] = useState(false);
@@ -112,41 +113,57 @@ export default function ExploreScreen() {
     }
   };
 
+  const activeFiltersCount = (category !== "all" ? 1 : 0) + (sortBy !== "rating" ? 1 : 0);
+
   return (
-    <View style={[styles.screen, { paddingTop: insets.top }]}>
-      {/* Search & Controls Header */}
-      <View style={styles.header}>
+    <View style={styles.screen}>
+      {/* Compact Forest Header */}
+      <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
         <View style={styles.searchRow}>
           <View style={styles.searchInputWrap}>
-            <Search size={17} color={Theme.colors.slateMuted} />
+            <Search size={16} color={Theme.colors.slateMuted} />
             <TextInput
               value={queryText}
               onChangeText={setQueryText}
-              placeholder="Search Joida, Sirsi, pincode (e.g. 581186)..."
+              placeholder="Search Joida, Sirsi, PIN..."
               placeholderTextColor={Theme.colors.slateMuted}
               style={styles.searchInput}
               returnKeyType="search"
             />
             {queryText.length > 0 && (
-              <Pressable onPress={() => setQueryText("")}>
-                <X size={16} color={Theme.colors.slateMuted} />
+              <Pressable onPress={() => setQueryText("")} hitSlop={8}>
+                <X size={15} color={Theme.colors.slateMuted} />
               </Pressable>
             )}
           </View>
 
-          <Pressable onPress={handleLocateMe} style={styles.gpsBtn} disabled={locating}>
+          <Pressable onPress={handleLocateMe} style={styles.iconBtn} disabled={locating}>
             {locating ? (
-              <ActivityIndicator size="small" color={Theme.colors.forestDeep} />
+              <ActivityIndicator size="small" color={Theme.colors.mintFresh} />
             ) : (
               <Navigation
-                size={18}
-                color={coords ? Theme.colors.forestDeep : Theme.colors.white}
+                size={17}
+                color={coords ? Theme.colors.mintFresh : Theme.colors.white}
               />
             )}
           </Pressable>
+
+          <Pressable
+            onPress={() => setShowFilters((v) => !v)}
+            style={[styles.iconBtn, (showFilters || activeFiltersCount > 0) && styles.iconBtnActive]}
+          >
+            <SlidersHorizontal
+              size={17}
+              color={
+                showFilters || activeFiltersCount > 0
+                  ? Theme.colors.forestDeep
+                  : Theme.colors.white
+              }
+            />
+          </Pressable>
         </View>
 
-        {/* Destinations Filter */}
+        {/* Destination Pills */}
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -165,89 +182,91 @@ export default function ExploreScreen() {
             );
           })}
         </ScrollView>
+      </View>
 
-        {/* Categories Filter */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.chipRow}
-        >
-          {CATEGORIES.map((c) => {
-            const active = category === c.slug;
-            return (
-              <Pressable
-                key={c.slug}
-                onPress={() => setCategory(c.slug)}
-                style={[styles.subChip, active && styles.subChipActive]}
-              >
-                <Text style={[styles.subChipText, active && styles.subChipTextActive]}>
-                  {c.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
+      {/* Expandable Category & Sort Panel */}
+      {showFilters && (
+        <View style={styles.filterDrawer}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.drawerRow}
+          >
+            {CATEGORIES.map((c) => {
+              const active = category === c.slug;
+              return (
+                <Pressable
+                  key={c.slug}
+                  onPress={() => setCategory(c.slug)}
+                  style={[styles.subChip, active && styles.subChipActive]}
+                >
+                  <Text style={[styles.subChipText, active && styles.subChipTextActive]}>
+                    {c.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
 
-        {/* Results Count + Sort + View Mode Toggle */}
-        <View style={styles.metaBar}>
-          <Text style={styles.countText}>
-            {formatNumber(properties.length)} sanctuaries found
-          </Text>
-
-          <View style={styles.viewToggle}>
-            <Pressable
-              onPress={() => setViewMode("list")}
-              style={[styles.toggleBtn, viewMode === "list" && styles.toggleBtnActive]}
-            >
-              <List
-                size={15}
-                color={viewMode === "list" ? Theme.colors.white : Theme.colors.forestDeep}
-              />
-              <Text
-                style={[styles.toggleText, viewMode === "list" && styles.toggleTextActive]}
-              >
-                List
-              </Text>
-            </Pressable>
-            <Pressable
-              onPress={() => setViewMode("map")}
-              style={[styles.toggleBtn, viewMode === "map" && styles.toggleBtnActive]}
-            >
-              <MapIcon
-                size={15}
-                color={viewMode === "map" ? Theme.colors.white : Theme.colors.forestDeep}
-              />
-              <Text style={[styles.toggleText, viewMode === "map" && styles.toggleTextActive]}>
-                Map
-              </Text>
-            </Pressable>
-          </View>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.drawerRow}
+          >
+            {SORTS.map((s) => {
+              const active = sortBy === s.key;
+              return (
+                <Pressable
+                  key={s.key}
+                  onPress={() => {
+                    if (s.key === "distance" && !coords) {
+                      handleLocateMe();
+                    } else {
+                      setSortBy(s.key);
+                    }
+                  }}
+                  style={[styles.sortPill, active && styles.sortPillActive]}
+                >
+                  <Text style={[styles.sortText, active && styles.sortTextActive]}>{s.label}</Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
         </View>
+      )}
 
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.sortRow}
-        >
-          {SORTS.map((s) => {
-            const active = sortBy === s.key;
-            return (
-              <Pressable
-                key={s.key}
-                onPress={() => {
-                  if (s.key === "distance" && !coords) {
-                    handleLocateMe();
-                  } else {
-                    setSortBy(s.key);
-                  }
-                }}
-                style={[styles.sortPill, active && styles.sortPillActive]}
-              >
-                <Text style={[styles.sortText, active && styles.sortTextActive]}>{s.label}</Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
+      {/* Slim Results + List/Map Bar */}
+      <View style={styles.metaBar}>
+        <Text style={styles.countText}>
+          {formatNumber(properties.length)} sanctuaries available
+        </Text>
+
+        <View style={styles.viewToggle}>
+          <Pressable
+            onPress={() => setViewMode("list")}
+            style={[styles.toggleBtn, viewMode === "list" && styles.toggleBtnActive]}
+          >
+            <List
+              size={14}
+              color={viewMode === "list" ? Theme.colors.white : Theme.colors.forestDeep}
+            />
+            <Text style={[styles.toggleText, viewMode === "list" && styles.toggleTextActive]}>
+              List
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={() => setViewMode("map")}
+            style={[styles.toggleBtn, viewMode === "map" && styles.toggleBtnActive]}
+          >
+            <MapIcon
+              size={14}
+              color={viewMode === "map" ? Theme.colors.white : Theme.colors.forestDeep}
+            />
+            <Text style={[styles.toggleText, viewMode === "map" && styles.toggleTextActive]}>
+              Map
+            </Text>
+          </Pressable>
+        </View>
       </View>
 
       {/* Main Content */}
@@ -257,7 +276,7 @@ export default function ExploreScreen() {
           <Text style={styles.loadingText}>Discovering Western Ghats stays...</Text>
         </View>
       ) : viewMode === "map" ? (
-        <View style={{ flex: 1, padding: 16 }}>
+        <View style={{ flex: 1, padding: 14 }}>
           <SanctuaryNativeMap
             properties={properties}
             height={520}
@@ -271,6 +290,7 @@ export default function ExploreScreen() {
           data={properties}
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.listContent}
+          showsVerticalScrollIndicator={false}
           renderItem={({ item }) => (
             <PropertyCard
               property={item}
@@ -309,16 +329,15 @@ const styles = StyleSheet.create({
     backgroundColor: Theme.colors.warmIvory,
   },
   header: {
-    backgroundColor: Theme.colors.white,
-    paddingTop: 10,
-    paddingBottom: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: Theme.colors.sageBorder,
+    backgroundColor: Theme.colors.forestDeep,
+    paddingBottom: 12,
+    borderBottomLeftRadius: 20,
+    borderBottomRightRadius: 20,
   },
   searchRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
+    gap: 8,
     paddingHorizontal: 16,
     marginBottom: 10,
   },
@@ -327,59 +346,70 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    backgroundColor: Theme.colors.warmIvory,
-    borderWidth: 1,
-    borderColor: Theme.colors.sageBorder,
-    borderRadius: Theme.radius.md,
+    backgroundColor: Theme.colors.white,
+    borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 9,
   },
   searchInput: {
     flex: 1,
-    fontSize: 14,
+    fontSize: 13.5,
     color: Theme.colors.charcoal,
   },
-  gpsBtn: {
-    width: 42,
-    height: 42,
-    borderRadius: Theme.radius.md,
-    backgroundColor: Theme.colors.forestDeep,
+  iconBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: Theme.colors.forestEvergreen,
     alignItems: "center",
     justifyContent: "center",
+  },
+  iconBtnActive: {
+    backgroundColor: Theme.colors.mintFresh,
   },
   chipRow: {
     paddingHorizontal: 16,
     gap: 8,
-    marginBottom: 8,
   },
   chip: {
-    paddingHorizontal: 14,
-    paddingVertical: 7,
+    paddingHorizontal: 13,
+    paddingVertical: 6,
     borderRadius: Theme.radius.full,
-    backgroundColor: Theme.colors.mutedSage,
+    backgroundColor: Theme.colors.forestEvergreen,
   },
   chipActive: {
-    backgroundColor: Theme.colors.forestDeep,
+    backgroundColor: Theme.colors.mintFresh,
   },
   chipText: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: Theme.colors.forestDeep,
+    fontSize: 12.5,
+    fontWeight: "700",
+    color: Theme.colors.white,
   },
   chipTextActive: {
-    color: Theme.colors.white,
+    color: Theme.colors.forestDeep,
+  },
+  filterDrawer: {
+    backgroundColor: Theme.colors.white,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: Theme.colors.sageBorder,
+    gap: 8,
+  },
+  drawerRow: {
+    paddingHorizontal: 16,
+    gap: 8,
   },
   subChip: {
     paddingHorizontal: 12,
-    paddingVertical: 5,
+    paddingVertical: 6,
     borderRadius: Theme.radius.full,
     borderWidth: 1,
     borderColor: Theme.colors.sageBorder,
-    backgroundColor: Theme.colors.white,
+    backgroundColor: Theme.colors.warmIvory,
   },
   subChipActive: {
     borderColor: Theme.colors.forestDeep,
-    backgroundColor: Theme.colors.warmSand,
+    backgroundColor: Theme.colors.mutedSage,
   },
   subChipText: {
     fontSize: 12,
@@ -388,14 +418,33 @@ const styles = StyleSheet.create({
   },
   subChipTextActive: {
     color: Theme.colors.forestDeep,
+    fontWeight: "700",
+  },
+  sortPill: {
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: Theme.radius.sm,
+    backgroundColor: Theme.colors.warmIvory,
+  },
+  sortPillActive: {
+    backgroundColor: Theme.colors.forestDeep,
+  },
+  sortText: {
+    fontSize: 11.5,
+    fontWeight: "600",
+    color: Theme.colors.slateMuted,
+  },
+  sortTextActive: {
+    color: Theme.colors.mintFresh,
+    fontWeight: "700",
   },
   metaBar: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
     paddingHorizontal: 16,
-    marginTop: 2,
-    marginBottom: 8,
+    paddingTop: 12,
+    paddingBottom: 6,
   },
   countText: {
     fontSize: 13,
@@ -404,9 +453,11 @@ const styles = StyleSheet.create({
   },
   viewToggle: {
     flexDirection: "row",
-    backgroundColor: Theme.colors.mutedSage,
-    borderRadius: Theme.radius.sm,
+    backgroundColor: Theme.colors.white,
+    borderRadius: 10,
     padding: 3,
+    borderWidth: 1,
+    borderColor: Theme.colors.sageBorder,
   },
   toggleBtn: {
     flexDirection: "row",
@@ -414,7 +465,7 @@ const styles = StyleSheet.create({
     gap: 4,
     paddingHorizontal: 10,
     paddingVertical: 5,
-    borderRadius: 6,
+    borderRadius: 7,
   },
   toggleBtnActive: {
     backgroundColor: Theme.colors.forestDeep,
@@ -426,28 +477,6 @@ const styles = StyleSheet.create({
   },
   toggleTextActive: {
     color: Theme.colors.white,
-  },
-  sortRow: {
-    paddingHorizontal: 16,
-    gap: 8,
-  },
-  sortPill: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: Theme.radius.sm,
-    backgroundColor: Theme.colors.warmIvory,
-  },
-  sortPillActive: {
-    backgroundColor: Theme.colors.mintFresh,
-  },
-  sortText: {
-    fontSize: 11,
-    fontWeight: "600",
-    color: Theme.colors.slateMuted,
-  },
-  sortTextActive: {
-    color: Theme.colors.forestDeep,
-    fontWeight: "800",
   },
   listContent: {
     padding: 16,

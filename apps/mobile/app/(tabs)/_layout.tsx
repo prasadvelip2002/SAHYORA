@@ -1,12 +1,15 @@
 import React from "react";
 import { Tabs } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Briefcase, Compass, Heart, Search, User } from "lucide-react-native";
 import { Theme } from "../../src/constants/theme";
 import { useLanguage } from "../../src/context/LanguageContext";
 
 export default function TabLayout() {
   const { language } = useLanguage();
+  const insets = useSafeAreaInsets();
   const isKn = language === "kn";
+  const bottomPad = Math.max(insets.bottom, 8);
 
   return (
     <Tabs
@@ -17,13 +20,15 @@ export default function TabLayout() {
         tabBarStyle: {
           backgroundColor: Theme.colors.white,
           borderTopColor: Theme.colors.sageBorder,
-          height: 62,
-          paddingBottom: 8,
+          borderTopWidth: 1,
+          height: 56 + bottomPad,
+          paddingBottom: bottomPad,
           paddingTop: 6,
+          elevation: 8,
         },
         tabBarLabelStyle: {
           fontSize: 11,
-          fontWeight: "600",
+          fontWeight: "700",
         },
       }}
     >
@@ -31,35 +36,35 @@ export default function TabLayout() {
         name="index"
         options={{
           title: isKn ? "ಮುಖಪುಟ" : "Home",
-          tabBarIcon: ({ color, size }) => <Compass size={size} color={color} />,
+          tabBarIcon: ({ color, size }) => <Compass size={size - 1} color={color} />,
         }}
       />
       <Tabs.Screen
         name="explore"
         options={{
           title: isKn ? "ಹುಡುಕಿ" : "Explore",
-          tabBarIcon: ({ color, size }) => <Search size={size} color={color} />,
+          tabBarIcon: ({ color, size }) => <Search size={size - 1} color={color} />,
         }}
       />
       <Tabs.Screen
         name="trips"
         options={{
           title: isKn ? "ಬುಕಿಂಗ್" : "Trips",
-          tabBarIcon: ({ color, size }) => <Briefcase size={size} color={color} />,
+          tabBarIcon: ({ color, size }) => <Briefcase size={size - 1} color={color} />,
         }}
       />
       <Tabs.Screen
         name="saved"
         options={{
           title: isKn ? "ಉಳಿಸಿದ" : "Saved",
-          tabBarIcon: ({ color, size }) => <Heart size={size} color={color} />,
+          tabBarIcon: ({ color, size }) => <Heart size={size - 1} color={color} />,
         }}
       />
       <Tabs.Screen
         name="profile"
         options={{
           title: isKn ? "ಪ್ರೊಫೈಲ್" : "Profile",
-          tabBarIcon: ({ color, size }) => <User size={size} color={color} />,
+          tabBarIcon: ({ color, size }) => <User size={size - 1} color={color} />,
         }}
       />
     </Tabs>
