@@ -7,38 +7,47 @@ import { Theme } from "../../src/constants/theme";
 import { useLanguage } from "../../src/context/LanguageContext";
 import { useSaved } from "../../src/context/SavedContext";
 import { PropertyCard } from "../../src/components/PropertyCard";
+import { useResponsiveLayout } from "../../src/components/ResponsiveWrap";
 
 export default function SavedScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { t } = useLanguage();
   const { savedProperties, isLoading, refreshSaved } = useSaved();
+  const { columns, containerStyle } = useResponsiveLayout();
 
   return (
     <View style={styles.screen}>
       <View style={[styles.header, { paddingTop: insets.top + 14 }]}>
-        <Text style={styles.title}>{t.savedPage.title}</Text>
-        <Text style={styles.subtitle}>
-          {t.savedPage.countSubtitle(savedProperties.length)}
-        </Text>
+        <View style={containerStyle}>
+          <Text style={styles.title}>{t.savedPage.title}</Text>
+          <Text style={styles.subtitle}>
+            {t.savedPage.countSubtitle(savedProperties.length)}
+          </Text>
+        </View>
       </View>
 
       {isLoading ? (
         <ActivityIndicator size="large" color={Theme.colors.forestDeep} style={{ marginTop: 40 }} />
       ) : (
         <FlatList
+          key={`saved-cols-${columns}`}
+          numColumns={columns}
+          columnWrapperStyle={columns > 1 ? { gap: 16 } : undefined}
           data={savedProperties}
           keyExtractor={(item) => item.id}
           onRefresh={refreshSaved}
           refreshing={isLoading}
-          contentContainerStyle={styles.list}
+          contentContainerStyle={[styles.list, containerStyle]}
           renderItem={({ item }) => (
-            <PropertyCard
-              property={item}
-              onPress={() =>
-                router.push({ pathname: "/stay/[slug]", params: { slug: item.slug } })
-              }
-            />
+            <View style={columns > 1 ? { flex: 1 } : undefined}>
+              <PropertyCard
+                property={item}
+                onPress={() =>
+                  router.push({ pathname: "/stay/[slug]", params: { slug: item.slug } })
+                }
+              />
+            </View>
           )}
           ListEmptyComponent={
             <View style={styles.emptyCard}>

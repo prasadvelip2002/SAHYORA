@@ -17,12 +17,14 @@ import { useAuth } from "../../src/context/AuthContext";
 import { useLanguage } from "../../src/context/LanguageContext";
 import { getCustomerBookings } from "../../src/lib/api";
 import { Booking } from "../../src/types";
+import { useResponsiveLayout } from "../../src/components/ResponsiveWrap";
 
 export default function TripsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const { t, formatPrice, formatNumber } = useLanguage();
+  const { containerStyle } = useResponsiveLayout();
 
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [loading, setLoading] = useState(true);
@@ -91,7 +93,7 @@ export default function TripsScreen() {
               }}
             />
           }
-          contentContainerStyle={styles.list}
+          contentContainerStyle={[styles.list, containerStyle]}
           renderItem={({ item }) => {
             const st = getStatusStyle(item.status);
             return (

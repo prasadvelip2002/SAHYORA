@@ -20,6 +20,7 @@ import { PropertySummary } from "../../src/types";
 import { PropertyCard } from "../../src/components/PropertyCard";
 import { SanctuaryNativeMap } from "../../src/components/SanctuaryNativeMap";
 import { useLanguage } from "../../src/context/LanguageContext";
+import { useResponsiveLayout } from "../../src/components/ResponsiveWrap";
 
 const DESTINATIONS = [
   { slug: "all", label: "All Hubs" },
@@ -50,6 +51,7 @@ export default function ExploreScreen() {
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ destination?: string; category?: string }>();
   const { formatNumber } = useLanguage();
+  const { columns, containerStyle } = useResponsiveLayout();
 
   const [queryText, setQueryText] = useState("");
   const [destination, setDestination] = useState(params.destination || "all");
@@ -119,6 +121,7 @@ export default function ExploreScreen() {
     <View style={styles.screen}>
       {/* Compact Forest Header */}
       <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
+        <View style={containerStyle}>
         <View style={styles.searchRow}>
           <View style={styles.searchInputWrap}>
             <Search size={16} color={Theme.colors.slateMuted} />
@@ -182,6 +185,7 @@ export default function ExploreScreen() {
             );
           })}
         </ScrollView>
+        </View>
       </View>
 
       {/* Expandable Category & Sort Panel */}
@@ -236,7 +240,7 @@ export default function ExploreScreen() {
       )}
 
       {/* Slim Results + List/Map Bar */}
-      <View style={styles.metaBar}>
+      <View style={[styles.metaBar, containerStyle]}>
         <Text style={styles.countText}>
           {formatNumber(properties.length)} sanctuaries available
         </Text>
@@ -276,7 +280,7 @@ export default function ExploreScreen() {
           <Text style={styles.loadingText}>Discovering Western Ghats stays...</Text>
         </View>
       ) : viewMode === "map" ? (
-        <View style={{ flex: 1, padding: 14 }}>
+        <View style={[{ flex: 1, padding: 14 }, containerStyle]}>
           <SanctuaryNativeMap
             properties={properties}
             height={520}
@@ -287,17 +291,22 @@ export default function ExploreScreen() {
         </View>
       ) : (
         <FlatList
+          key={`explore-cols-${columns}`}
+          numColumns={columns}
+          columnWrapperStyle={columns > 1 ? { gap: 16 } : undefined}
           data={properties}
           keyExtractor={(item) => item.id}
-          contentContainerStyle={styles.listContent}
+          contentContainerStyle={[styles.listContent, containerStyle]}
           showsVerticalScrollIndicator={false}
           renderItem={({ item }) => (
-            <PropertyCard
-              property={item}
-              onPress={() =>
-                router.push({ pathname: "/stay/[slug]", params: { slug: item.slug } })
-              }
-            />
+            <View style={columns > 1 ? { flex: 1 } : undefined}>
+              <PropertyCard
+                property={item}
+                onPress={() =>
+                  router.push({ pathname: "/stay/[slug]", params: { slug: item.slug } })
+                }
+              />
+            </View>
           )}
           ListEmptyComponent={
             <View style={styles.emptyBox}>

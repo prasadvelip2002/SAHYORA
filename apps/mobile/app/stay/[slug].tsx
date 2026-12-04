@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
-  Dimensions,
   Image,
   Modal,
   Pressable,
@@ -42,13 +41,14 @@ import {
 import { AccommodationUnit, PropertyDetail, QuoteResponse } from "../../src/types";
 import { CheckoutModal } from "../../src/components/CheckoutModal";
 import { SanctuaryNativeMap } from "../../src/components/SanctuaryNativeMap";
-
-const { width: SCREEN_WIDTH } = Dimensions.get("window");
+import { useResponsiveLayout } from "../../src/components/ResponsiveWrap";
 
 export default function StayDetailScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { width, containerStyle } = useResponsiveLayout();
+  const galleryWidth = Math.min(width, 1140);
   const { user } = useAuth();
   const { formatPrice, formatNumber } = useLanguage();
   const { savedIds, toggleSaved } = useSaved();
@@ -236,18 +236,18 @@ export default function StayDetailScreen() {
 
       <ScrollView contentContainerStyle={{ paddingBottom: 110 + insets.bottom }}>
         {/* Image Gallery */}
-        <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false}>
+        <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} style={containerStyle}>
           {property.images.map((img) => (
             <Image
               key={img.id}
               source={{ uri: img.imageUrl }}
-              style={styles.galleryImg}
+              style={[styles.galleryImg, { width: galleryWidth }]}
               resizeMode="cover"
             />
           ))}
         </ScrollView>
 
-        <View style={styles.content}>
+        <View style={[styles.content, containerStyle]}>
           {/* Header Info */}
           <View style={styles.metaRow}>
             <View style={styles.catBadge}>
@@ -609,7 +609,7 @@ export default function StayDetailScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Theme.colors.warmIvory },
   center: { flex: 1, justifyContent: "center", alignItems: "center" },
-  galleryImg: { width: SCREEN_WIDTH, height: 260, backgroundColor: Theme.colors.mutedSage },
+  galleryImg: { height: 280, backgroundColor: Theme.colors.mutedSage },
   content: { padding: 18 },
   metaRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 8 },
   catBadge: { backgroundColor: Theme.colors.mutedSage, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },

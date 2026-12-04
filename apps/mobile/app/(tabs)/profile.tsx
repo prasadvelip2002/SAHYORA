@@ -16,12 +16,14 @@ import {
 import { Theme } from "../../src/constants/theme";
 import { useAuth } from "../../src/context/AuthContext";
 import { useLanguage } from "../../src/context/LanguageContext";
+import { useResponsiveLayout } from "../../src/components/ResponsiveWrap";
 
 export default function ProfileScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { user, logout } = useAuth();
   const { language, setLanguage, t } = useLanguage();
+  const { containerStyle } = useResponsiveLayout();
 
   const handleLogout = () => {
     Alert.alert("Sign Out", "Are you sure you want to sign out of SAHYORA?", [
@@ -61,6 +63,7 @@ export default function ProfileScreen() {
       </View>
 
       {/* Language Switcher */}
+      <View style={containerStyle}>
       <View style={styles.card}>
         <View style={styles.cardRow}>
           <View style={styles.rowLeft}>
@@ -145,6 +148,7 @@ export default function ProfileScreen() {
           <Text style={styles.logoutText}>{t.nav.signOut}</Text>
         </Pressable>
       )}
+      </View>
     </ScrollView>
   );
 }

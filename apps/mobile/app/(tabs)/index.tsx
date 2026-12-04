@@ -37,6 +37,7 @@ import { getDestinations, searchProperties } from "../../src/lib/api";
 import { Destination, PropertySummary } from "../../src/types";
 import { PropertyCard } from "../../src/components/PropertyCard";
 import { HeroVideoBackground } from "../../src/components/HeroVideoBackground";
+import { useResponsiveLayout } from "../../src/components/ResponsiveWrap";
 
 const HERO_VIDEOS = [
   {
@@ -126,6 +127,7 @@ export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const { language, setLanguage, t } = useLanguage();
+  const { columns, containerStyle } = useResponsiveLayout();
   const isKn = language === "kn";
 
   const [videoIdx, setVideoIdx] = useState(0);
@@ -199,8 +201,9 @@ export default function HomeScreen() {
           isPlaying={isPlaying}
         />
 
-        {/* Top Navigation Row */}
-        <View style={styles.topBar}>
+        <View style={containerStyle}>
+          {/* Top Navigation Row */}
+          <View style={styles.topBar}>
           <View style={styles.brandRow}>
             <View style={styles.logoIcon}>
               <Leaf size={17} color={Theme.colors.mintFresh} />
@@ -311,8 +314,10 @@ export default function HomeScreen() {
             </View>
           </Pressable>
         </View>
+        </View>
       </View>
 
+      <View style={containerStyle}>
       {/* 2. FOUR SOFT SAGE QUICK-NAV TILES (Matching Mobile Web UX) */}
       <View style={styles.quickNavGrid}>
         <Pressable
@@ -502,15 +507,19 @@ export default function HomeScreen() {
         {loading ? (
           <ActivityIndicator size="large" color={Theme.colors.forestDeep} style={{ marginTop: 24 }} />
         ) : (
-          <View style={styles.cardsColumn}>
-            {filteredStays.slice(0, 5).map((prop) => (
-              <PropertyCard
+          <View style={[styles.cardsColumn, columns > 1 && styles.cardsGrid]}>
+            {filteredStays.slice(0, columns > 1 ? 6 : 5).map((prop) => (
+              <View
                 key={prop.id}
-                property={prop}
-                onPress={() =>
-                  router.push({ pathname: "/stay/[slug]", params: { slug: prop.slug } })
-                }
-              />
+                style={columns === 3 ? styles.gridItem3 : columns === 2 ? styles.gridItem2 : undefined}
+              >
+                <PropertyCard
+                  property={prop}
+                  onPress={() =>
+                    router.push({ pathname: "/stay/[slug]", params: { slug: prop.slug } })
+                  }
+                />
+              </View>
             ))}
           </View>
         )}
@@ -589,6 +598,7 @@ export default function HomeScreen() {
         <Text style={styles.trustFooterText}>
           SAHYORA Verified · 100% Direct Host Pricing · Zero Hidden Markups
         </Text>
+      </View>
       </View>
     </ScrollView>
   );
@@ -984,6 +994,17 @@ const styles = StyleSheet.create({
   },
   cardsColumn: {
     paddingHorizontal: 16,
+  },
+  cardsGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 16,
+  },
+  gridItem2: {
+    width: "48.5%",
+  },
+  gridItem3: {
+    width: "32%",
   },
   expSection: {
     marginHorizontal: 16,
