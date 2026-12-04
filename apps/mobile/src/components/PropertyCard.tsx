@@ -1,6 +1,7 @@
 import React from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
-import { Heart, MapPin, Star, Zap } from "lucide-react-native";
+import { LinearGradient } from "expo-linear-gradient";
+import { ArrowUpRight, Heart, MapPin, Star, Zap } from "lucide-react-native";
 import { PropertySummary } from "../types";
 import { Theme } from "../constants/theme";
 import { useLanguage } from "../context/LanguageContext";
@@ -16,6 +17,8 @@ export function PropertyCard({ property, onPress, compact = false }: PropertyCar
   const { formatPrice, formatNumber } = useLanguage();
   const { savedIds, toggleSaved } = useSaved();
   const isSaved = savedIds.has(property.id);
+  const visibleAmenities = property.amenities.slice(0, 3);
+  const extraCount = Math.max(0, property.amenities.length - visibleAmenities.length);
 
   return (
     <Pressable
@@ -33,21 +36,30 @@ export function PropertyCard({ property, onPress, compact = false }: PropertyCar
               property.primaryImageUrl ||
               "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1000&q=80",
           }}
-          style={styles.image}
+          style={StyleSheet.absoluteFill}
           resizeMode="cover"
         />
+        <LinearGradient
+          colors={["rgba(0,0,0,0.08)", "transparent", "rgba(10,27,20,0.78)"]}
+          locations={[0, 0.5, 1]}
+          style={StyleSheet.absoluteFill}
+        />
 
+        {/* Top Left Stacked Pills + Top Right Heart */}
         <View style={styles.topOverlay}>
-          {property.isInstantBookable ? (
-            <View style={styles.instantBadge}>
-              <Zap size={11} color={Theme.colors.forestDeep} fill={Theme.colors.mintFresh} />
-              <Text style={styles.instantText}>INSTANT BOOK</Text>
-            </View>
-          ) : (
+          <View style={styles.topLeftStack}>
             <View style={styles.categoryPill}>
-              <Text style={styles.categoryPillText}>{property.categoryName}</Text>
+              <Text style={styles.categoryPillText} numberOfLines={1}>
+                {property.categoryName.toUpperCase()}
+              </Text>
             </View>
-          )}
+            {property.isInstantBookable && (
+              <View style={styles.instantBadge}>
+                <Zap size={10} color={Theme.colors.mintFresh} fill={Theme.colors.mintFresh} />
+                <Text style={styles.instantText}>Instant Lock</Text>
+              </View>
+            )}
+          </View>
 
           <Pressable
             onPress={(e) => {
@@ -55,46 +67,35 @@ export function PropertyCard({ property, onPress, compact = false }: PropertyCar
               toggleSaved(property);
             }}
             hitSlop={10}
-            style={[styles.heartBtn, isSaved && styles.heartBtnSaved]}
+            style={styles.heartBtn}
           >
             <Heart
-              size={17}
-              color={isSaved ? Theme.colors.danger : Theme.colors.white}
+              size={16}
+              color={isSaved ? Theme.colors.danger : Theme.colors.charcoal}
               fill={isSaved ? Theme.colors.danger : "transparent"}
             />
           </Pressable>
         </View>
 
+        {/* Bottom Location Overlay */}
         <View style={styles.bottomOverlay}>
-          {property.distanceKm !== undefined ? (
-            <View style={styles.distanceBadge}>
-              <Text style={styles.distanceText}>{formatNumber(property.distanceKm)} km away</Text>
-            </View>
-          ) : (
-            <View />
-          )}
-
-          <View style={styles.floatingRating}>
-            <Star size={12} color={Theme.colors.amberGold} fill={Theme.colors.amberGold} />
-            <Text style={styles.floatingRatingText}>
-              {formatNumber(property.averageRating.toFixed(1))}
-            </Text>
-            <Text style={styles.floatingReviewCount}>
-              ({formatNumber(property.reviewCount)})
+          <View style={styles.photoLocRow}>
+            <MapPin size={12} color={Theme.colors.mintFresh} />
+            <Text style={styles.photoLocText} numberOfLines={1}>
+              {property.destinationName}, Karnataka
+              {property.pincode ? ` (${property.pincode})` : ""}
             </Text>
           </View>
+          {property.distanceKm !== undefined && (
+            <View style={styles.distanceBadge}>
+              <Text style={styles.distanceText}>{formatNumber(property.distanceKm)} km</Text>
+            </View>
+          )}
         </View>
       </View>
 
       <View style={styles.body}>
-        <View style={styles.locationRow}>
-          <MapPin size={12} color={Theme.colors.forestEvergreen} />
-          <Text style={styles.locationText} numberOfLines={1}>
-            {property.destinationName.toUpperCase()} · {property.categoryName.toUpperCase()}
-          </Text>
-        </View>
-
-        <Text style={styles.title} numberOfLines={1}>
+        <Text style={styles.title} numberOfLines={2}>
           {property.name}
         </Text>
 
@@ -104,24 +105,43 @@ export function PropertyCard({ property, onPress, compact = false }: PropertyCar
           </Text>
         ) : null}
 
-        {!compact && property.amenities.length > 0 ? (
+        <View style={styles.ratingRow}>
+          <Star size={13} color={Theme.colors.amberGold} fill={Theme.colors.amberGold} />
+          <Text style={styles.ratingVal}>
+            {formatNumber(property.averageRating.toFixed(1))}
+          </Text>
+          <Text style={styles.ratingReviews}>
+            · ({formatNumber(property.reviewCount)} verified reviews)
+          </Text>
+        </View>
+
+        {!compact && visibleAmenities.length > 0 ? (
           <View style={styles.amenitiesRow}>
-            {property.amenities.slice(0, 3).map((amenity) => (
+            {visibleAmenities.map((amenity) => (
               <View key={amenity} style={styles.amenityChip}>
                 <Text style={styles.amenityText}>{amenity}</Text>
               </View>
             ))}
+            {extraCount > 0 && (
+              <View style={styles.amenityChip}>
+                <Text style={styles.amenityMoreText}>+{extraCount} more</Text>
+              </View>
+            )}
           </View>
         ) : null}
 
         <View style={styles.footerRow}>
-          <View style={styles.priceGroup}>
-            <Text style={styles.price}>{formatPrice(property.startingPrice)}</Text>
-            <Text style={styles.perNight}> / night</Text>
+          <View>
+            <Text style={styles.rateLabel}>STARTING RATE</Text>
+            <View style={styles.priceGroup}>
+              <Text style={styles.price}>{formatPrice(property.startingPrice)}</Text>
+              <Text style={styles.perNight}> / night</Text>
+            </View>
           </View>
 
           <View style={styles.viewPill}>
-            <Text style={styles.viewCta}>View Stay</Text>
+            <Text style={styles.viewCta}>Explore Stay</Text>
+            <ArrowUpRight size={13} color={Theme.colors.white} />
           </View>
         </View>
       </View>
@@ -132,16 +152,16 @@ export function PropertyCard({ property, onPress, compact = false }: PropertyCar
 const styles = StyleSheet.create({
   card: {
     backgroundColor: Theme.colors.white,
-    borderRadius: 18,
+    borderRadius: 22,
     borderWidth: 1,
     borderColor: Theme.colors.sageBorder,
     overflow: "hidden",
     marginBottom: 16,
     shadowColor: "#0E241A",
-    shadowOpacity: 0.08,
+    shadowOpacity: 0.06,
     shadowRadius: 12,
-    shadowOffset: { width: 0, height: 5 },
-    elevation: 3,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 2,
   },
   cardCompact: {
     width: 268,
@@ -149,180 +169,197 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   imageWrap: {
-    height: 204,
+    height: 190,
     backgroundColor: Theme.colors.mutedSage,
     position: "relative",
   },
   imageWrapCompact: {
-    height: 164,
-  },
-  image: {
-    width: "100%",
-    height: "100%",
+    height: 160,
   },
   topOverlay: {
     position: "absolute",
-    top: 12,
-    left: 12,
-    right: 12,
+    top: 11,
+    left: 11,
+    right: 11,
     flexDirection: "row",
     justifyContent: "space-between",
-    alignItems: "center",
+    alignItems: "flex-start",
   },
-  instantBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    backgroundColor: "rgba(101, 230, 181, 0.95)",
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: Theme.radius.full,
-  },
-  instantText: {
-    fontSize: 10,
-    fontWeight: "800",
-    letterSpacing: 0.4,
-    color: Theme.colors.forestDeep,
+  topLeftStack: {
+    gap: 5,
+    maxWidth: "78%",
   },
   categoryPill: {
-    backgroundColor: "rgba(14, 36, 26, 0.78)",
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: Theme.radius.full,
-  },
-  categoryPillText: {
-    fontSize: 11,
-    fontWeight: "600",
-    color: Theme.colors.white,
-  },
-  heartBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: "rgba(14, 36, 26, 0.45)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  heartBtnSaved: {
-    backgroundColor: "rgba(255, 255, 255, 0.95)",
-  },
-  bottomOverlay: {
-    position: "absolute",
-    bottom: 10,
-    left: 12,
-    right: 12,
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  distanceBadge: {
-    backgroundColor: "rgba(14, 36, 26, 0.85)",
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: Theme.radius.full,
-  },
-  distanceText: {
-    fontSize: 11,
-    fontWeight: "700",
-    color: Theme.colors.mintMuted,
-  },
-  floatingRating: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    backgroundColor: "rgba(255, 255, 255, 0.95)",
+    alignSelf: "flex-start",
+    backgroundColor: "rgba(255, 255, 255, 0.94)",
     paddingHorizontal: 9,
     paddingVertical: 4,
     borderRadius: Theme.radius.full,
   },
-  floatingRatingText: {
+  categoryPillText: {
+    fontSize: 9.5,
+    fontWeight: "800",
+    letterSpacing: 0.4,
+    color: Theme.colors.forestDeep,
+  },
+  instantBadge: {
+    alignSelf: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: "rgba(23, 61, 50, 0.9)",
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: Theme.radius.full,
+  },
+  instantText: {
+    fontSize: 10,
+    fontWeight: "700",
+    color: Theme.colors.white,
+  },
+  heartBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: "rgba(255, 255, 255, 0.92)",
+    alignItems: "center",
+    justifyContent: "center",
+    shadowColor: "#000",
+    shadowOpacity: 0.12,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  bottomOverlay: {
+    position: "absolute",
+    bottom: 9,
+    left: 11,
+    right: 11,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: 8,
+  },
+  photoLocRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    flex: 1,
+  },
+  photoLocText: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: Theme.colors.white,
+  },
+  distanceBadge: {
+    backgroundColor: "rgba(14, 36, 26, 0.85)",
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: Theme.radius.full,
+  },
+  distanceText: {
+    fontSize: 10,
+    fontWeight: "700",
+    color: Theme.colors.mintFresh,
+  },
+  body: {
+    padding: 14,
+  },
+  title: {
+    fontFamily: Theme.fonts.serif,
+    fontSize: 17,
+    lineHeight: 22,
+    fontWeight: "700",
+    color: Theme.colors.charcoal,
+    marginBottom: 4,
+    minHeight: 44,
+  },
+  tagline: {
+    fontSize: 12,
+    lineHeight: 17,
+    color: Theme.colors.slateMuted,
+    marginBottom: 9,
+    minHeight: 34,
+  },
+  ratingRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    marginBottom: 10,
+  },
+  ratingVal: {
     fontSize: 12,
     fontWeight: "800",
     color: Theme.colors.charcoal,
   },
-  floatingReviewCount: {
-    fontSize: 11,
-    fontWeight: "500",
+  ratingReviews: {
+    fontSize: 11.5,
     color: Theme.colors.slateMuted,
-  },
-  body: {
-    padding: 15,
-  },
-  locationRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    marginBottom: 5,
-  },
-  locationText: {
-    fontSize: 10.5,
-    fontWeight: "800",
-    letterSpacing: 0.6,
-    color: Theme.colors.forestEvergreen,
-    flex: 1,
-  },
-  title: {
-    fontSize: 17,
-    fontWeight: "800",
-    color: Theme.colors.charcoal,
-    marginBottom: 4,
-  },
-  tagline: {
-    fontSize: 13,
-    lineHeight: 18,
-    color: Theme.colors.slateMuted,
-    marginBottom: 10,
   },
   amenitiesRow: {
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: 6,
+    gap: 5,
     marginBottom: 12,
   },
   amenityChip: {
     backgroundColor: Theme.colors.warmIvory,
     borderWidth: 1,
     borderColor: Theme.colors.warmSand,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: Theme.radius.sm,
+    paddingHorizontal: 8,
+    paddingVertical: 3.5,
+    borderRadius: 6,
   },
   amenityText: {
-    fontSize: 11,
+    fontSize: 10.5,
     fontWeight: "600",
-    color: Theme.colors.forestDeep,
+    color: Theme.colors.charcoal,
+  },
+  amenityMoreText: {
+    fontSize: 10.5,
+    fontWeight: "700",
+    color: Theme.colors.slateMuted,
   },
   footerRow: {
     flexDirection: "row",
     justifyContent: "space-between",
-    alignItems: "center",
+    alignItems: "flex-end",
     borderTopWidth: 1,
     borderTopColor: Theme.colors.sandLight,
-    paddingTop: 11,
+    paddingTop: 10,
+  },
+  rateLabel: {
+    fontSize: 9,
+    fontWeight: "700",
+    letterSpacing: 0.6,
+    color: Theme.colors.slateMuted,
+    marginBottom: 2,
   },
   priceGroup: {
     flexDirection: "row",
     alignItems: "baseline",
   },
   price: {
-    fontSize: 19,
+    fontSize: 17,
     fontWeight: "800",
     color: Theme.colors.forestDeep,
   },
   perNight: {
-    fontSize: 12,
+    fontSize: 11.5,
     fontWeight: "500",
     color: Theme.colors.slateMuted,
   },
   viewPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
     backgroundColor: Theme.colors.forestDeep,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: Theme.radius.md,
+    paddingHorizontal: 13,
+    paddingVertical: 9,
+    borderRadius: 999,
   },
   viewCta: {
-    fontSize: 12,
-    fontWeight: "800",
-    color: Theme.colors.mintFresh,
+    fontSize: 11.5,
+    fontWeight: "700",
+    color: Theme.colors.white,
   },
 });

@@ -7,31 +7,36 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
+import { addDays, format } from "date-fns";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   ArrowRight,
-  BedDouble,
+  ArrowUpRight,
+  Award,
   Bell,
+  Calendar,
   Coffee,
   Compass,
   Globe,
-  Heart,
   Leaf,
+  Lock,
   MapPin,
   Pause,
   Play,
   Search,
   ShieldCheck,
+  Sparkles,
   Trees,
+  Users,
   Waves,
   Zap,
 } from "lucide-react-native";
 import { Theme } from "../../src/constants/theme";
-import { useAuth } from "../../src/context/AuthContext";
 import { useLanguage } from "../../src/context/LanguageContext";
 import { getDestinations, searchProperties } from "../../src/lib/api";
 import { Destination, PropertySummary } from "../../src/types";
@@ -42,32 +47,32 @@ import { useResponsiveLayout } from "../../src/components/ResponsiveWrap";
 const HERO_VIDEOS = [
   {
     src: "https://assets.mixkit.co/videos/1087/1087-720.mp4",
-    poster: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1200&q=80",
-    label: "Coastal Sea Waves",
+    poster: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1400&q=80",
+    label: "COASTAL SEA WAVES",
     labelKn: "ಕರಾವಳಿ ಸಮುದ್ರ ಅಲೆಗಳು",
   },
   {
     src: "https://assets.mixkit.co/videos/10993/10993-720.mp4",
-    poster: "https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=1200&q=80",
-    label: "Forest Waterfall",
+    poster: "https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=1400&q=80",
+    label: "FOREST WATERFALL",
     labelKn: "ಕಾಡಿನ ಜಲಪಾತ",
   },
   {
     src: "https://assets.mixkit.co/videos/18162/18162-720.mp4",
-    poster: "https://images.unsplash.com/photo-1518241353330-0f7941c2d9b5?auto=format&fit=crop&w=1200&q=80",
-    label: "River in Woods",
+    poster: "https://images.unsplash.com/photo-1518241353330-0f7941c2d9b5?auto=format&fit=crop&w=1400&q=80",
+    label: "RIVER IN THE WOODS",
     labelKn: "ಅರಣ್ಯ ನದಿ",
   },
   {
     src: "https://assets.mixkit.co/videos/50847/50847-720.mp4",
-    poster: "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1200&q=80",
-    label: "Tranquil Forest",
+    poster: "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1400&q=80",
+    label: "TRANQUIL FOREST",
     labelKn: "ಶಾಂತ ಕಾಡು",
   },
   {
     src: "https://assets.mixkit.co/videos/41401/41401-720.mp4",
-    poster: "https://images.unsplash.com/photo-1518780664697-55e3ad937233?auto=format&fit=crop&w=1200&q=80",
-    label: "Jungle Vista",
+    poster: "https://images.unsplash.com/photo-1518780664697-55e3ad937233?auto=format&fit=crop&w=1400&q=80",
+    label: "AERIAL JUNGLE VISTA",
     labelKn: "ದಟ್ಟಾರಣ್ಯದ ದೃಶ್ಯ",
   },
 ];
@@ -82,18 +87,21 @@ const CURATED_STYLE_IMAGES = [
 
 const CURATED_STYLE_ICONS = [Waves, Coffee, Compass, Trees, Zap];
 
+const TRENDING_ESCAPES = [
+  { label: "Riverside Cottages", param: { category: "cottages" } },
+  { label: "Plantation Homestays", param: { category: "homestays" } },
+  { label: "Gokarna Beach Stays", param: { destination: "gokarna" } },
+  { label: "Kali River Rafting", param: { destination: "dandeli" } },
+  { label: "Supa Backwaters", param: { destination: "joida" } },
+  { label: "Instant Lock Stays", param: { destination: "all" } },
+];
+
 const POPULAR_DEST_VISUALS = [
   {
-    slug: "karwar",
-    name: "Karwar, Karnataka",
-    badge: "Resorts",
-    image: "https://images.unsplash.com/photo-1518467166778-b88f373ffec7?auto=format&fit=crop&w=700&q=80",
-  },
-  {
-    slug: "gokarna",
-    name: "Gokarna, Karnataka",
-    badge: "Coastal Stays",
-    image: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=700&q=80",
+    slug: "joida",
+    name: "Joida, Karnataka",
+    badge: "Launch Hub",
+    image: "https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=700&q=80",
   },
   {
     slug: "dandeli",
@@ -102,10 +110,16 @@ const POPULAR_DEST_VISUALS = [
     image: "https://images.unsplash.com/photo-1530866495561-507c9faab2ed?auto=format&fit=crop&w=700&q=80",
   },
   {
-    slug: "joida",
-    name: "Joida, Karnataka",
-    badge: "Launch Hub",
-    image: "https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=700&q=80",
+    slug: "gokarna",
+    name: "Gokarna, Karnataka",
+    badge: "Coastal Stays",
+    image: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=700&q=80",
+  },
+  {
+    slug: "karwar",
+    name: "Karwar, Karnataka",
+    badge: "Resorts",
+    image: "https://images.unsplash.com/photo-1518467166778-b88f373ffec7?auto=format&fit=crop&w=700&q=80",
   },
   {
     slug: "sirsi",
@@ -125,22 +139,25 @@ const EXPERIENCE_IMAGES = [
 export default function HomeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { user } = useAuth();
   const { language, setLanguage, t } = useLanguage();
-  const { columns, containerStyle } = useResponsiveLayout();
+  const { isTablet, isDesktop, isWideWeb, columns, containerStyle } = useResponsiveLayout();
   const isKn = language === "kn";
 
   const [videoIdx, setVideoIdx] = useState(0);
   const [isPlaying, setIsPlaying] = useState(true);
+  const [centerCatIdx, setCenterCatIdx] = useState(2);
   const [activeCategory, setActiveCategory] = useState("all");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [guests, setGuests] = useState(2);
   const [destinations, setDestinations] = useState<Destination[]>([]);
   const [allStays, setAllStays] = useState<PropertySummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
   const currentVideo = HERO_VIDEOS[videoIdx];
+  const checkInLabel = format(addDays(new Date(), 1), "EEE, d MMM");
+  const checkOutLabel = format(addDays(new Date(), 3), "EEE, d MMM");
 
-  // Auto-cycle nature video scenes every 14 seconds when playing
   useEffect(() => {
     if (!isPlaying) return;
     const timer = setInterval(() => {
@@ -176,10 +193,17 @@ export default function HomeScreen() {
     );
   }, [allStays, activeCategory]);
 
+  const handleDiscover = () => {
+    router.push({
+      pathname: "/(tabs)/explore",
+      params: searchQuery.trim() ? { destination: searchQuery.trim() } : {},
+    });
+  };
+
   return (
     <ScrollView
       style={styles.screen}
-      contentContainerStyle={{ paddingBottom: 34 }}
+      contentContainerStyle={{ paddingBottom: 48 }}
       showsVerticalScrollIndicator={false}
       refreshControl={
         <RefreshControl
@@ -192,326 +216,384 @@ export default function HomeScreen() {
         />
       }
     >
-      {/* 1. CINEMATIC VIDEO HERO (Sea Waves, Forest Waterfall, River) */}
-      <View style={[styles.videoHero, { paddingTop: insets.top + 10 }]}>
-        <HeroVideoBackground
-          key={currentVideo.src}
-          videoUrl={currentVideo.src}
-          posterUrl={currentVideo.poster}
-          isPlaying={isPlaying}
-        />
-
-        <View style={containerStyle}>
-          {/* Top Navigation Row */}
-          <View style={styles.topBar}>
-          <View style={styles.brandRow}>
-            <View style={styles.logoIcon}>
-              <Leaf size={17} color={Theme.colors.mintFresh} />
+      {/* Mobile Header Bar (only shown when desktop WebTopNav is hidden) */}
+      {!isWideWeb && (
+        <View style={[styles.mobileHeader, { paddingTop: insets.top + 8 }]}>
+          <View style={styles.mobileBrandRow}>
+            <View style={styles.mobileLogoBox}>
+              <Leaf size={16} color={Theme.colors.mintFresh} />
             </View>
             <View>
-              <Text style={styles.brandName}>SAHYORA</Text>
-              <Text style={styles.brandSub}>WESTERN GHATS SANCTUARIES</Text>
+              <Text style={styles.mobileBrandName}>S A H Y O R A</Text>
+              <Text style={styles.mobileBrandSub}>WESTERN GHATS SANCTUARIES</Text>
             </View>
           </View>
 
-          <View style={styles.headerActions}>
+          <View style={styles.mobileHeaderRight}>
             <Pressable
               onPress={() => setLanguage(isKn ? "en" : "kn")}
-              style={styles.glassPill}
+              style={styles.mobileLangPill}
             >
-              <Globe size={13} color={Theme.colors.mintFresh} />
-              <Text style={styles.glassPillText}>{isKn ? "ಕನ್ನಡ" : "EN"}</Text>
+              <Globe size={13} color={Theme.colors.forestDeep} />
+              <Text style={styles.mobileLangText}>{isKn ? "ಕನ್ನಡ" : "EN"}</Text>
             </Pressable>
-
             <Pressable
               onPress={() => router.push("/notifications")}
-              style={styles.glassCircle}
+              style={styles.mobileBellBtn}
               hitSlop={8}
             >
-              <Bell size={16} color={Theme.colors.white} />
+              <Bell size={16} color={Theme.colors.forestDeep} />
             </Pressable>
           </View>
         </View>
+      )}
 
-        {/* Live Scene Indicator & Play/Pause */}
-        <View style={styles.sceneBar}>
-          <View style={styles.sceneBadge}>
-            <View style={styles.liveDot} />
-            <Text style={styles.sceneLabel}>
-              {isKn ? currentVideo.labelKn : currentVideo.label}
-            </Text>
-          </View>
+      {/* 1. ROUNDED CINEMATIC VIDEO HERO CARD ON WARM IVORY CANVAS */}
+      <View style={[containerStyle, styles.heroOuter, isWideWeb && { marginTop: 18 }]}>
+        <View style={[styles.videoHeroCard, isDesktop && styles.videoHeroCardDesktop]}>
+          <HeroVideoBackground
+            key={currentVideo.src}
+            videoUrl={currentVideo.src}
+            posterUrl={currentVideo.poster}
+            isPlaying={isPlaying}
+          />
 
-          <Pressable
-            onPress={() => setIsPlaying((p) => !p)}
-            style={styles.playBtn}
-            hitSlop={8}
-          >
-            {isPlaying ? (
-              <Pause size={13} color={Theme.colors.white} />
-            ) : (
-              <Play size={13} color={Theme.colors.white} />
-            )}
-          </Pressable>
-        </View>
-
-        {/* Editorial Hero Typography */}
-        <View style={styles.heroContent}>
-          <Text style={styles.heroItalic}>
-            {user
-              ? `Namaste, ${user.fullName.split(" ")[0]}`
-              : isKn
-              ? "ಅನ್ವೇಷಿಸಿ"
-              : "Explore the"}
-          </Text>
-          <Text style={styles.heroHeadline}>
-            {t.home.heroHeadline1}{"\n"}
-            {t.home.heroHeadline2}
-          </Text>
-          <Text style={styles.heroSub} numberOfLines={2}>
-            {t.home.heroSubtitle}
-          </Text>
-
-          {/* Video Scene Switcher Dots */}
-          <View style={styles.sceneDotsRow}>
-            {HERO_VIDEOS.map((v, idx) => (
-              <Pressable
-                key={v.src}
-                onPress={() => setVideoIdx(idx)}
-                style={[
-                  styles.sceneChip,
-                  idx === videoIdx && styles.sceneChipActive,
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.sceneChipText,
-                    idx === videoIdx && styles.sceneChipTextActive,
-                  ]}
-                >
-                  {isKn ? v.labelKn : v.label.split(" ")[0]}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-
-          {/* Floating Deep Emerald Search Capsule */}
-          <Pressable
-            onPress={() => router.push("/(tabs)/explore")}
-            style={({ pressed }) => [
-              styles.searchCapsule,
-              pressed && { opacity: 0.94, transform: [{ scale: 0.99 }] },
-            ]}
-          >
-            <Search size={17} color="rgba(255,255,255,0.8)" />
-            <Text style={styles.searchCapsuleText} numberOfLines={1}>
-              {isKn
-                ? "ನಿಸರ್ಗಧಾಮಗಳು, ವಾಸ್ತವ್ಯಗಳನ್ನು ಹುಡುಕಿ..."
-                : "Search sanctuaries, waterfalls, stays..."}
-            </Text>
-            <View style={styles.searchCapsuleArrow}>
-              <ArrowRight size={15} color={Theme.colors.forestDeep} />
+          {/* Top-Left Scene Pill */}
+          <View style={styles.heroTopBar}>
+            <View style={styles.scenePill}>
+              <View style={styles.liveDot} />
+              <Text style={styles.scenePillText}>
+                {isKn ? currentVideo.labelKn : currentVideo.label}
+              </Text>
             </View>
-          </Pressable>
-        </View>
-        </View>
-      </View>
-
-      <View style={containerStyle}>
-      {/* 2. FOUR SOFT SAGE QUICK-NAV TILES (Matching Mobile Web UX) */}
-      <View style={styles.quickNavGrid}>
-        <Pressable
-          onPress={() => router.push("/(tabs)/explore")}
-          style={styles.quickTile}
-        >
-          <Leaf size={20} color={Theme.colors.forestDeep} />
-          <Text style={styles.quickTileLabel}>{isKn ? "ಧಾಮಗಳು" : "Sanctuaries"}</Text>
-        </Pressable>
-
-        <Pressable
-          onPress={() =>
-            router.push({ pathname: "/(tabs)/explore", params: { category: "homestays" } })
-          }
-          style={styles.quickTile}
-        >
-          <BedDouble size={20} color={Theme.colors.forestDeep} />
-          <Text style={styles.quickTileLabel}>{isKn ? "ವಾಸ್ತವ್ಯ" : "Stays"}</Text>
-        </Pressable>
-
-        <Pressable
-          onPress={() =>
-            router.push({ pathname: "/(tabs)/explore", params: { destination: "sirsi" } })
-          }
-          style={styles.quickTile}
-        >
-          <Waves size={20} color={Theme.colors.forestDeep} />
-          <Text style={styles.quickTileLabel}>{isKn ? "ಜಲಪಾತಗಳು" : "Waterfalls"}</Text>
-        </Pressable>
-
-        <Pressable
-          onPress={() =>
-            router.push({ pathname: "/destination/[slug]", params: { slug: "joida" } })
-          }
-          style={styles.quickTile}
-        >
-          <Compass size={20} color={Theme.colors.forestDeep} />
-          <Text style={styles.quickTileLabel}>{isKn ? "ಜೋಯಿಡಾ" : "Joida Hub"}</Text>
-        </Pressable>
-      </View>
-
-      {/* 3. POPULAR DESTINATIONS SWIPE CARDS */}
-      <View style={styles.section}>
-        <View style={styles.sectionHeader}>
-          <View>
-            <Text style={styles.sectionEyebrow}>
-              {isKn ? "— ಜನಪ್ರಿಯ ತಾಣಗಳು" : "— Popular Destinations"}
-            </Text>
-            <Text style={styles.sectionTitle}>
-              {isKn ? "ಕರ್ನಾಟಕದ ಪ್ರಕೃತಿ ತಾಣಗಳು" : "Karnataka Nature Hubs"}
-            </Text>
           </View>
-          <Pressable onPress={() => router.push("/(tabs)/explore")} style={styles.viewAllBtn}>
-            <Text style={styles.viewAllText}>{isKn ? "ಎಲ್ಲವೂ" : "View All"}</Text>
-            <ArrowRight size={13} color={Theme.colors.forestDeep} />
-          </Pressable>
-        </View>
 
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.horizontalList}
-        >
-          {POPULAR_DEST_VISUALS.map((item) => {
-            const matched = destinations.find((d) => d.slug === item.slug);
-            return (
+          {/* Centered Editorial Content */}
+          <View style={styles.heroCenter}>
+            <View style={styles.storyBadge}>
+              <Sparkles size={11} color={Theme.colors.amberGold} />
+              <Text style={styles.storyBadgeText}>
+                {t.home.heroBadge.replace(/^✦\s*/, "")}
+              </Text>
+            </View>
+
+            <Text style={[styles.heroLine1, isDesktop && styles.heroLine1Desktop]}>
+              {t.home.heroHeadline1}
+            </Text>
+            <Text style={[styles.heroLine2, isDesktop && styles.heroLine2Desktop]}>
+              {t.home.heroHeadline2}
+            </Text>
+
+            <Text style={styles.heroSub}>{t.home.heroSubtitle}</Text>
+
+            {/* Primary Dual CTAs */}
+            <View style={styles.heroCtas}>
               <Pressable
-                key={item.slug}
-                onPress={() =>
-                  router.push({ pathname: "/destination/[slug]", params: { slug: item.slug } })
-                }
-                style={({ pressed }) => [styles.popularCard, pressed && { opacity: 0.94 }]}
+                onPress={() => router.push("/(tabs)/explore")}
+                style={styles.ctaPrimary}
               >
-                <Image source={{ uri: item.image }} style={StyleSheet.absoluteFill} />
-                <LinearGradient
-                  colors={["rgba(0,0,0,0.12)", "rgba(0,0,0,0.22)", "rgba(10,27,20,0.88)"]}
-                  style={StyleSheet.absoluteFill}
-                />
-                <View style={styles.popularTopRow}>
-                  <View style={styles.popularBadge}>
-                    <Text style={styles.popularBadgeText}>{item.badge}</Text>
-                  </View>
-                  {matched && (
-                    <View style={styles.popularCount}>
-                      <Text style={styles.popularCountText}>
-                        {matched.propertiesCount} stays
-                      </Text>
-                    </View>
-                  )}
-                </View>
-                <View style={styles.popularBottom}>
-                  <MapPin size={13} color={Theme.colors.mintFresh} />
-                  <Text style={styles.popularName}>{item.name}</Text>
-                </View>
+                <Text style={styles.ctaPrimaryText}>
+                  {isKn ? "ತಾಣಗಳನ್ನು ಅನ್ವೇಷಿಸಿ" : "Explore Sanctuaries"}
+                </Text>
+                <ArrowRight size={14} color={Theme.colors.forestDeep} />
               </Pressable>
-            );
-          })}
-        </ScrollView>
-      </View>
 
-      {/* 4. CURATED STAY STYLES (4:5 Full-Bleed Photo Cards matching Web) */}
-      <View style={styles.section}>
-        <View style={styles.sectionHeader}>
-          <View>
-            <Text style={styles.sectionEyebrow}>{t.home.curatedCategories.badge}</Text>
-            <Text style={styles.sectionTitle}>{t.home.curatedCategories.title}</Text>
+              <Pressable
+                onPress={() =>
+                  router.push({ pathname: "/(tabs)/explore", params: { destination: "dandeli" } })
+                }
+                style={styles.ctaSecondary}
+              >
+                <Text style={styles.ctaSecondaryText}>
+                  {isKn ? "ಚಟುವಟಿಕೆಗಳು" : "Sanctuary Activities"}
+                </Text>
+                <ArrowUpRight size={14} color={Theme.colors.white} />
+              </Pressable>
+            </View>
+
+            {/* Trending Escapes Row (Tablet/Desktop) */}
+            {isTablet && (
+              <View style={styles.trendingRow}>
+                <Text style={styles.trendingLabel}>Trending Escapes:</Text>
+                {TRENDING_ESCAPES.map((item) => (
+                  <Pressable
+                    key={item.label}
+                    onPress={() =>
+                      router.push({ pathname: "/(tabs)/explore", params: item.param })
+                    }
+                    style={styles.trendingChip}
+                  >
+                    <Text style={styles.trendingChipText}>{item.label}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            )}
+
+            {/* Floating White Search Capsule */}
+            <View style={[styles.searchCapsule, isTablet && styles.searchCapsuleWide]}>
+              <View style={styles.searchField}>
+                <Text style={styles.searchFieldLabel}>DESTINATION</Text>
+                <View style={styles.searchInputRow}>
+                  <MapPin size={14} color={Theme.colors.forestEvergreen} />
+                  <TextInput
+                    value={searchQuery}
+                    onChangeText={setSearchQuery}
+                    placeholder="Destination or PIN..."
+                    placeholderTextColor={Theme.colors.slateMuted}
+                    style={styles.searchInput}
+                    returnKeyType="search"
+                    onSubmitEditing={handleDiscover}
+                  />
+                </View>
+              </View>
+
+              {isTablet && (
+                <>
+                  <View style={styles.searchDivider} />
+                  <Pressable onPress={handleDiscover} style={styles.searchMetaField}>
+                    <Text style={styles.searchFieldLabel}>CHECK-IN</Text>
+                    <View style={styles.searchInputRow}>
+                      <Calendar size={14} color={Theme.colors.charcoal} />
+                      <Text style={styles.searchMetaVal}>{checkInLabel}</Text>
+                    </View>
+                  </Pressable>
+
+                  <View style={styles.searchDivider} />
+                  <Pressable onPress={handleDiscover} style={styles.searchMetaField}>
+                    <View style={styles.checkOutLabelRow}>
+                      <Text style={styles.searchFieldLabel}>CHECK-OUT</Text>
+                      <View style={styles.nightsPill}>
+                        <Text style={styles.nightsPillText}>2 NIGHTS</Text>
+                      </View>
+                    </View>
+                    <View style={styles.searchInputRow}>
+                      <Calendar size={14} color={Theme.colors.charcoal} />
+                      <Text style={styles.searchMetaVal}>{checkOutLabel}</Text>
+                    </View>
+                  </Pressable>
+
+                  <View style={styles.searchDivider} />
+                  <Pressable
+                    onPress={() => setGuests((g) => (g >= 6 ? 1 : g + 1))}
+                    style={styles.searchMetaField}
+                  >
+                    <Text style={styles.searchFieldLabel}>GUESTS</Text>
+                    <View style={styles.searchInputRow}>
+                      <Users size={14} color={Theme.colors.charcoal} />
+                      <Text style={styles.searchMetaVal}>{guests} Guests</Text>
+                    </View>
+                  </Pressable>
+                </>
+              )}
+
+              <Pressable onPress={handleDiscover} style={styles.discoverBtn}>
+                <Search size={14} color={Theme.colors.white} />
+                <Text style={styles.discoverBtnText}>DISCOVER STAYS</Text>
+              </Pressable>
+            </View>
+          </View>
+
+          {/* Bottom-Right Scene Dots & Play/Pause */}
+          <View style={styles.videoControls}>
+            <View style={styles.videoDots}>
+              {HERO_VIDEOS.map((v, idx) => (
+                <Pressable
+                  key={v.src}
+                  onPress={() => setVideoIdx(idx)}
+                  style={[styles.vDot, idx === videoIdx && styles.vDotActive]}
+                />
+              ))}
+            </View>
+            <Pressable onPress={() => setIsPlaying((p) => !p)} style={styles.vControlBtn}>
+              {isPlaying ? (
+                <Pause size={13} color={Theme.colors.white} />
+              ) : (
+                <Play size={13} color={Theme.colors.white} />
+              )}
+            </Pressable>
           </View>
         </View>
+      </View>
+
+      {/* 2. FOUR-PILLAR VALUE PROPOSITION WHITE CARD */}
+      <View style={[containerStyle, styles.sectionPad]}>
+        <View style={[styles.pillarsCard, isTablet && styles.pillarsCardRow]}>
+          <View style={styles.pillarCol}>
+            <View style={styles.pillarIcon}>
+              <ShieldCheck size={16} color={Theme.colors.forestDeep} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.pillarTitle}>{t.home.pillars.vettedTitle}</Text>
+              <Text style={styles.pillarDesc}>{t.home.pillars.vettedDesc}</Text>
+            </View>
+          </View>
+
+          <View style={styles.pillarCol}>
+            <View style={styles.pillarIcon}>
+              <Lock size={16} color={Theme.colors.forestDeep} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.pillarTitle}>{t.home.pillars.dateLockTitle}</Text>
+              <Text style={styles.pillarDesc}>{t.home.pillars.dateLockDesc}</Text>
+            </View>
+          </View>
+
+          <View style={styles.pillarCol}>
+            <View style={styles.pillarIcon}>
+              <Award size={16} color={Theme.colors.forestDeep} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.pillarTitle}>{t.home.pillars.directHostTitle}</Text>
+              <Text style={styles.pillarDesc}>{t.home.pillars.directHostDesc}</Text>
+            </View>
+          </View>
+
+          <View style={[styles.pillarCol, styles.pillarHighlight]}>
+            <View style={styles.pillarIconDark}>
+              <Sparkles size={16} color={Theme.colors.mintFresh} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.pillarTitle}>{t.home.pillars.transparentPricingTitle}</Text>
+              <Text style={styles.pillarDesc}>{t.home.pillars.transparentPricingDesc}</Text>
+            </View>
+          </View>
+        </View>
+      </View>
+
+      {/* 3. TOUR CATEGORIES (Centered Editorial Header + Fan Showcase on Desktop / Snap Track on Mobile) */}
+      <View style={[containerStyle, styles.tourSection]}>
+        <Text style={styles.tourEyebrow}>
+          {isKn ? "ನಿಮಗಾಗಿ ವಿಶೇಷ ತಾಣಗಳು" : "Wonderful Place For You"}
+        </Text>
+        <Text style={styles.tourTitle}>
+          {isKn ? "ಪ್ರವಾಸ ವಿಭಾಗಗಳು" : "Tour Categories"}
+        </Text>
+        <View style={styles.titleRule} />
 
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.horizontalList}
+          contentContainerStyle={[
+            styles.tourTrack,
+            isDesktop && { justifyContent: "center", width: "100%" },
+          ]}
         >
           {t.home.curatedCategories.items.map((cat, idx) => {
             const Icon = CURATED_STYLE_ICONS[idx % CURATED_STYLE_ICONS.length];
             const img = CURATED_STYLE_IMAGES[idx % CURATED_STYLE_IMAGES.length];
+            const diff = idx - centerCatIdx;
+            const isCenter = diff === 0;
+            const fanStyle = isDesktop
+              ? {
+                  transform: [
+                    { rotate: `${diff * 2.5}deg` },
+                    { translateY: isCenter ? -10 : Math.abs(diff) * 7 },
+                    { scale: isCenter ? 1.04 : 0.96 },
+                  ],
+                  zIndex: isCenter ? 10 : 5 - Math.abs(diff),
+                }
+              : undefined;
+
             return (
               <Pressable
                 key={cat.title}
-                onPress={() =>
+                onPress={() => {
+                  setCenterCatIdx(idx);
                   router.push({
                     pathname: "/(tabs)/explore",
                     params: { category: cat.slug || "all" },
-                  })
-                }
-                style={({ pressed }) => [styles.styleCard, pressed && { opacity: 0.94 }]}
+                  });
+                }}
+                style={[styles.tourCard, fanStyle]}
               >
                 <Image source={{ uri: img }} style={StyleSheet.absoluteFill} />
                 <LinearGradient
                   colors={["rgba(0,0,0,0.22)", "rgba(10,27,20,0.35)", "rgba(10,27,20,0.95)"]}
                   style={StyleSheet.absoluteFill}
                 />
-                <View style={styles.styleTopRow}>
-                  <View style={styles.styleBadge}>
-                    <Text style={styles.styleBadgeText}>{cat.badge}</Text>
+                <View style={styles.tourTopRow}>
+                  <View style={styles.tourBadge}>
+                    <Text style={styles.tourBadgeText}>{cat.badge}</Text>
                   </View>
-                  <View style={styles.styleIconCircle}>
-                    <Icon size={15} color={Theme.colors.white} />
+                  <View style={styles.tourIconCircle}>
+                    <Icon size={14} color={Theme.colors.white} />
                   </View>
                 </View>
 
                 <View>
-                  <Text style={styles.styleTitle} numberOfLines={2}>
-                    {cat.title}
-                  </Text>
-                  <Text style={styles.styleSubtitle} numberOfLines={2}>
+                  <Text style={styles.tourCardTitle}>{cat.title}</Text>
+                  <Text style={styles.tourCardSub} numberOfLines={2}>
                     {cat.subtitle}
                   </Text>
+                  <View style={styles.readMoreRow}>
+                    <Text style={styles.readMoreText}>Read More</Text>
+                    <ArrowRight size={12} color={Theme.colors.mintFresh} />
+                  </View>
                 </View>
               </Pressable>
             );
           })}
         </ScrollView>
+
+        <View style={styles.tourDots}>
+          {t.home.curatedCategories.items.map((_, idx) => (
+            <Pressable
+              key={idx}
+              onPress={() => setCenterCatIdx(idx)}
+              style={[styles.tourDot, idx === centerCatIdx && styles.tourDotActive]}
+            />
+          ))}
+        </View>
       </View>
 
-      {/* 5. FEATURED SANCTUARIES WITH FILTER PILLS */}
-      <View style={styles.section}>
-        <View style={styles.sectionHeader}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.sectionEyebrow}>{t.home.featuredSection.badge}</Text>
-            <Text style={styles.sectionTitle}>{t.home.featuredSection.title}</Text>
-          </View>
+      {/* 4. FEATURED SANCTUARIES IN JOIDA & BEYOND (4-Column Grid on Desktop) */}
+      <View style={[containerStyle, styles.sectionPad]}>
+        <View style={styles.handpickedPill}>
+          <View style={styles.smallGreenDot} />
+          <Text style={styles.handpickedText}>{t.home.featuredSection.badge}</Text>
         </View>
 
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.filterTabsRow}
-        >
-          {t.home.featuredSection.tabs.map((tab) => {
-            const active = activeCategory === tab.id;
-            return (
-              <Pressable
-                key={tab.id}
-                onPress={() => setActiveCategory(tab.id)}
-                style={[styles.filterTab, active && styles.filterTabActive]}
-              >
-                <Text style={[styles.filterTabText, active && styles.filterTabTextActive]}>
-                  {tab.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
+        <View style={[styles.featuredHeaderRow, isTablet && styles.featuredHeaderRowWide]}>
+          <Text style={styles.featuredHeading}>{t.home.featuredSection.title}</Text>
+
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.filterTabsRow}
+          >
+            {t.home.featuredSection.tabs.map((tab) => {
+              const active = activeCategory === tab.id;
+              return (
+                <Pressable
+                  key={tab.id}
+                  onPress={() => setActiveCategory(tab.id)}
+                  style={[styles.filterTab, active && styles.filterTabActive]}
+                >
+                  <Text style={[styles.filterTabText, active && styles.filterTabTextActive]}>
+                    {tab.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </View>
 
         {loading ? (
-          <ActivityIndicator size="large" color={Theme.colors.forestDeep} style={{ marginTop: 24 }} />
+          <ActivityIndicator size="large" color={Theme.colors.forestDeep} style={{ marginTop: 28 }} />
         ) : (
-          <View style={[styles.cardsColumn, columns > 1 && styles.cardsGrid]}>
-            {filteredStays.slice(0, columns > 1 ? 6 : 5).map((prop) => (
+          <View style={[columns > 1 && styles.cardsGrid]}>
+            {filteredStays.slice(0, columns >= 4 ? 4 : columns > 1 ? 6 : 5).map((prop) => (
               <View
                 key={prop.id}
-                style={columns === 3 ? styles.gridItem3 : columns === 2 ? styles.gridItem2 : undefined}
+                style={
+                  columns === 4
+                    ? styles.gridItem4
+                    : columns === 3
+                    ? styles.gridItem3
+                    : columns === 2
+                    ? styles.gridItem2
+                    : undefined
+                }
               >
                 <PropertyCard
                   property={prop}
@@ -523,82 +605,113 @@ export default function HomeScreen() {
             ))}
           </View>
         )}
+
+        <Pressable
+          onPress={() => router.push("/(tabs)/explore")}
+          style={styles.exploreAllPill}
+        >
+          <Text style={styles.exploreAllText}>{t.home.featuredSection.exploreAll}</Text>
+          <ArrowRight size={14} color={Theme.colors.forestDeep} />
+        </Pressable>
       </View>
 
-      {/* 6. UNIQUE LOCAL EXPERIENCES (Dark Rainforest Section matching Web) */}
-      <View style={styles.expSection}>
-        <Text style={styles.expEyebrow}>{t.home.experiencesSection.badge}</Text>
-        <Text style={styles.expHeading}>{t.home.experiencesSection.title}</Text>
-        <Text style={styles.expSubtitle}>{t.home.experiencesSection.subtitle}</Text>
+      {/* 5. TOP REGIONAL DESTINATIONS */}
+      <View style={[containerStyle, styles.sectionPad]}>
+        <View style={styles.destHeaderRow}>
+          <View>
+            <Text style={styles.tourEyebrowLeft}>{t.home.destinationsSection.badge}</Text>
+            <Text style={styles.featuredHeading}>{t.home.destinationsSection.title}</Text>
+          </View>
+          <Pressable onPress={() => router.push("/(tabs)/explore")} style={styles.viewAllLink}>
+            <Text style={styles.viewAllLinkText}>View All</Text>
+            <ArrowRight size={14} color={Theme.colors.forestDeep} />
+          </Pressable>
+        </View>
 
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.expTrack}
+          contentContainerStyle={styles.destTrack}
         >
-          {t.home.experiencesSection.items.map((exp, idx) => (
-            <Pressable
-              key={exp.title}
-              onPress={() =>
-                router.push({ pathname: "/(tabs)/explore", params: { destination: "dandeli" } })
-              }
-              style={styles.expCard}
-            >
-              <View style={styles.expImgWrap}>
-                <Image
-                  source={{ uri: EXPERIENCE_IMAGES[idx % EXPERIENCE_IMAGES.length] }}
+          {POPULAR_DEST_VISUALS.map((item) => {
+            const matched = destinations.find((d) => d.slug === item.slug);
+            return (
+              <Pressable
+                key={item.slug}
+                onPress={() =>
+                  router.push({ pathname: "/destination/[slug]", params: { slug: item.slug } })
+                }
+                style={styles.destCard}
+              >
+                <Image source={{ uri: item.image }} style={StyleSheet.absoluteFill} />
+                <LinearGradient
+                  colors={["rgba(0,0,0,0.12)", "rgba(0,0,0,0.25)", "rgba(10,27,20,0.92)"]}
                   style={StyleSheet.absoluteFill}
                 />
-                <View style={styles.expBadge}>
-                  <Text style={styles.expBadgeText}>{exp.badge}</Text>
+                <View style={styles.destTopRow}>
+                  <View style={styles.destBadge}>
+                    <Text style={styles.destBadgeText}>{item.badge}</Text>
+                  </View>
+                  {matched && (
+                    <View style={styles.destCount}>
+                      <Text style={styles.destCountText}>{matched.propertiesCount} stays</Text>
+                    </View>
+                  )}
                 </View>
-              </View>
-              <View style={styles.expBody}>
-                <Text style={styles.expMeta}>
-                  {exp.location} · {exp.duration}
-                </Text>
-                <Text style={styles.expTitle} numberOfLines={2}>
-                  {exp.title}
-                </Text>
-                <Text style={styles.expDesc} numberOfLines={2}>
-                  {exp.description}
-                </Text>
-              </View>
-            </Pressable>
-          ))}
+                <View style={styles.destBottom}>
+                  <MapPin size={13} color={Theme.colors.mintFresh} />
+                  <Text style={styles.destName}>{item.name}</Text>
+                </View>
+              </Pressable>
+            );
+          })}
         </ScrollView>
       </View>
 
-      {/* 7. PLAN YOUR NEXT GETAWAY BANNER */}
-      <Pressable
-        onPress={() => router.push("/(tabs)/explore")}
-        style={styles.getawayBanner}
-      >
-        <View style={styles.getawayIcon}>
-          <Leaf size={18} color={Theme.colors.forestDeep} />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.getawayTitle}>
-            {isKn ? "ನಿಮ್ಮ ಮುಂದಿನ ರಜೆಯನ್ನು ಯೋಜಿಸಿ" : "Plan Your Next Getaway"}
-          </Text>
-          <Text style={styles.getawaySub}>
-            {isKn
-              ? "ಶಾಂತ ಪರಿಸರ. ಅವಿಸ್ಮರಣೀಯ ಅನುಭವಗಳು."
-              : "Serene places. Unforgettable Western Ghats escapes."}
-          </Text>
-        </View>
-        <View style={styles.getawayArrow}>
-          <ArrowRight size={15} color={Theme.colors.white} />
-        </View>
-      </Pressable>
+      {/* 6. UNIQUE LOCAL EXPERIENCES (Dark Emerald Card) */}
+      <View style={[containerStyle, styles.sectionPad]}>
+        <View style={styles.expCardShell}>
+          <Text style={styles.expEyebrow}>{t.home.experiencesSection.badge}</Text>
+          <Text style={styles.expHeading}>{t.home.experiencesSection.title}</Text>
+          <Text style={styles.expSub}>{t.home.experiencesSection.subtitle}</Text>
 
-      {/* Trust Guarantee Footer */}
-      <View style={styles.trustRow}>
-        <ShieldCheck size={16} color={Theme.colors.forestEvergreen} />
-        <Text style={styles.trustFooterText}>
-          SAHYORA Verified · 100% Direct Host Pricing · Zero Hidden Markups
-        </Text>
-      </View>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.expTrack}
+          >
+            {t.home.experiencesSection.items.map((exp, idx) => (
+              <Pressable
+                key={exp.title}
+                onPress={() =>
+                  router.push({ pathname: "/(tabs)/explore", params: { destination: "dandeli" } })
+                }
+                style={styles.expItemCard}
+              >
+                <View style={styles.expImgBox}>
+                  <Image
+                    source={{ uri: EXPERIENCE_IMAGES[idx % EXPERIENCE_IMAGES.length] }}
+                    style={StyleSheet.absoluteFill}
+                  />
+                  <View style={styles.expBadge}>
+                    <Text style={styles.expBadgeText}>{exp.badge}</Text>
+                  </View>
+                </View>
+                <View style={styles.expBody}>
+                  <Text style={styles.expMeta}>
+                    {exp.location} · {exp.duration}
+                  </Text>
+                  <Text style={styles.expItemTitle} numberOfLines={2}>
+                    {exp.title}
+                  </Text>
+                  <Text style={styles.expItemDesc} numberOfLines={2}>
+                    {exp.description}
+                  </Text>
+                </View>
+              </Pressable>
+            ))}
+          </ScrollView>
+        </View>
       </View>
     </ScrollView>
   );
@@ -609,97 +722,108 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Theme.colors.warmIvory,
   },
-  videoHero: {
-    minHeight: 470,
-    backgroundColor: Theme.colors.forestMidnight,
+  mobileHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     paddingHorizontal: 16,
-    paddingBottom: 20,
-    justifyContent: "space-between",
-    borderBottomLeftRadius: 28,
-    borderBottomRightRadius: 28,
-    overflow: "hidden",
+    paddingBottom: 10,
+    backgroundColor: Theme.colors.warmIvory,
   },
-  topBar: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    zIndex: 10,
-  },
-  brandRow: {
+  mobileBrandRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
+    gap: 9,
   },
-  logoIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 11,
-    backgroundColor: "rgba(23, 61, 50, 0.75)",
-    borderWidth: 1,
-    borderColor: "rgba(101, 230, 181, 0.35)",
+  mobileLogoBox: {
+    width: 32,
+    height: 32,
+    borderRadius: 9,
+    backgroundColor: Theme.colors.forestDeep,
     alignItems: "center",
     justifyContent: "center",
   },
-  brandName: {
-    color: Theme.colors.white,
-    fontSize: 17,
-    fontWeight: "800",
+  mobileBrandName: {
+    fontFamily: Theme.fonts.serif,
+    fontSize: 16,
+    fontWeight: "700",
+    color: Theme.colors.forestDeep,
     letterSpacing: 1.4,
   },
-  brandSub: {
-    color: Theme.colors.mintMuted,
-    fontSize: 8.5,
+  mobileBrandSub: {
+    fontSize: 8,
     fontWeight: "700",
-    letterSpacing: 0.9,
+    color: Theme.colors.slateMuted,
+    letterSpacing: 0.7,
   },
-  headerActions: {
+  mobileHeaderRight: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
   },
-  glassPill: {
+  mobileLangPill: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 5,
-    backgroundColor: "rgba(10, 27, 20, 0.55)",
-    paddingHorizontal: 11,
-    paddingVertical: 7,
+    gap: 4,
+    backgroundColor: Theme.colors.white,
+    borderWidth: 1,
+    borderColor: Theme.colors.sageBorder,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
     borderRadius: 999,
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.22)",
   },
-  glassPillText: {
-    color: Theme.colors.white,
-    fontSize: 12,
+  mobileLangText: {
+    fontSize: 11.5,
     fontWeight: "700",
+    color: Theme.colors.forestDeep,
   },
-  glassCircle: {
-    width: 35,
-    height: 35,
-    borderRadius: 18,
-    backgroundColor: "rgba(10, 27, 20, 0.55)",
+  mobileBellBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: Theme.colors.white,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.22)",
+    borderColor: Theme.colors.sageBorder,
     alignItems: "center",
     justifyContent: "center",
   },
-  sceneBar: {
-    flexDirection: "row",
-    alignItems: "center",
+  heroOuter: {
+    paddingHorizontal: 14,
+  },
+  videoHeroCard: {
+    minHeight: 470,
+    borderRadius: 28,
+    overflow: "hidden",
+    backgroundColor: Theme.colors.forestMidnight,
+    padding: 18,
     justifyContent: "space-between",
-    marginTop: 18,
+    borderWidth: 1,
+    borderColor: Theme.colors.sageBorder,
+    shadowColor: "#0E241A",
+    shadowOpacity: 0.16,
+    shadowRadius: 18,
+    elevation: 6,
+  },
+  videoHeroCardDesktop: {
+    minHeight: 560,
+    borderRadius: 36,
+    padding: 28,
+  },
+  heroTopBar: {
+    flexDirection: "row",
+    justifyContent: "flex-start",
     zIndex: 10,
   },
-  sceneBadge: {
+  scenePill: {
     flexDirection: "row",
     alignItems: "center",
     gap: 7,
-    backgroundColor: "rgba(10, 27, 20, 0.48)",
-    paddingHorizontal: 11,
-    paddingVertical: 5,
-    borderRadius: 999,
+    backgroundColor: "rgba(10, 27, 20, 0.55)",
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.18)",
+    borderColor: "rgba(255,255,255,0.2)",
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
   },
   liveDot: {
     width: 7,
@@ -707,247 +831,387 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     backgroundColor: Theme.colors.mintFresh,
   },
-  sceneLabel: {
-    fontSize: 11,
+  scenePillText: {
+    fontSize: 10,
+    fontWeight: "800",
+    letterSpacing: 0.8,
+    color: Theme.colors.white,
+  },
+  heroCenter: {
+    alignItems: "center",
+    paddingVertical: 14,
+    zIndex: 10,
+  },
+  storyBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: "rgba(10, 27, 20, 0.55)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.18)",
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 999,
+    marginBottom: 14,
+  },
+  storyBadgeText: {
+    fontSize: 9.5,
+    fontWeight: "800",
+    letterSpacing: 0.9,
+    color: Theme.colors.white,
+  },
+  heroLine1: {
+    fontSize: 29,
+    fontWeight: "800",
+    color: Theme.colors.white,
+    textAlign: "center",
+    lineHeight: 34,
+  },
+  heroLine1Desktop: {
+    fontSize: 52,
+    lineHeight: 58,
+    letterSpacing: -0.6,
+  },
+  heroLine2: {
+    fontFamily: Theme.fonts.serif,
+    fontStyle: "italic",
+    fontSize: 28,
+    fontWeight: "700",
+    color: Theme.colors.mintFresh,
+    textAlign: "center",
+    lineHeight: 34,
+    marginBottom: 10,
+  },
+  heroLine2Desktop: {
+    fontSize: 50,
+    lineHeight: 56,
+    marginBottom: 14,
+  },
+  heroSub: {
+    fontSize: 13,
+    lineHeight: 19,
+    color: "rgba(248, 246, 240, 0.92)",
+    textAlign: "center",
+    maxWidth: 620,
+    marginBottom: 18,
+  },
+  heroCtas: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "center",
+    gap: 10,
+    marginBottom: 16,
+  },
+  ctaPrimary: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: Theme.colors.mintFresh,
+    paddingHorizontal: 18,
+    paddingVertical: 11,
+    borderRadius: 999,
+  },
+  ctaPrimaryText: {
+    fontSize: 12.5,
+    fontWeight: "800",
+    color: Theme.colors.forestDeep,
+  },
+  ctaSecondary: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: "rgba(10, 27, 20, 0.58)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.22)",
+    paddingHorizontal: 18,
+    paddingVertical: 11,
+    borderRadius: 999,
+  },
+  ctaSecondaryText: {
+    fontSize: 12.5,
     fontWeight: "700",
     color: Theme.colors.white,
   },
-  playBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+  trendingRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "center",
+    alignItems: "center",
+    gap: 7,
+    marginBottom: 18,
+  },
+  trendingLabel: {
+    fontSize: 11.5,
+    fontWeight: "600",
+    color: "rgba(255,255,255,0.8)",
+  },
+  trendingChip: {
+    backgroundColor: "rgba(10, 27, 20, 0.65)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.18)",
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  trendingChipText: {
+    fontSize: 11,
+    fontWeight: "600",
+    color: Theme.colors.white,
+  },
+  searchCapsule: {
+    width: "100%",
+    maxWidth: 920,
+    backgroundColor: Theme.colors.white,
+    borderRadius: 24,
+    padding: 10,
+    paddingLeft: 16,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    shadowColor: "#000",
+    shadowOpacity: 0.22,
+    shadowRadius: 16,
+    elevation: 8,
+  },
+  searchCapsuleWide: {
+    borderRadius: 999,
+    paddingVertical: 8,
+    paddingRight: 8,
+  },
+  searchField: {
+    flex: 1.6,
+  },
+  searchMetaField: {
+    flex: 1,
+    paddingHorizontal: 6,
+  },
+  searchFieldLabel: {
+    fontSize: 9,
+    fontWeight: "800",
+    letterSpacing: 0.7,
+    color: Theme.colors.slateMuted,
+    marginBottom: 3,
+  },
+  checkOutLabelRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  nightsPill: {
+    backgroundColor: Theme.colors.mutedSage,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 999,
+    marginBottom: 3,
+  },
+  nightsPillText: {
+    fontSize: 8.5,
+    fontWeight: "800",
+    color: Theme.colors.forestDeep,
+  },
+  searchInputRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: "600",
+    color: Theme.colors.charcoal,
+    paddingVertical: 2,
+  },
+  searchMetaVal: {
+    fontSize: 12.5,
+    fontWeight: "700",
+    color: Theme.colors.charcoal,
+  },
+  searchDivider: {
+    width: 1,
+    height: 30,
+    backgroundColor: Theme.colors.sageBorder,
+  },
+  discoverBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+    backgroundColor: Theme.colors.forestDeep,
+    paddingHorizontal: 18,
+    paddingVertical: 13,
+    borderRadius: 999,
+  },
+  discoverBtnText: {
+    fontSize: 11.5,
+    fontWeight: "800",
+    letterSpacing: 0.5,
+    color: Theme.colors.white,
+  },
+  videoControls: {
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    alignItems: "center",
+    gap: 10,
+    zIndex: 10,
+  },
+  videoDots: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+  },
+  vDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: "rgba(255,255,255,0.45)",
+  },
+  vDotActive: {
+    width: 22,
+    backgroundColor: Theme.colors.mintFresh,
+  },
+  vControlBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
     backgroundColor: "rgba(10, 27, 20, 0.55)",
     borderWidth: 1,
     borderColor: "rgba(255,255,255,0.22)",
     alignItems: "center",
     justifyContent: "center",
   },
-  heroContent: {
-    marginTop: 22,
-    zIndex: 10,
+  sectionPad: {
+    paddingHorizontal: 14,
+    marginTop: 28,
   },
-  heroItalic: {
-    fontSize: 17,
-    fontStyle: "italic",
-    color: Theme.colors.mintFresh,
-    fontWeight: "600",
-    marginBottom: 4,
-  },
-  heroHeadline: {
-    fontSize: 30,
-    fontWeight: "800",
-    color: Theme.colors.white,
-    lineHeight: 36,
-    letterSpacing: -0.4,
-    marginBottom: 8,
-  },
-  heroSub: {
-    fontSize: 13,
-    lineHeight: 19,
-    color: "rgba(248, 246, 240, 0.9)",
-    marginBottom: 14,
-  },
-  sceneDotsRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 6,
-    marginBottom: 16,
-  },
-  sceneChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
-    backgroundColor: "rgba(10, 27, 20, 0.5)",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.2)",
-  },
-  sceneChipActive: {
-    backgroundColor: Theme.colors.mintFresh,
-    borderColor: Theme.colors.mintFresh,
-  },
-  sceneChipText: {
-    fontSize: 10.5,
-    fontWeight: "700",
-    color: Theme.colors.white,
-  },
-  sceneChipTextActive: {
-    color: Theme.colors.forestDeep,
-  },
-  searchCapsule: {
-    backgroundColor: "rgba(23, 61, 50, 0.92)",
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: "rgba(101, 230, 181, 0.35)",
-    paddingLeft: 16,
-    paddingRight: 6,
-    paddingVertical: 6,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    shadowColor: "#000",
-    shadowOpacity: 0.25,
-    shadowRadius: 12,
-    elevation: 6,
-  },
-  searchCapsuleText: {
-    flex: 1,
-    fontSize: 13,
-    fontWeight: "600",
-    color: Theme.colors.white,
-  },
-  searchCapsuleArrow: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: Theme.colors.mintFresh,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  quickNavGrid: {
-    flexDirection: "row",
-    gap: 9,
-    paddingHorizontal: 16,
-    marginTop: 16,
-  },
-  quickTile: {
-    flex: 1,
-    backgroundColor: Theme.colors.mutedSage,
-    borderRadius: 16,
+  pillarsCard: {
+    backgroundColor: Theme.colors.white,
+    borderRadius: 24,
     borderWidth: 1,
     borderColor: Theme.colors.sageBorder,
-    paddingVertical: 13,
-    paddingHorizontal: 4,
+    padding: 14,
+    gap: 12,
+    shadowColor: "#0E241A",
+    shadowOpacity: 0.05,
+    shadowRadius: 12,
+    elevation: 2,
+  },
+  pillarsCardRow: {
+    flexDirection: "row",
+    padding: 18,
+  },
+  pillarCol: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 10,
+    padding: 10,
+    borderRadius: 16,
+  },
+  pillarHighlight: {
+    backgroundColor: Theme.colors.warmIvory,
+    borderWidth: 1,
+    borderColor: Theme.colors.warmSand,
+  },
+  pillarIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: Theme.colors.mutedSage,
     alignItems: "center",
     justifyContent: "center",
-    gap: 6,
   },
-  quickTileLabel: {
-    fontSize: 11,
+  pillarIconDark: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: Theme.colors.forestDeep,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  pillarTitle: {
+    fontFamily: Theme.fonts.serif,
+    fontSize: 15,
     fontWeight: "700",
-    color: Theme.colors.forestDeep,
+    color: Theme.colors.charcoal,
+    marginBottom: 3,
   },
-  section: {
-    marginTop: 24,
+  pillarDesc: {
+    fontSize: 11.5,
+    lineHeight: 16,
+    color: Theme.colors.slateMuted,
   },
-  sectionHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "flex-end",
-    paddingHorizontal: 16,
-    marginBottom: 12,
+  tourSection: {
+    marginTop: 40,
+    alignItems: "center",
   },
-  sectionEyebrow: {
-    fontSize: 11,
-    fontWeight: "800",
+  tourEyebrow: {
+    fontFamily: Theme.fonts.serif,
+    fontStyle: "italic",
+    fontSize: 17,
     color: Theme.colors.forestEvergreen,
-    textTransform: "uppercase",
-    letterSpacing: 0.7,
     marginBottom: 2,
   },
-  sectionTitle: {
-    fontSize: 19,
-    fontWeight: "800",
+  tourEyebrowLeft: {
+    fontFamily: Theme.fonts.serif,
+    fontStyle: "italic",
+    fontSize: 15,
+    color: Theme.colors.forestEvergreen,
+    marginBottom: 2,
+  },
+  tourTitle: {
+    fontFamily: Theme.fonts.serif,
+    fontSize: 34,
+    fontWeight: "700",
     color: Theme.colors.charcoal,
   },
-  viewAllBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    paddingVertical: 4,
+  titleRule: {
+    width: 52,
+    height: 2,
+    backgroundColor: Theme.colors.forestDeep,
+    borderRadius: 2,
+    marginTop: 8,
+    marginBottom: 24,
   },
-  viewAllText: {
-    fontSize: 12.5,
-    fontWeight: "700",
-    color: Theme.colors.forestDeep,
+  tourTrack: {
+    paddingHorizontal: 18,
+    paddingVertical: 18,
+    gap: 16,
   },
-  horizontalList: {
-    paddingHorizontal: 16,
-    gap: 12,
-  },
-  popularCard: {
-    width: 242,
-    height: 164,
-    borderRadius: 22,
+  tourCard: {
+    width: 215,
+    height: 278,
+    borderRadius: 26,
     overflow: "hidden",
-    padding: 12,
+    padding: 16,
     justifyContent: "space-between",
     backgroundColor: Theme.colors.forestDark,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.2)",
     shadowColor: "#0E241A",
-    shadowOpacity: 0.16,
-    shadowRadius: 8,
-    elevation: 3,
+    shadowOpacity: 0.18,
+    shadowRadius: 14,
+    elevation: 5,
   },
-  popularTopRow: {
+  tourTopRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
   },
-  popularBadge: {
-    backgroundColor: "rgba(255,255,255,0.94)",
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
-  },
-  popularBadgeText: {
-    fontSize: 10.5,
-    fontWeight: "800",
-    color: Theme.colors.forestDeep,
-  },
-  popularCount: {
-    backgroundColor: "rgba(10,27,20,0.6)",
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 999,
-  },
-  popularCountText: {
-    fontSize: 10,
-    fontWeight: "700",
-    color: Theme.colors.mintFresh,
-  },
-  popularBottom: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-  },
-  popularName: {
-    fontSize: 14,
-    fontWeight: "800",
-    color: Theme.colors.white,
-  },
-  styleCard: {
-    width: 190,
-    height: 240,
-    borderRadius: 24,
-    overflow: "hidden",
-    padding: 14,
-    justifyContent: "space-between",
-    backgroundColor: Theme.colors.forestDark,
-    shadowColor: "#0E241A",
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    elevation: 3,
-  },
-  styleTopRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  styleBadge: {
+  tourBadge: {
     backgroundColor: "rgba(255,255,255,0.22)",
     borderWidth: 1,
     borderColor: "rgba(255,255,255,0.28)",
-    paddingHorizontal: 9,
+    paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 999,
   },
-  styleBadgeText: {
+  tourBadgeText: {
     fontSize: 9.5,
     fontWeight: "800",
     color: Theme.colors.white,
+    letterSpacing: 0.6,
     textTransform: "uppercase",
-    letterSpacing: 0.5,
   },
-  styleIconCircle: {
+  tourIconCircle: {
     width: 30,
     height: 30,
     borderRadius: 15,
@@ -955,21 +1219,87 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  styleTitle: {
-    fontSize: 16,
-    fontWeight: "800",
+  tourCardTitle: {
+    fontFamily: Theme.fonts.serif,
+    fontSize: 20,
+    fontWeight: "700",
     color: Theme.colors.white,
     marginBottom: 4,
   },
-  styleSubtitle: {
-    fontSize: 11,
-    lineHeight: 15,
+  tourCardSub: {
+    fontSize: 11.5,
+    lineHeight: 16,
     color: "rgba(255,255,255,0.85)",
+    marginBottom: 8,
+  },
+  readMoreRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  readMoreText: {
+    fontSize: 11.5,
+    fontWeight: "700",
+    color: Theme.colors.mintFresh,
+  },
+  tourDots: {
+    flexDirection: "row",
+    gap: 6,
+    marginTop: 8,
+  },
+  tourDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: Theme.colors.sageBorder,
+  },
+  tourDotActive: {
+    width: 24,
+    backgroundColor: Theme.colors.forestDeep,
+  },
+  handpickedPill: {
+    alignSelf: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: Theme.colors.mutedSage,
+    borderWidth: 1,
+    borderColor: Theme.colors.sageBorder,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: 999,
+    marginBottom: 10,
+  },
+  smallGreenDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: Theme.colors.forestDeep,
+  },
+  handpickedText: {
+    fontSize: 10,
+    fontWeight: "800",
+    letterSpacing: 0.8,
+    color: Theme.colors.forestDeep,
+    textTransform: "uppercase",
+  },
+  featuredHeaderRow: {
+    gap: 12,
+    marginBottom: 18,
+  },
+  featuredHeaderRowWide: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  featuredHeading: {
+    fontFamily: Theme.fonts.serif,
+    fontSize: 28,
+    fontWeight: "700",
+    color: Theme.colors.charcoal,
   },
   filterTabsRow: {
-    paddingHorizontal: 16,
     gap: 8,
-    marginBottom: 14,
   },
   filterTab: {
     paddingHorizontal: 14,
@@ -992,9 +1322,6 @@ const styles = StyleSheet.create({
     color: Theme.colors.white,
     fontWeight: "700",
   },
-  cardsColumn: {
-    paddingHorizontal: 16,
-  },
   cardsGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -1006,47 +1333,130 @@ const styles = StyleSheet.create({
   gridItem3: {
     width: "32%",
   },
-  expSection: {
-    marginHorizontal: 16,
-    marginTop: 12,
+  gridItem4: {
+    width: "23.8%",
+  },
+  exploreAllPill: {
+    alignSelf: "center",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: Theme.colors.white,
+    borderWidth: 1,
+    borderColor: Theme.colors.sageBorder,
+    paddingHorizontal: 22,
+    paddingVertical: 12,
+    borderRadius: 999,
+    marginTop: 10,
+  },
+  exploreAllText: {
+    fontSize: 12.5,
+    fontWeight: "700",
+    color: Theme.colors.forestDeep,
+  },
+  destHeaderRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "flex-end",
+    marginBottom: 16,
+  },
+  viewAllLink: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  viewAllLinkText: {
+    fontSize: 12.5,
+    fontWeight: "700",
+    color: Theme.colors.forestDeep,
+  },
+  destTrack: {
+    gap: 14,
+  },
+  destCard: {
+    width: 230,
+    height: 168,
+    borderRadius: 22,
+    overflow: "hidden",
+    padding: 12,
+    justifyContent: "space-between",
+    backgroundColor: Theme.colors.forestDark,
+  },
+  destTopRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  destBadge: {
+    backgroundColor: "rgba(255,255,255,0.94)",
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  destBadgeText: {
+    fontSize: 10,
+    fontWeight: "800",
+    color: Theme.colors.forestDeep,
+  },
+  destCount: {
+    backgroundColor: "rgba(10,27,20,0.65)",
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  destCountText: {
+    fontSize: 10,
+    fontWeight: "700",
+    color: Theme.colors.mintFresh,
+  },
+  destBottom: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+  },
+  destName: {
+    fontSize: 14,
+    fontWeight: "800",
+    color: Theme.colors.white,
+  },
+  expCardShell: {
     backgroundColor: Theme.colors.forestDeep,
-    borderRadius: 26,
-    paddingVertical: 20,
-    paddingHorizontal: 16,
+    borderRadius: 28,
+    padding: 22,
   },
   expEyebrow: {
     fontSize: 10.5,
     fontWeight: "800",
     color: Theme.colors.mintFresh,
-    textTransform: "uppercase",
     letterSpacing: 1,
+    textTransform: "uppercase",
     marginBottom: 4,
   },
   expHeading: {
-    fontSize: 21,
-    fontWeight: "800",
+    fontFamily: Theme.fonts.serif,
+    fontSize: 28,
+    fontWeight: "700",
     color: Theme.colors.white,
     marginBottom: 4,
   },
-  expSubtitle: {
-    fontSize: 12,
-    lineHeight: 17,
+  expSub: {
+    fontSize: 12.5,
     color: Theme.colors.mutedSage,
-    marginBottom: 14,
+    marginBottom: 16,
   },
   expTrack: {
-    gap: 12,
+    gap: 14,
   },
-  expCard: {
-    width: 232,
+  expItemCard: {
+    width: 260,
     backgroundColor: Theme.colors.forestMidnight,
-    borderRadius: 18,
+    borderRadius: 20,
     overflow: "hidden",
     borderWidth: 1,
     borderColor: "rgba(255,255,255,0.12)",
   },
-  expImgWrap: {
-    height: 132,
+  expImgBox: {
+    height: 150,
     position: "relative",
     backgroundColor: Theme.colors.forestDark,
   },
@@ -1067,7 +1477,7 @@ const styles = StyleSheet.create({
     color: Theme.colors.mintFresh,
   },
   expBody: {
-    padding: 12,
+    padding: 13,
   },
   expMeta: {
     fontSize: 10,
@@ -1075,66 +1485,16 @@ const styles = StyleSheet.create({
     color: Theme.colors.mintFresh,
     marginBottom: 4,
   },
-  expTitle: {
-    fontSize: 14,
-    fontWeight: "800",
+  expItemTitle: {
+    fontFamily: Theme.fonts.serif,
+    fontSize: 17,
+    fontWeight: "700",
     color: Theme.colors.white,
     marginBottom: 4,
   },
-  expDesc: {
+  expItemDesc: {
     fontSize: 11.5,
     lineHeight: 16,
     color: Theme.colors.mutedSage,
-  },
-  getawayBanner: {
-    marginHorizontal: 16,
-    marginTop: 18,
-    backgroundColor: Theme.colors.mutedSage,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: Theme.colors.sageBorder,
-    padding: 14,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-  },
-  getawayIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: Theme.colors.white,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  getawayTitle: {
-    fontSize: 14,
-    fontWeight: "800",
-    color: Theme.colors.forestDeep,
-  },
-  getawaySub: {
-    fontSize: 11.5,
-    color: Theme.colors.slateMuted,
-    marginTop: 1,
-  },
-  getawayArrow: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: Theme.colors.forestDeep,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  trustRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    marginTop: 16,
-    paddingHorizontal: 16,
-  },
-  trustFooterText: {
-    fontSize: 11,
-    fontWeight: "600",
-    color: Theme.colors.slateMuted,
   },
 });

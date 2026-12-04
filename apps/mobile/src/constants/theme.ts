@@ -1,3 +1,5 @@
+import { Platform } from "react-native";
+
 export const Theme = {
   colors: {
     forestDeep: "#173D32",
@@ -27,6 +29,18 @@ export const Theme = {
     successBg: "#DCFCE7",
     warning: "#B45309",
     warningBg: "#FEF3C7",
+  },
+  fonts: {
+    serif: Platform.select({
+      web: '"Cormorant Garamond", Georgia, serif',
+      ios: "Georgia",
+      android: "serif",
+      default: "serif",
+    }),
+    sans: Platform.select({
+      web: '"Outfit", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+      default: undefined,
+    }),
   },
   radius: {
     sm: 8,
