@@ -1,0 +1,145 @@
+import React, { createContext, useContext, useEffect, useState } from "react";
+import { User } from "../types";
+import {
+  getCurrentUser,
+  getStoredToken,
+  loginUser,
+  registerUser,
+  setStoredToken,
+  updateProfile as apiUpdateProfile,
+} from "../lib/api";
+
+interface AuthContextType {
+  user: User | null;
+  token: string | null;
+  isLoading: boolean;
+  login: (email: string, password: string) => Promise<User>;
+  register: (data: {
+    email: string;
+    password: string;
+    fullName: string;
+    phoneNumber?: string;
+    preferredLanguage?: "en" | "kn";
+  }) => Promise<User>;
+  logout: () => Promise<void>;
+  refreshUser: () => Promise<void>;
+  updateUserProfile: (data: {
+    fullName: string;
+    phoneNumber?: string;
+    preferredLanguage: "en" | "kn";
+  }) => Promise<User>;
+}
+
+const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const [user, setUser] = useState<User | null>(null);
+  const [token, setToken] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const existingToken = await getStoredToken();
+        if (existingToken && active) {
+          setToken(existingToken);
+          try {
+            const userData = await getCurrentUser();
+            if (active) setUser(userData);
+          } catch {
+            await setStoredToken(null);
+            if (active) {
+              setToken(null);
+              setUser(null);
+            }
+          }
+        }
+      } finally {
+        if (active) setIsLoading(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const login = async (email: string, password: string): Promise<User> => {
+    setIsLoading(true);
+    try {
+      const res = await loginUser(email, password);
+      setUser(res.user);
+      setToken(res.token);
+      return res.user;
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const register = async (data: {
+    email: string;
+    password: string;
+    fullName: string;
+    phoneNumber?: string;
+    preferredLanguage?: "en" | "kn";
+  }): Promise<User> => {
+    setIsLoading(true);
+    try {
+      const res = await registerUser(data);
+      setUser(res.user);
+      setToken(res.token);
+      return res.user;
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const logout = async () => {
+    await setStoredToken(null);
+    setToken(null);
+    setUser(null);
+  };
+
+  const refreshUser = async () => {
+    if (!token) return;
+    try {
+      const userData = await getCurrentUser();
+      setUser(userData);
+    } catch {
+      // Ignore
+    }
+  };
+
+  const updateUserProfile = async (data: {
+    fullName: string;
+    phoneNumber?: string;
+    preferredLanguage: "en" | "kn";
+  }) => {
+    const updated = await apiUpdateProfile(data);
+    setUser(updated);
+    return updated;
+  };
+
+  return (
+    <AuthContext.Provider
+      value={{
+        user,
+        token,
+        isLoading,
+        login,
+        register,
+        logout,
+        refreshUser,
+        updateUserProfile,
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
+}
+
+export function useAuth() {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error("useAuth must be used within AuthProvider");
+  return ctx;
+}

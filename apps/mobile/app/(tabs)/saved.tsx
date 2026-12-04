@@ -1,0 +1,121 @@
+import React from "react";
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from "react-native";
+import { useRouter } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Heart } from "lucide-react-native";
+import { Theme } from "../../src/constants/theme";
+import { useLanguage } from "../../src/context/LanguageContext";
+import { useSaved } from "../../src/context/SavedContext";
+import { PropertyCard } from "../../src/components/PropertyCard";
+
+export default function SavedScreen() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { t } = useLanguage();
+  const { savedProperties, isLoading, refreshSaved } = useSaved();
+
+  return (
+    <View style={[styles.screen, { paddingTop: insets.top }]}>
+      <View style={styles.header}>
+        <Text style={styles.title}>{t.savedPage.title}</Text>
+        <Text style={styles.subtitle}>
+          {t.savedPage.countSubtitle(savedProperties.length)}
+        </Text>
+      </View>
+
+      {isLoading ? (
+        <ActivityIndicator size="large" color={Theme.colors.forestDeep} style={{ marginTop: 40 }} />
+      ) : (
+        <FlatList
+          data={savedProperties}
+          keyExtractor={(item) => item.id}
+          onRefresh={refreshSaved}
+          refreshing={isLoading}
+          contentContainerStyle={styles.list}
+          renderItem={({ item }) => (
+            <PropertyCard
+              property={item}
+              onPress={() =>
+                router.push({ pathname: "/stay/[slug]", params: { slug: item.slug } })
+              }
+            />
+          )}
+          ListEmptyComponent={
+            <View style={styles.emptyCard}>
+              <Heart size={40} color={Theme.colors.forestEvergreen} />
+              <Text style={styles.emptyTitle}>{t.savedPage.emptyTitle}</Text>
+              <Text style={styles.emptyDesc}>{t.savedPage.emptyDesc}</Text>
+              <Pressable
+                onPress={() => router.push("/(tabs)/explore")}
+                style={styles.exploreBtn}
+              >
+                <Text style={styles.exploreBtnText}>{t.savedPage.exploreBtn}</Text>
+              </Pressable>
+            </View>
+          }
+        />
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    backgroundColor: Theme.colors.warmIvory,
+  },
+  header: {
+    backgroundColor: Theme.colors.forestDeep,
+    paddingHorizontal: 18,
+    paddingVertical: 16,
+  },
+  title: {
+    fontSize: 20,
+    fontWeight: "800",
+    color: Theme.colors.white,
+  },
+  subtitle: {
+    fontSize: 12,
+    color: Theme.colors.mintMuted,
+    marginTop: 2,
+  },
+  list: {
+    padding: 16,
+    paddingBottom: 28,
+  },
+  emptyCard: {
+    margin: 8,
+    marginTop: 20,
+    backgroundColor: Theme.colors.white,
+    borderRadius: Theme.radius.lg,
+    borderWidth: 1,
+    borderColor: Theme.colors.sageBorder,
+    padding: 26,
+    alignItems: "center",
+  },
+  emptyTitle: {
+    fontSize: 17,
+    fontWeight: "800",
+    color: Theme.colors.charcoal,
+    marginTop: 12,
+  },
+  emptyDesc: {
+    fontSize: 13,
+    color: Theme.colors.slateMuted,
+    textAlign: "center",
+    marginTop: 6,
+    marginBottom: 18,
+    lineHeight: 19,
+  },
+  exploreBtn: {
+    backgroundColor: Theme.colors.forestDeep,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    borderRadius: Theme.radius.md,
+  },
+  exploreBtnText: {
+    color: Theme.colors.white,
+    fontSize: 14,
+    fontWeight: "700",
+  },
+});
