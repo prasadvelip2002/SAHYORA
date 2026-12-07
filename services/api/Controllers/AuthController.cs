@@ -1,10 +1,18 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
+using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Aavora.Api.Data;
 using Aavora.Api.Domain;
 using Aavora.Api.DTOs;
@@ -18,11 +26,19 @@ public class AuthController : ControllerBase
 {
     private readonly AavoraDbContext _db;
     private readonly IJwtService _jwt;
+    private readonly IConfiguration _config;
+    private readonly IHttpClientFactory _httpClientFactory;
 
-    public AuthController(AavoraDbContext db, IJwtService jwt)
+    public AuthController(
+        AavoraDbContext db,
+        IJwtService jwt,
+        IConfiguration config,
+        IHttpClientFactory httpClientFactory)
     {
         _db = db;
         _jwt = jwt;
+        _config = config;
+        _httpClientFactory = httpClientFactory;
     }
 
     [HttpPost("register")]
@@ -192,5 +208,363 @@ public class AuthController : ControllerBase
 
         var memberships = user.Memberships.Select(m => new OrgMembershipDto(m.OrganizationId, m.Organization.Name, m.Role)).ToList();
         return Ok(new UserProfileDto(user.Id, user.Email, user.FullName, user.PhoneNumber, user.Role, user.PreferredLanguage, memberships));
+    }
+
+    /// <summary>
+    /// Reports whether Google OAuth 2.0 credentials are configured on this server.
+    /// </summary>
+    [HttpGet("google/status")]
+    public IActionResult GoogleStatus()
+    {
+        var (clientId, clientSecret, _, _) = GetGoogleAuthSettings();
+        return Ok(new
+        {
+            configured = !string.IsNullOrWhiteSpace(clientId) && !string.IsNullOrWhiteSpace(clientSecret)
+        });
+    }
+
+    /// <summary>
+    /// Initiates Google OAuth 2.0 flow for Expo Go, Web, and native apps via backend callback broker.
+    /// </summary>
+    [HttpGet("google/start")]
+    public IActionResult GoogleStart([FromQuery(Name = "redirect_uri")] string? redirectUri, [FromQuery(Name = "preferred_language")] string? preferredLanguage)
+    {
+        if (!IsAllowedAppRedirectUri(redirectUri))
+        {
+            return BadRequest(new { message = "Invalid or missing redirect_uri." });
+        }
+
+        var (clientId, clientSecret, configuredCallback, _) = GetGoogleAuthSettings();
+        if (string.IsNullOrWhiteSpace(clientId) || string.IsNullOrWhiteSpace(clientSecret))
+        {
+            return Redirect(AppendQuery(redirectUri!, "error", "Google Sign-In is not configured on the server yet (missing GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET)."));
+        }
+
+        var lang = preferredLanguage == "kn" ? "kn" : "en";
+        var state = CreateSignedState(redirectUri!, lang);
+        var callbackUri = !string.IsNullOrWhiteSpace(configuredCallback)
+            ? configuredCallback
+            : $"{Request.Scheme}://{Request.Host}/api/v1/auth/google/callback";
+
+        var googleUrl = QueryHelpers.AddQueryString("https://accounts.google.com/o/oauth2/v2/auth", new Dictionary<string, string?>
+        {
+            ["client_id"] = clientId,
+            ["redirect_uri"] = callbackUri,
+            ["response_type"] = "code",
+            ["scope"] = "openid email profile",
+            ["state"] = state,
+            ["prompt"] = "select_account",
+            ["access_type"] = "online"
+        });
+
+        return Redirect(googleUrl);
+    }
+
+    /// <summary>
+    /// Handles Google OAuth 2.0 callback, exchanges code, provisions/loads user, and redirects with AAVORA JWT.
+    /// </summary>
+    [HttpGet("google/callback")]
+    public async Task<IActionResult> GoogleCallback([FromQuery] string? code, [FromQuery] string? state, [FromQuery] string? error)
+    {
+        if (string.IsNullOrWhiteSpace(state) || !TryVerifySignedState(state, out var appRedirectUri, out var preferredLanguage))
+        {
+            return BadRequest(new { message = "Invalid or expired Google OAuth state." });
+        }
+
+        if (!string.IsNullOrWhiteSpace(error))
+        {
+            return Redirect(AppendQuery(appRedirectUri, "error", error == "access_denied" ? "Google sign-in was cancelled." : $"Google sign-in failed: {error}"));
+        }
+
+        if (string.IsNullOrWhiteSpace(code))
+        {
+            return Redirect(AppendQuery(appRedirectUri, "error", "Missing Google authorization code."));
+        }
+
+        var (clientId, clientSecret, configuredCallback, allowedClientIds) = GetGoogleAuthSettings();
+        if (string.IsNullOrWhiteSpace(clientId) || string.IsNullOrWhiteSpace(clientSecret))
+        {
+            return Redirect(AppendQuery(appRedirectUri, "error", "Google Sign-In is not configured on the server."));
+        }
+
+        var callbackUri = !string.IsNullOrWhiteSpace(configuredCallback)
+            ? configuredCallback
+            : $"{Request.Scheme}://{Request.Host}/api/v1/auth/google/callback";
+
+        try
+        {
+            var (idToken, accessToken) = await ExchangeGoogleCodeAsync(code, callbackUri, clientId, clientSecret);
+            var googleUser = await VerifyGoogleTokenAsync(idToken, accessToken, allowedClientIds);
+            var auth = await FindOrCreateGoogleUserAsync(googleUser.Email, googleUser.FullName, preferredLanguage);
+            return Redirect(AppendQuery(appRedirectUri, "token", auth.Token));
+        }
+        catch (Exception ex)
+        {
+            return Redirect(AppendQuery(appRedirectUri, "error", ex.Message));
+        }
+    }
+
+    /// <summary>
+    /// Verifies a Google ID token or access token directly and returns an AAVORA JWT session.
+    /// </summary>
+    [HttpPost("google")]
+    public async Task<ActionResult<AuthResponse>> GoogleSignIn([FromBody] GoogleAuthRequest req)
+    {
+        if (string.IsNullOrWhiteSpace(req.IdToken) && string.IsNullOrWhiteSpace(req.AccessToken))
+        {
+            return BadRequest(new { message = "A Google idToken or accessToken is required." });
+        }
+
+        var (_, _, _, allowedClientIds) = GetGoogleAuthSettings();
+
+        try
+        {
+            var googleUser = await VerifyGoogleTokenAsync(req.IdToken, req.AccessToken, allowedClientIds);
+            var lang = req.PreferredLanguage == "kn" ? "kn" : "en";
+            var auth = await FindOrCreateGoogleUserAsync(googleUser.Email, googleUser.FullName, lang);
+            return Ok(auth);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return Unauthorized(new { message = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
+    private (string ClientId, string ClientSecret, string RedirectUri, HashSet<string> AllowedClientIds) GetGoogleAuthSettings()
+    {
+        var clientId = _config["GoogleAuth:ClientId"] ?? Environment.GetEnvironmentVariable("GOOGLE_CLIENT_ID") ?? "";
+        var clientSecret = _config["GoogleAuth:ClientSecret"] ?? Environment.GetEnvironmentVariable("GOOGLE_CLIENT_SECRET") ?? "";
+        var redirectUri = _config["GoogleAuth:RedirectUri"] ?? Environment.GetEnvironmentVariable("GOOGLE_REDIRECT_URI") ?? "";
+        var extraIdsRaw = _config["GoogleAuth:AllowedClientIds"] ?? Environment.GetEnvironmentVariable("GOOGLE_ALLOWED_CLIENT_IDS") ?? "";
+
+        var allowed = new HashSet<string>(StringComparer.Ordinal);
+        if (!string.IsNullOrWhiteSpace(clientId)) allowed.Add(clientId.Trim());
+        foreach (var id in extraIdsRaw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            allowed.Add(id);
+        }
+
+        return (clientId.Trim(), clientSecret.Trim(), redirectUri.Trim(), allowed);
+    }
+
+    private static bool IsAllowedAppRedirectUri(string? uri)
+    {
+        if (string.IsNullOrWhiteSpace(uri)) return false;
+        return uri.StartsWith("exp://", StringComparison.OrdinalIgnoreCase)
+            || uri.StartsWith("exps://", StringComparison.OrdinalIgnoreCase)
+            || uri.StartsWith("sahyora://", StringComparison.OrdinalIgnoreCase)
+            || uri.StartsWith("aavora://", StringComparison.OrdinalIgnoreCase)
+            || uri.StartsWith("http://localhost", StringComparison.OrdinalIgnoreCase)
+            || uri.StartsWith("http://127.0.0.1", StringComparison.OrdinalIgnoreCase)
+            || uri.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string AppendQuery(string baseUrl, string key, string value)
+    {
+        var separator = baseUrl.Contains('?') ? "&" : "?";
+        return $"{baseUrl}{separator}{Uri.EscapeDataString(key)}={Uri.EscapeDataString(value)}";
+    }
+
+    private string CreateSignedState(string redirectUri, string preferredLanguage)
+    {
+        var payloadObj = new
+        {
+            r = redirectUri,
+            l = preferredLanguage,
+            exp = DateTimeOffset.UtcNow.AddMinutes(10).ToUnixTimeSeconds()
+        };
+        var payloadBytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(payloadObj));
+        var payloadB64 = WebEncoders.Base64UrlEncode(payloadBytes);
+        var sigB64 = ComputeStateHmac(payloadB64);
+        return $"{payloadB64}.{sigB64}";
+    }
+
+    private bool TryVerifySignedState(string state, out string redirectUri, out string preferredLanguage)
+    {
+        redirectUri = string.Empty;
+        preferredLanguage = "en";
+
+        var parts = state.Split('.');
+        if (parts.Length != 2) return false;
+
+        var expectedSig = ComputeStateHmac(parts[0]);
+        var actualBytes = Encoding.UTF8.GetBytes(parts[1]);
+        var expectedBytes = Encoding.UTF8.GetBytes(expectedSig);
+        if (actualBytes.Length != expectedBytes.Length || !CryptographicOperations.FixedTimeEquals(actualBytes, expectedBytes))
+        {
+            return false;
+        }
+
+        try
+        {
+            var json = Encoding.UTF8.GetString(WebEncoders.Base64UrlDecode(parts[0]));
+            using var doc = JsonDocument.Parse(json);
+            var root = doc.RootElement;
+            var exp = root.GetProperty("exp").GetInt64();
+            if (DateTimeOffset.UtcNow.ToUnixTimeSeconds() > exp) return false;
+
+            var r = root.GetProperty("r").GetString();
+            if (!IsAllowedAppRedirectUri(r)) return false;
+
+            redirectUri = r!;
+            preferredLanguage = root.TryGetProperty("l", out var lProp) && lProp.GetString() == "kn" ? "kn" : "en";
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private string ComputeStateHmac(string payload)
+    {
+        var secret = _config["Jwt:Secret"] ?? "AavoraMasterSecretKeyForAccommodationBooking2026SecureLongString!";
+        using var hmac = new HMACSHA256(Encoding.UTF8.GetBytes(secret));
+        var hash = hmac.ComputeHash(Encoding.UTF8.GetBytes(payload));
+        return WebEncoders.Base64UrlEncode(hash);
+    }
+
+    private async Task<(string? IdToken, string? AccessToken)> ExchangeGoogleCodeAsync(string code, string callbackUri, string clientId, string clientSecret)
+    {
+        var client = _httpClientFactory.CreateClient();
+        using var content = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["code"] = code,
+            ["client_id"] = clientId,
+            ["client_secret"] = clientSecret,
+            ["redirect_uri"] = callbackUri,
+            ["grant_type"] = "authorization_code"
+        });
+
+        var resp = await client.PostAsync("https://oauth2.googleapis.com/token", content);
+        var body = await resp.Content.ReadAsStringAsync();
+        if (!resp.IsSuccessStatusCode)
+        {
+            throw new InvalidOperationException("Failed to exchange Google authorization code.");
+        }
+
+        using var doc = JsonDocument.Parse(body);
+        var root = doc.RootElement;
+        var idToken = root.TryGetProperty("id_token", out var idProp) ? idProp.GetString() : null;
+        var accessToken = root.TryGetProperty("access_token", out var accProp) ? accProp.GetString() : null;
+        return (idToken, accessToken);
+    }
+
+    private async Task<(string Email, string FullName)> VerifyGoogleTokenAsync(string? idToken, string? accessToken, IReadOnlyCollection<string> allowedClientIds)
+    {
+        var client = _httpClientFactory.CreateClient();
+
+        if (!string.IsNullOrWhiteSpace(idToken))
+        {
+            var resp = await client.GetAsync($"https://oauth2.googleapis.com/tokeninfo?id_token={Uri.EscapeDataString(idToken)}");
+            if (!resp.IsSuccessStatusCode)
+            {
+                throw new UnauthorizedAccessException("Invalid or expired Google ID token.");
+            }
+
+            using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync());
+            var root = doc.RootElement;
+
+            var aud = root.TryGetProperty("aud", out var audProp) ? audProp.GetString() : null;
+            if (allowedClientIds.Count > 0 && (string.IsNullOrWhiteSpace(aud) || !allowedClientIds.Contains(aud)))
+            {
+                throw new UnauthorizedAccessException("Google token audience does not match this application.");
+            }
+
+            var emailVerified = root.TryGetProperty("email_verified", out var verProp) &&
+                                (verProp.ValueKind == JsonValueKind.True || string.Equals(verProp.GetString(), "true", StringComparison.OrdinalIgnoreCase));
+            var email = root.TryGetProperty("email", out var emailProp) ? emailProp.GetString() : null;
+            if (!emailVerified || string.IsNullOrWhiteSpace(email))
+            {
+                throw new UnauthorizedAccessException("Google account email is missing or not verified.");
+            }
+
+            var name = root.TryGetProperty("name", out var nameProp) ? nameProp.GetString() : null;
+            return (email, string.IsNullOrWhiteSpace(name) ? email.Split('@')[0] : name);
+        }
+
+        if (!string.IsNullOrWhiteSpace(accessToken))
+        {
+            if (allowedClientIds.Count > 0)
+            {
+                var infoResp = await client.GetAsync($"https://oauth2.googleapis.com/tokeninfo?access_token={Uri.EscapeDataString(accessToken)}");
+                if (!infoResp.IsSuccessStatusCode)
+                {
+                    throw new UnauthorizedAccessException("Invalid or expired Google access token.");
+                }
+                using var infoDoc = JsonDocument.Parse(await infoResp.Content.ReadAsStringAsync());
+                var aud = infoDoc.RootElement.TryGetProperty("aud", out var audProp) ? audProp.GetString() : null;
+                var azp = infoDoc.RootElement.TryGetProperty("azp", out var azpProp) ? azpProp.GetString() : null;
+                if (!allowedClientIds.Contains(aud ?? "") && !allowedClientIds.Contains(azp ?? ""))
+                {
+                    throw new UnauthorizedAccessException("Google access token does not belong to this application.");
+                }
+            }
+
+            using var req = new HttpRequestMessage(HttpMethod.Get, "https://www.googleapis.com/oauth2/v3/userinfo");
+            req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+            var userResp = await client.SendAsync(req);
+            if (!userResp.IsSuccessStatusCode)
+            {
+                throw new UnauthorizedAccessException("Could not verify Google user profile.");
+            }
+
+            using var userDoc = JsonDocument.Parse(await userResp.Content.ReadAsStringAsync());
+            var root = userDoc.RootElement;
+            var emailVerified = root.TryGetProperty("email_verified", out var verProp) &&
+                                (verProp.ValueKind == JsonValueKind.True || string.Equals(verProp.GetString(), "true", StringComparison.OrdinalIgnoreCase));
+            var email = root.TryGetProperty("email", out var emailProp) ? emailProp.GetString() : null;
+            if (!emailVerified || string.IsNullOrWhiteSpace(email))
+            {
+                throw new UnauthorizedAccessException("Google account email is missing or not verified.");
+            }
+
+            var name = root.TryGetProperty("name", out var nameProp) ? nameProp.GetString() : null;
+            return (email, string.IsNullOrWhiteSpace(name) ? email.Split('@')[0] : name);
+        }
+
+        throw new InvalidOperationException("No Google token provided.");
+    }
+
+    private async Task<AuthResponse> FindOrCreateGoogleUserAsync(string email, string fullName, string preferredLanguage)
+    {
+        var emailLower = email.Trim().ToLowerInvariant();
+        var user = await _db.Users
+            .Include(u => u.Memberships)
+                .ThenInclude(m => m.Organization)
+            .FirstOrDefaultAsync(u => u.Email == emailLower);
+
+        if (user == null)
+        {
+            var randomPassword = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+            user = new User
+            {
+                Id = Guid.NewGuid(),
+                Email = emailLower,
+                PasswordHash = BCrypt.Net.BCrypt.HashPassword(randomPassword),
+                FullName = fullName.Trim(),
+                Role = "Customer",
+                PreferredLanguage = preferredLanguage == "kn" ? "kn" : "en",
+                IsActive = true,
+                CreatedAtUtc = DateTime.UtcNow
+            };
+            await _db.Users.AddAsync(user);
+            await _db.SaveChangesAsync();
+        }
+        else if (!user.IsActive)
+        {
+            throw new UnauthorizedAccessException("This account is disabled.");
+        }
+
+        var memberships = user.Memberships
+            .Select(m => new OrgMembershipDto(m.OrganizationId, m.Organization.Name, m.Role))
+            .ToList();
+        var token = _jwt.GenerateToken(user, memberships.Select(m => m.OrganizationId));
+        var profile = new UserProfileDto(user.Id, user.Email, user.FullName, user.PhoneNumber, user.Role, user.PreferredLanguage, memberships);
+        return new AuthResponse(token, profile);
     }
 }

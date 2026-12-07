@@ -6,6 +6,7 @@ namespace Aavora.Api.DTOs;
 // --- Auth DTOs ---
 public record RegisterRequest(string Email, string Password, string FullName, string? PhoneNumber, string? Role, string? PreferredLanguage);
 public record LoginRequest(string Email, string Password);
+public record GoogleAuthRequest(string? IdToken, string? AccessToken, string? PreferredLanguage);
 public record AuthResponse(string Token, UserProfileDto User);
 public record UserProfileDto(Guid Id, string Email, string FullName, string? PhoneNumber, string Role, string PreferredLanguage, List<OrgMembershipDto> Memberships);
 public record OrgMembershipDto(Guid OrganizationId, string OrganizationName, string Role);
