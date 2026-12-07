@@ -1,4 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import Constants from "expo-constants";
 import * as Linking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
 import { Platform } from "react-native";
@@ -401,6 +402,38 @@ export async function completeGoogleAuth(token: string): Promise<{ token: string
   }
 }
 
+function getAuthReturnUrl(): string {
+  const defaultUrl = Linking.createURL("auth-callback");
+  if (Platform.OS === "web") {
+    return defaultUrl;
+  }
+
+  const linkingUri = Constants.linkingUri || "";
+  const hostUri =
+    Constants.expoConfig?.hostUri ||
+    (Constants.expoGoConfig as { debuggerHost?: string } | null)?.debuggerHost ||
+    "";
+  const isExpoGo =
+    Constants.appOwnership === "expo" ||
+    Constants.executionEnvironment === "storeClient" ||
+    linkingUri.startsWith("exp://") ||
+    linkingUri.startsWith("exps://");
+
+  if (isExpoGo && !defaultUrl.startsWith("exp://") && !defaultUrl.startsWith("exps://")) {
+    if (linkingUri.startsWith("exp://") || linkingUri.startsWith("exps://")) {
+      const cleanBase = linkingUri.replace(/\/+$/, "");
+      return cleanBase.endsWith("/--")
+        ? `${cleanBase}/auth-callback`
+        : `${cleanBase}/--/auth-callback`;
+    }
+    if (hostUri) {
+      return `exp://${hostUri}/--/auth-callback`;
+    }
+  }
+
+  return defaultUrl;
+}
+
 export async function signInWithGoogle(
   preferredLanguage: "en" | "kn" = "en"
 ): Promise<{ token: string; user: User }> {
@@ -439,7 +472,7 @@ export async function signInWithGoogle(
     }
   }
 
-  const returnUrl = Linking.createURL("auth-callback");
+  const returnUrl = getAuthReturnUrl();
   const startUrl =
     `${API_BASE_URL}/auth/google/start` +
     `?redirect_uri=${encodeURIComponent(returnUrl)}` +

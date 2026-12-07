@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -46,14 +46,12 @@ export default function AuthScreen() {
   const { language, t } = useLanguage();
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const hasNavigatedRef = useRef(false);
 
   useEffect(() => {
-    if (user) {
-      if (router.canGoBack()) {
-        router.back();
-      } else {
-        router.replace("/(tabs)");
-      }
+    if (user && !hasNavigatedRef.current) {
+      hasNavigatedRef.current = true;
+      router.replace("/(tabs)");
     }
   }, [user, router]);
 
@@ -64,11 +62,6 @@ export default function AuthScreen() {
     setSubmitting(true);
     try {
       await loginWithGoogle(language);
-      if (router.canGoBack()) {
-        router.back();
-      } else {
-        router.replace("/(tabs)");
-      }
     } catch (err: any) {
       setErrorMessage(err?.message || "Could not sign in with Google. Please try again.");
     } finally {

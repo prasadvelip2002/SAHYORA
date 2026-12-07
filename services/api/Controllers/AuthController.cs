@@ -322,14 +322,19 @@ public class AuthController : ControllerBase
         {
             intentUrl = $"intent://{targetUrl.Substring(6)}#Intent;scheme=exp;package=host.exp.exponent;end";
         }
+        else if (targetUrl.StartsWith("exps://", StringComparison.OrdinalIgnoreCase))
+        {
+            intentUrl = $"intent://{targetUrl.Substring(7)}#Intent;scheme=exps;package=host.exp.exponent;end";
+        }
         var safeIntentHref = intentUrl != null ? System.Net.WebUtility.HtmlEncode(intentUrl) : null;
+        var primaryHref = safeIntentHref ?? safeHref;
         var title = isError ? "Sign-In Issue" : "Google Sign-In Complete";
         var subtitle = isError
             ? "Tap below to return to SAHYORA and view details."
             : "Returning you to SAHYORA. If the app does not open automatically, tap the button below.";
 
-        var intentBtnHtml = safeIntentHref != null
-            ? $"<a class=\"btn secondary\" href=\"{safeIntentHref}\">Open in Expo Go</a>"
+        var fallbackBtnHtml = safeIntentHref != null
+            ? $"<a class=\"btn secondary\" href=\"{safeHref}\">Open Direct Link</a>"
             : "";
 
         var html = $@"<!DOCTYPE html>
@@ -353,8 +358,8 @@ public class AuthController : ControllerBase
     <div class=""badge"">S</div>
     <h1>{title}</h1>
     <p>{subtitle}</p>
-    <a id=""openApp"" class=""btn"" href=""{safeHref}"">Open SAHYORA App</a>
-    {intentBtnHtml}
+    <a id=""openApp"" class=""btn"" href=""{primaryHref}"">Open SAHYORA App</a>
+    {fallbackBtnHtml}
   </div>
   <script>
     (function() {{
