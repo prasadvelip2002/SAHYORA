@@ -58,6 +58,8 @@ export default function RootLayout() {
               <Stack.Screen name="auth-callback" options={{ headerShown: false }} />
               <Stack.Screen name="stay/[slug]" options={{ title: "Stay Details" }} />
               <Stack.Screen name="destination/[slug]" options={{ title: "Destination" }} />
+              <Stack.Screen name="activities" options={{ title: "Activities · SAHYORA" }} />
+              <Stack.Screen name="experiences" options={{ title: "Experiences · SAHYORA" }} />
               <Stack.Screen name="booking/[reference]" options={{ title: "Travel Voucher" }} />
               <Stack.Screen name="enquiries" options={{ title: "My Enquiries" }} />
               <Stack.Screen name="enquiry/[id]" options={{ title: "Host Conversation" }} />

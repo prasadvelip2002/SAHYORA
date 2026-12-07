@@ -1,6 +1,6 @@
 import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { useRouter } from "expo-router";
+import { usePathname, useRouter } from "expo-router";
 import { Bell, Heart, Leaf, User as UserIcon } from "lucide-react-native";
 import { Theme } from "../constants/theme";
 import { useAuth } from "../context/AuthContext";
@@ -8,9 +8,16 @@ import { useLanguage } from "../context/LanguageContext";
 
 export function WebTopNav() {
   const router = useRouter();
+  const pathname = usePathname();
   const { user } = useAuth();
   const { language, setLanguage } = useLanguage();
   const isKn = language === "kn";
+
+  const isExplore = pathname.startsWith("/explore");
+  const isActivities = pathname.startsWith("/activities");
+  const isExperiences = pathname.startsWith("/experiences");
+  const isDestination = pathname.startsWith("/destination");
+  const isTrips = pathname.startsWith("/trips");
 
   return (
     <View style={styles.wrapper}>
@@ -30,36 +37,45 @@ export function WebTopNav() {
         <View style={styles.navPill}>
           <Pressable
             onPress={() => router.push("/(tabs)/explore")}
-            style={styles.navLink}
+            style={[styles.navLink, isExplore && styles.navLinkActive]}
           >
-            <Text style={styles.navLinkText}>{isKn ? "ವಾಸ್ತವ್ಯಗಳು" : "Explore Stays"}</Text>
+            <Text style={[styles.navLinkText, isExplore && styles.navLinkTextActive]}>
+              {isKn ? "ವಾಸ್ತವ್ಯಗಳು" : "Explore Stays"}
+            </Text>
           </Pressable>
           <Pressable
-            onPress={() =>
-              router.push({ pathname: "/(tabs)/explore", params: { destination: "dandeli" } })
-            }
-            style={styles.navLink}
+            onPress={() => router.push("/activities")}
+            style={[styles.navLink, isActivities && styles.navLinkActive]}
           >
-            <Text style={styles.navLinkText}>{isKn ? "ಚಟುವಟಿಕೆಗಳು" : "Activities"}</Text>
+            <Text style={[styles.navLinkText, isActivities && styles.navLinkTextActive]}>
+              {isKn ? "ಚಟುವಟಿಕೆಗಳು" : "Activities"}
+            </Text>
           </Pressable>
           <Pressable
-            onPress={() =>
-              router.push({ pathname: "/(tabs)/explore", params: { destination: "sirsi" } })
-            }
-            style={styles.navLink}
+            onPress={() => router.push("/experiences")}
+            style={[styles.navLink, isExperiences && styles.navLinkActive]}
           >
-            <Text style={styles.navLinkText}>{isKn ? "ಅನುಭವಗಳು" : "Experiences"}</Text>
+            <Text style={[styles.navLinkText, isExperiences && styles.navLinkTextActive]}>
+              {isKn ? "ಅನುಭವಗಳು" : "Experiences"}
+            </Text>
           </Pressable>
           <Pressable
             onPress={() =>
               router.push({ pathname: "/destination/[slug]", params: { slug: "joida" } })
             }
-            style={styles.navLink}
+            style={[styles.navLink, isDestination && styles.navLinkActive]}
           >
-            <Text style={styles.navLinkText}>{isKn ? "ತಾಣಗಳು" : "Destinations"}</Text>
+            <Text style={[styles.navLinkText, isDestination && styles.navLinkTextActive]}>
+              {isKn ? "ತಾಣಗಳು" : "Destinations"}
+            </Text>
           </Pressable>
-          <Pressable onPress={() => router.push("/(tabs)/trips")} style={styles.navLink}>
-            <Text style={styles.navLinkText}>{isKn ? "ಪ್ರವಾಸಗಳು" : "My Trips"}</Text>
+          <Pressable
+            onPress={() => router.push("/(tabs)/trips")}
+            style={[styles.navLink, isTrips && styles.navLinkActive]}
+          >
+            <Text style={[styles.navLinkText, isTrips && styles.navLinkTextActive]}>
+              {isKn ? "ಪ್ರವಾಸಗಳು" : "My Trips"}
+            </Text>
           </Pressable>
         </View>
 
@@ -170,10 +186,17 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
     borderRadius: 999,
   },
+  navLinkActive: {
+    backgroundColor: Theme.colors.forestDeep,
+  },
   navLinkText: {
     fontSize: 13,
     fontWeight: "600",
     color: Theme.colors.charcoal,
+  },
+  navLinkTextActive: {
+    color: Theme.colors.white,
+    fontWeight: "700",
   },
   rightRow: {
     flexDirection: "row",

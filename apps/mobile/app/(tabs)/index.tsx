@@ -305,9 +305,7 @@ export default function HomeScreen() {
               </Pressable>
 
               <Pressable
-                onPress={() =>
-                  router.push({ pathname: "/(tabs)/explore", params: { destination: "dandeli" } })
-                }
+                onPress={() => router.push("/activities")}
                 style={[styles.ctaSecondary, !isTablet && styles.ctaCompact]}
               >
                 <Text style={[styles.ctaSecondaryText, !isTablet && { fontSize: 11.5 }]}>
@@ -712,9 +710,7 @@ export default function HomeScreen() {
             {t.home.experiencesSection.items.map((exp, idx) => (
               <Pressable
                 key={exp.title}
-                onPress={() =>
-                  router.push({ pathname: "/(tabs)/explore", params: { destination: "dandeli" } })
-                }
+                onPress={() => router.push("/experiences")}
                 style={styles.expItemCard}
               >
                 <View style={styles.expImgBox}>
