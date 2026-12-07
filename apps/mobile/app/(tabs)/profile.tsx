@@ -1,5 +1,5 @@
 import React from "react";
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
@@ -25,10 +25,21 @@ export default function ProfileScreen() {
   const { language, setLanguage, t } = useLanguage();
   const { containerStyle } = useResponsiveLayout();
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    if (Platform.OS === "web") {
+      const confirmed =
+        typeof window !== "undefined" && typeof window.confirm === "function"
+          ? window.confirm("Are you sure you want to sign out of SAHYORA?")
+          : true;
+      if (confirmed) {
+        await logout();
+      }
+      return;
+    }
+
     Alert.alert("Sign Out", "Are you sure you want to sign out of SAHYORA?", [
       { text: "Cancel", style: "cancel" },
-      { text: "Sign Out", style: "destructive", onPress: () => logout() },
+      { text: "Sign Out", style: "destructive", onPress: () => void logout() },
     ]);
   };
 

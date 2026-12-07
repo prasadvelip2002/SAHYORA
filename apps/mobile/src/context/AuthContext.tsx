@@ -83,9 +83,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const logout = async () => {
-    await setStoredToken(null);
-    setToken(null);
-    setUser(null);
+    try {
+      await setStoredToken(null);
+    } finally {
+      setToken(null);
+      setUser(null);
+    }
   };
 
   const refreshUser = async () => {

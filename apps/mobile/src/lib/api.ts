@@ -446,6 +446,13 @@ export async function signInWithGoogle(
     `&preferred_language=${encodeURIComponent(preferredLanguage)}`;
 
   const result = await WebBrowser.openAuthSessionAsync(startUrl, returnUrl);
+  if (result.type === "dismiss" && Platform.OS === "android") {
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    const deepLinkedToken = await getStoredToken();
+    if (deepLinkedToken) {
+      return completeGoogleAuth(deepLinkedToken);
+    }
+  }
   if (result.type === "cancel" || result.type === "dismiss") {
     throw new Error("Google sign-in was cancelled.");
   }
