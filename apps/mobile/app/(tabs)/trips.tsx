@@ -59,8 +59,10 @@ export default function TripsScreen() {
   return (
     <View style={styles.screen}>
       <View style={[styles.header, { paddingTop: insets.top + 14 }]}>
-        <View>
-          <Text style={styles.title}>{t.myBookings.title}</Text>
+        <View style={styles.headerTextWrap}>
+          <Text style={styles.title} numberOfLines={2}>
+            {t.myBookings.title}
+          </Text>
           <Text style={styles.subtitle}>Vouchers, check-in passes & stay status</Text>
         </View>
         <Pressable onPress={() => router.push("/enquiries")} style={styles.enqBtn}>
@@ -183,10 +185,14 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    gap: 10,
+    gap: 12,
+  },
+  headerTextWrap: {
+    flex: 1,
+    minWidth: 0,
   },
   title: {
-    fontSize: 20,
+    fontSize: 19,
     fontWeight: "800",
     color: Theme.colors.white,
   },
@@ -198,6 +204,7 @@ const styles = StyleSheet.create({
   enqBtn: {
     flexDirection: "row",
     alignItems: "center",
+    flexShrink: 0,
     gap: 5,
     backgroundColor: Theme.colors.mintFresh,
     paddingHorizontal: 11,

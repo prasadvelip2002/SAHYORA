@@ -79,7 +79,16 @@ export default function BookingVoucherScreen() {
   }
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={{ padding: 18, paddingBottom: 36 }}>
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={{
+        padding: 18,
+        paddingBottom: 36,
+        width: "100%",
+        maxWidth: 760,
+        alignSelf: "center",
+      }}
+    >
       <Stack.Screen
         options={{
           title: booking.bookingReference,

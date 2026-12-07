@@ -25,7 +25,8 @@ export default function WalletScreen() {
 
   return (
     <View style={styles.screen}>
-      <View style={styles.heroCard}>
+      <View style={styles.container}>
+        <View style={styles.heroCard}>
         <View style={styles.labelRow}>
           <Wallet size={18} color={Theme.colors.mintFresh} />
           <Text style={styles.heroLabel}>SAHYORA Travel Balance</Text>
@@ -72,12 +73,14 @@ export default function WalletScreen() {
           </View>
         )}
       />
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Theme.colors.warmIvory },
+  container: { flex: 1, width: "100%", maxWidth: 760, alignSelf: "center" },
   heroCard: {
     margin: 16,
     backgroundColor: Theme.colors.forestDeep,

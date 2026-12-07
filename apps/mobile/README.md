@@ -9,7 +9,7 @@ Native iOS & Android Traveler app built with **Expo (SDK 58)**, **React Native**
 - **Stay Details & Booking (`/stay/[slug]`):** Photo gallery, unit selection, check-in/nights/guests steppers, live GST quote breakdown, Razorpay-style checkout sheet, instant digital Travel Voucher, host enquiry messaging, and reviews.
 - **My Trips & Voucher (`/trips`, `/booking/[reference]`):** Reservation list, shareable itinerary voucher, cancellation, and stay review submission.
 - **Saved Wishlist (`/saved`):** Persistent favorites synced with `AsyncStorage` / backend API.
-- **Profile, Enquiries, Wallet & Notifications (`/profile`, `/enquiries`, `/wallet`, `/notifications`):** Auth modal with 1-tap Demo Traveler sign-in, host chat threads, and travel credits.
+- **Profile, Enquiries, Wallet & Notifications (`/profile`, `/enquiries`, `/wallet`, `/notifications`):** Google OAuth 2.0 sign-in, host chat threads, and travel credits.
 
 ## Local Development
 

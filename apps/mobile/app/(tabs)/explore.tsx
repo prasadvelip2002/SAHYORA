@@ -51,7 +51,7 @@ export default function ExploreScreen() {
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ destination?: string; category?: string }>();
   const { formatNumber } = useLanguage();
-  const { columns, containerStyle } = useResponsiveLayout();
+  const { columns, containerStyle, isWideWeb } = useResponsiveLayout();
 
   const [queryText, setQueryText] = useState("");
   const [destination, setDestination] = useState(params.destination || "all");
@@ -66,8 +66,8 @@ export default function ExploreScreen() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (params.destination) setDestination(params.destination);
-    if (params.category) setCategory(params.category);
+    setDestination(params.destination || "all");
+    setCategory(params.category || "all");
   }, [params.destination, params.category]);
 
   const fetchStays = useCallback(async () => {
@@ -120,7 +120,7 @@ export default function ExploreScreen() {
   return (
     <View style={styles.screen}>
       {/* Compact Forest Header */}
-      <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
+      <View style={[styles.header, { paddingTop: isWideWeb ? 14 : insets.top + 10 }]}>
         <View style={containerStyle}>
         <View style={styles.searchRow}>
           <View style={styles.searchInputWrap}>
@@ -191,51 +191,53 @@ export default function ExploreScreen() {
       {/* Expandable Category & Sort Panel */}
       {showFilters && (
         <View style={styles.filterDrawer}>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.drawerRow}
-          >
-            {CATEGORIES.map((c) => {
-              const active = category === c.slug;
-              return (
-                <Pressable
-                  key={c.slug}
-                  onPress={() => setCategory(c.slug)}
-                  style={[styles.subChip, active && styles.subChipActive]}
-                >
-                  <Text style={[styles.subChipText, active && styles.subChipTextActive]}>
-                    {c.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
+          <View style={[containerStyle, { gap: 8 }]}>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.drawerRow}
+            >
+              {CATEGORIES.map((c) => {
+                const active = category === c.slug;
+                return (
+                  <Pressable
+                    key={c.slug}
+                    onPress={() => setCategory(c.slug)}
+                    style={[styles.subChip, active && styles.subChipActive]}
+                  >
+                    <Text style={[styles.subChipText, active && styles.subChipTextActive]}>
+                      {c.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
 
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.drawerRow}
-          >
-            {SORTS.map((s) => {
-              const active = sortBy === s.key;
-              return (
-                <Pressable
-                  key={s.key}
-                  onPress={() => {
-                    if (s.key === "distance" && !coords) {
-                      handleLocateMe();
-                    } else {
-                      setSortBy(s.key);
-                    }
-                  }}
-                  style={[styles.sortPill, active && styles.sortPillActive]}
-                >
-                  <Text style={[styles.sortText, active && styles.sortTextActive]}>{s.label}</Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.drawerRow}
+            >
+              {SORTS.map((s) => {
+                const active = sortBy === s.key;
+                return (
+                  <Pressable
+                    key={s.key}
+                    onPress={() => {
+                      if (s.key === "distance" && !coords) {
+                        handleLocateMe();
+                      } else {
+                        setSortBy(s.key);
+                      }
+                    }}
+                    style={[styles.sortPill, active && styles.sortPillActive]}
+                  >
+                    <Text style={[styles.sortText, active && styles.sortTextActive]}>{s.label}</Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </View>
         </View>
       )}
 

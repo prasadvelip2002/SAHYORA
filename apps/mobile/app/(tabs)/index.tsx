@@ -757,9 +757,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingHorizontal: 16,
     paddingBottom: 10,
+    gap: 8,
     backgroundColor: Theme.colors.warmIvory,
   },
   mobileBrandRow: {
+    flex: 1,
+    minWidth: 0,
     flexDirection: "row",
     alignItems: "center",
     gap: 9,
@@ -788,6 +791,7 @@ const styles = StyleSheet.create({
   mobileHeaderRight: {
     flexDirection: "row",
     alignItems: "center",
+    flexShrink: 0,
     gap: 8,
   },
   mobileLangPill: {

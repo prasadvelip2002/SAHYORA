@@ -98,7 +98,7 @@ export function WebTopNav() {
             </Pressable>
           ) : (
             <Pressable onPress={() => router.push("/auth")} style={styles.ctaPill}>
-              <Text style={styles.ctaText}>{isKn ? "ಸೈನ್ ಇನ್" : "Sign Up"}</Text>
+              <Text style={styles.ctaText}>{isKn ? "ಸೈನ್ ಇನ್" : "Sign In"}</Text>
             </Pressable>
           )}
         </View>

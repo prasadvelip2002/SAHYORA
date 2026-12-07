@@ -76,7 +76,7 @@ export default function EnquiriesScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Theme.colors.warmIvory },
   center: { flex: 1, justifyContent: "center", alignItems: "center" },
-  list: { padding: 16 },
+  list: { padding: 16, width: "100%", maxWidth: 760, alignSelf: "center" },
   card: {
     backgroundColor: Theme.colors.white,
     borderRadius: Theme.radius.lg,

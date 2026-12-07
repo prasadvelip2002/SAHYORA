@@ -1,4 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as Linking from "expo-linking";
+import * as WebBrowser from "expo-web-browser";
 import { Platform } from "react-native";
 import { calculateDistanceKm, KN_PINCODE_DIRECTORY } from "./geoUtils";
 import {
@@ -30,7 +32,6 @@ export const API_BASE_URL = DEFAULT_API_URL;
 const STORAGE_KEYS = {
   token: "sahyora_token",
   currentUser: "sahyora_current_user",
-  usersDb: "sahyora_users_db",
   bookings: "sahyora_bookings",
   savedIds: "sahyora_saved_ids",
   enquiries: "sahyora_enquiries",
@@ -40,23 +41,53 @@ const STORAGE_KEYS = {
   walletTxns: "sahyora_wallet_txns",
 };
 
-function encodeBase64(input: string): string {
-  const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=";
-  let str = encodeURIComponent(input).replace(/%([0-9A-F]{2})/g, (_, p1) =>
-    String.fromCharCode(parseInt(p1, 16))
-  );
-  let output = "";
-  for (let i = 0; i < str.length; i += 3) {
-    const a = str.charCodeAt(i);
-    const b = i + 1 < str.length ? str.charCodeAt(i + 1) : 0;
-    const c = i + 2 < str.length ? str.charCodeAt(i + 2) : 0;
-    const enc1 = a >> 2;
-    const enc2 = ((a & 3) << 4) | (b >> 4);
-    const enc3 = i + 1 < str.length ? ((b & 15) << 2) | (c >> 6) : 64;
-    const enc4 = i + 2 < str.length ? c & 63 : 64;
-    output += chars[enc1] + chars[enc2] + chars[enc3] + chars[enc4];
+function decodeBase64Url(input: string): string {
+  const base64 = input.replace(/-/g, "+").replace(/_/g, "/");
+  const padded = base64 + "=".repeat((4 - (base64.length % 4)) % 4);
+  if (typeof globalThis.atob === "function") {
+    const binary = globalThis.atob(padded);
+    const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
+    return new TextDecoder().decode(bytes);
   }
-  return output;
+  const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=";
+  let output = "";
+  let buffer = 0;
+  let bits = 0;
+  for (let i = 0; i < padded.length; i++) {
+    const val = chars.indexOf(padded[i]);
+    if (val < 0 || val === 64) continue;
+    buffer = (buffer << 6) | val;
+    bits += 6;
+    if (bits >= 8) {
+      bits -= 8;
+      output += String.fromCharCode((buffer >> bits) & 0xff);
+    }
+  }
+  return decodeURIComponent(escape(output));
+}
+
+function userFromJwt(token: string): User | null {
+  try {
+    const parts = token.split(".");
+    if (parts.length !== 3) return null;
+    const payload = JSON.parse(decodeBase64Url(parts[1]));
+    const email = payload.email || "";
+    const fullName = payload.name || email.split("@")[0] || "SAHYORA Traveler";
+    const roleClaim =
+      payload["http://schemas.microsoft.com/ws/2008/06/identity/claims/role"] ||
+      payload.role ||
+      "Customer";
+    return {
+      id: payload.sub || "google-user",
+      email,
+      fullName,
+      role: roleClaim,
+      preferredLanguage: payload.preferred_language === "kn" ? "kn" : "en",
+      memberships: [],
+    };
+  } catch {
+    return null;
+  }
 }
 
 export async function getStoredToken(): Promise<string | null> {
@@ -91,7 +122,7 @@ async function request<T>(
     ...(options.headers as Record<string, string>),
   };
 
-  if (token && !token.startsWith("mock-jwt-")) {
+  if (token) {
     headers["Authorization"] = `Bearer ${token}`;
   }
 
@@ -330,165 +361,137 @@ export async function getPropertyBySlug(slug: string): Promise<PropertyDetail> {
   throw new Error("Sanctuary not found");
 }
 
-// --- Auth ---
-interface StoredAccount {
-  email: string;
-  password: string;
-  fullName: string;
-  phoneNumber?: string;
-  role: "Customer" | "OrgMember" | "PlatformAdmin";
-  preferredLanguage?: "en" | "kn";
-}
-
-async function getLocalUsersDb(): Promise<Record<string, StoredAccount>> {
+// --- Auth (Google Sign-In Only) ---
+function extractCallbackParams(url: string): { token?: string; error?: string } {
   try {
-    const raw = await AsyncStorage.getItem(STORAGE_KEYS.usersDb);
-    return raw ? JSON.parse(raw) : {};
+    const parsed = Linking.parse(url);
+    const qp = parsed.queryParams || {};
+    const token = typeof qp.token === "string" ? qp.token : undefined;
+    const error = typeof qp.error === "string" ? qp.error : undefined;
+    if (token || error) return { token, error };
+  } catch {
+    // Fallback to URL parsing below
+  }
+
+  try {
+    const u = new URL(url);
+    return {
+      token: u.searchParams.get("token") || undefined,
+      error: u.searchParams.get("error") || undefined,
+    };
   } catch {
     return {};
   }
 }
 
-async function saveLocalUser(account: StoredAccount): Promise<void> {
+export async function completeGoogleAuth(token: string): Promise<{ token: string; user: User }> {
+  await setStoredToken(token);
   try {
-    const db = await getLocalUsersDb();
-    db[account.email.toLowerCase().trim()] = account;
-    await AsyncStorage.setItem(STORAGE_KEYS.usersDb, JSON.stringify(db));
+    const user = await request<User>("/auth/me", {}, 10000);
+    await AsyncStorage.setItem(STORAGE_KEYS.currentUser, JSON.stringify(user));
+    return { token, user };
   } catch {
-    // Ignore
+    const fallbackUser = userFromJwt(token);
+    if (!fallbackUser) {
+      await setStoredToken(null);
+      throw new Error("Could not verify your Google session.");
+    }
+    await AsyncStorage.setItem(STORAGE_KEYS.currentUser, JSON.stringify(fallbackUser));
+    return { token, user: fallbackUser };
   }
 }
 
-async function verifyLocalUser(email: string, password: string): Promise<User> {
-  const normEmail = email.toLowerCase().trim();
-  const db = await getLocalUsersDb();
-
-  if (db[normEmail]) {
-    const u = db[normEmail];
-    if (u.password !== password) {
-      throw new Error("Incorrect password. Please verify your credentials.");
+export async function signInWithGoogle(
+  preferredLanguage: "en" | "kn" = "en"
+): Promise<{ token: string; user: User }> {
+  if (Platform.OS !== "web") {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+    try {
+      const statusResp = await fetch(`${API_BASE_URL}/auth/google/status`, {
+        signal: controller.signal,
+      });
+      if (statusResp.status === 404) {
+        throw new Error(
+          `Google Sign-In backend endpoint is not deployed yet at ${API_BASE_URL}. Deploy the updated services/api to Render (or point EXPO_PUBLIC_API_URL to it).`
+        );
+      }
+      if (statusResp.ok) {
+        const statusJson = (await statusResp.json()) as { configured?: boolean };
+        if (statusJson.configured === false) {
+          throw new Error(
+            "Google OAuth is not configured on the backend yet. Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in Render environment variables."
+          );
+        }
+      }
+    } catch (err: any) {
+      if (err?.name === "AbortError") {
+        throw new Error(`Could not reach backend server at ${API_BASE_URL}.`);
+      }
+      if (
+        typeof err?.message === "string" &&
+        (err.message.includes("not deployed") || err.message.includes("not configured"))
+      ) {
+        throw err;
+      }
+    } finally {
+      clearTimeout(timer);
     }
-    return {
-      id: "usr-" + Math.abs(normEmail.split("").reduce((a, b) => ((a << 5) - a + b.charCodeAt(0)) | 0, 0)),
-      email: u.email,
-      fullName: u.fullName,
-      phoneNumber: u.phoneNumber,
-      role: u.role || "Customer",
-      preferredLanguage: u.preferredLanguage || "en",
-      memberships: [],
-    };
   }
 
-  const seededAccounts: Record<
-    string,
-    { pass: string[]; name: string; role: "Customer" | "OrgMember" | "PlatformAdmin" }
-  > = {
-    "customer@aavora.in": { pass: ["Customer@123456", "Customer@123"], name: "Aditi Rao", role: "Customer" },
-    "customer@sahyora.in": { pass: ["Customer@123456", "Customer@123"], name: "Aditi Rao", role: "Customer" },
-    "joidastays@aavora.in": { pass: ["Owner@123456", "Owner@123"], name: "Ramesh Hegde", role: "OrgMember" },
-    "admin@aavora.in": { pass: ["Admin@123456", "Admin@123"], name: "SAHYORA Admin", role: "PlatformAdmin" },
-  };
+  const returnUrl = Linking.createURL("auth-callback");
+  const startUrl =
+    `${API_BASE_URL}/auth/google/start` +
+    `?redirect_uri=${encodeURIComponent(returnUrl)}` +
+    `&preferred_language=${encodeURIComponent(preferredLanguage)}`;
 
-  if (seededAccounts[normEmail]) {
-    const acc = seededAccounts[normEmail];
-    if (!acc.pass.includes(password)) {
-      throw new Error("Incorrect password. Please verify your credentials.");
-    }
-    return {
-      id: "seed-" + normEmail,
-      email: normEmail,
-      fullName: acc.name,
-      role: acc.role,
-      preferredLanguage: "en",
-      memberships: [],
-    };
+  const result = await WebBrowser.openAuthSessionAsync(startUrl, returnUrl);
+  if (result.type === "cancel" || result.type === "dismiss") {
+    throw new Error("Google sign-in was cancelled.");
+  }
+  if (result.type !== "success" || !result.url) {
+    throw new Error("Google sign-in could not be completed.");
   }
 
-  throw new Error("No account found with this email. Please check your email or Sign Up.");
+  const { token, error } = extractCallbackParams(result.url);
+  if (error) {
+    throw new Error(error);
+  }
+  if (!token) {
+    throw new Error("No session token received from Google sign-in.");
+  }
+
+  return completeGoogleAuth(token);
 }
 
-export async function registerUser(data: {
-  email: string;
-  password: string;
-  fullName: string;
-  phoneNumber?: string;
+export async function authenticateWithGoogleToken(data: {
+  idToken?: string;
+  accessToken?: string;
   preferredLanguage?: "en" | "kn";
 }): Promise<{ token: string; user: User }> {
-  const cleanEmail = data.email.toLowerCase().trim();
-  const cleanLang = data.preferredLanguage || "en";
-
-  await saveLocalUser({
-    email: cleanEmail,
-    password: data.password,
-    fullName: data.fullName,
-    phoneNumber: data.phoneNumber,
-    role: "Customer",
-    preferredLanguage: cleanLang,
+  const res = await request<{ token: string; user: User }>("/auth/google", {
+    method: "POST",
+    body: JSON.stringify(data),
   });
-
-  try {
-    const res = await request<{ token: string; user: User }>("/auth/register", {
-      method: "POST",
-      body: JSON.stringify(data),
-    });
-    await setStoredToken(res.token);
-    await AsyncStorage.setItem(STORAGE_KEYS.currentUser, JSON.stringify(res.user));
-    return res;
-  } catch {
-    const user: User = {
-      id: "usr-" + Date.now(),
-      email: cleanEmail,
-      fullName: data.fullName,
-      phoneNumber: data.phoneNumber,
-      role: "Customer",
-      preferredLanguage: cleanLang,
-      memberships: [],
-    };
-    const token = "mock-jwt-" + encodeBase64(JSON.stringify(user));
-    await setStoredToken(token);
-    await AsyncStorage.setItem(STORAGE_KEYS.currentUser, JSON.stringify(user));
-    return { token, user };
-  }
-}
-
-export async function loginUser(
-  email: string,
-  password: string
-): Promise<{ token: string; user: User }> {
-  try {
-    const res = await request<{ token: string; user: User }>("/auth/login", {
-      method: "POST",
-      body: JSON.stringify({ email, password }),
-    });
-    await setStoredToken(res.token);
-    await AsyncStorage.setItem(STORAGE_KEYS.currentUser, JSON.stringify(res.user));
-    return res;
-  } catch (err: any) {
-    const msg = String(err?.message || "");
-    if (msg.includes("401") || msg.includes("Invalid")) {
-      throw err;
-    }
-    const user = await verifyLocalUser(email, password);
-    const token = "mock-jwt-" + encodeBase64(JSON.stringify(user));
-    await setStoredToken(token);
-    await AsyncStorage.setItem(STORAGE_KEYS.currentUser, JSON.stringify(user));
-    return { token, user };
-  }
+  await setStoredToken(res.token);
+  await AsyncStorage.setItem(STORAGE_KEYS.currentUser, JSON.stringify(res.user));
+  return res;
 }
 
 export async function getCurrentUser(): Promise<User> {
   const token = await getStoredToken();
-  if (token && !token.startsWith("mock-jwt-")) {
+  if (token) {
     try {
       const user = await request<User>("/auth/me");
       await AsyncStorage.setItem(STORAGE_KEYS.currentUser, JSON.stringify(user));
       return user;
     } catch {
-      // Fall through to saved local user
+      const saved = await AsyncStorage.getItem(STORAGE_KEYS.currentUser);
+      if (saved) return JSON.parse(saved) as User;
+      const decoded = userFromJwt(token);
+      if (decoded) return decoded;
     }
   }
-  const saved = await AsyncStorage.getItem(STORAGE_KEYS.currentUser);
-  if (saved) return JSON.parse(saved) as User;
   throw new Error("No active session");
 }
 

@@ -1,11 +1,11 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { User } from "../types";
 import {
+  completeGoogleAuth,
   getCurrentUser,
   getStoredToken,
-  loginUser,
-  registerUser,
   setStoredToken,
+  signInWithGoogle,
   updateProfile as apiUpdateProfile,
 } from "../lib/api";
 
@@ -13,14 +13,8 @@ interface AuthContextType {
   user: User | null;
   token: string | null;
   isLoading: boolean;
-  login: (email: string, password: string) => Promise<User>;
-  register: (data: {
-    email: string;
-    password: string;
-    fullName: string;
-    phoneNumber?: string;
-    preferredLanguage?: "en" | "kn";
-  }) => Promise<User>;
+  loginWithGoogle: (preferredLanguage?: "en" | "kn") => Promise<User>;
+  completeGoogleLogin: (jwtToken: string) => Promise<User>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
   updateUserProfile: (data: {
@@ -64,10 +58,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  const login = async (email: string, password: string): Promise<User> => {
+  const loginWithGoogle = async (preferredLanguage: "en" | "kn" = "en"): Promise<User> => {
     setIsLoading(true);
     try {
-      const res = await loginUser(email, password);
+      const res = await signInWithGoogle(preferredLanguage);
       setUser(res.user);
       setToken(res.token);
       return res.user;
@@ -76,16 +70,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const register = async (data: {
-    email: string;
-    password: string;
-    fullName: string;
-    phoneNumber?: string;
-    preferredLanguage?: "en" | "kn";
-  }): Promise<User> => {
+  const completeGoogleLogin = async (jwtToken: string): Promise<User> => {
     setIsLoading(true);
     try {
-      const res = await registerUser(data);
+      const res = await completeGoogleAuth(jwtToken);
       setUser(res.user);
       setToken(res.token);
       return res.user;
@@ -126,8 +114,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         user,
         token,
         isLoading,
-        login,
-        register,
+        loginWithGoogle,
+        completeGoogleLogin,
         logout,
         refreshUser,
         updateUserProfile,

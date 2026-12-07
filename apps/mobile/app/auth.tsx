@@ -1,173 +1,156 @@
 import React, { useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from "react-native";
 import { useRouter } from "expo-router";
-import { Leaf, Sparkles } from "lucide-react-native";
+import * as WebBrowser from "expo-web-browser";
+import { CheckCircle2, Leaf, ShieldCheck } from "lucide-react-native";
+import Svg, { Path } from "react-native-svg";
 import { Theme } from "../src/constants/theme";
 import { useAuth } from "../src/context/AuthContext";
 import { useLanguage } from "../src/context/LanguageContext";
 
+WebBrowser.maybeCompleteAuthSession();
+
+function GoogleLogo({ size = 20 }: { size?: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path
+        fill="#4285F4"
+        d="M23.745 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-8.97z"
+      />
+      <Path
+        fill="#34A853"
+        d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"
+      />
+      <Path
+        fill="#FBBC05"
+        d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"
+      />
+      <Path
+        fill="#EA4335"
+        d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"
+      />
+    </Svg>
+  );
+}
+
 export default function AuthScreen() {
   const router = useRouter();
-  const { login, register } = useAuth();
-  const { language } = useLanguage();
-  const [mode, setMode] = useState<"login" | "register">("login");
-  const [fullName, setFullName] = useState("");
-  const [phoneNumber, setPhoneNumber] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const { loginWithGoogle } = useAuth();
+  const { language, t } = useLanguage();
   const [submitting, setSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const handleSubmit = async () => {
-    if (!email.trim() || !password.trim()) {
-      Alert.alert("Missing Fields", "Please enter your email and password.");
-      return;
-    }
-    if (mode === "register" && !fullName.trim()) {
-      Alert.alert("Missing Name", "Please enter your full name to register.");
-      return;
-    }
+  const isKn = language === "kn";
 
+  const handleGoogleSignIn = async () => {
+    setErrorMessage(null);
     setSubmitting(true);
     try {
-      if (mode === "login") {
-        await login(email.trim(), password);
+      await loginWithGoogle(language);
+      if (router.canGoBack()) {
+        router.back();
       } else {
-        await register({
-          email: email.trim(),
-          password,
-          fullName: fullName.trim(),
-          phoneNumber: phoneNumber.trim() || undefined,
-          preferredLanguage: language,
-        });
+        router.replace("/(tabs)");
       }
-      router.back();
     } catch (err: any) {
-      Alert.alert("Authentication Error", err?.message || "Could not sign in.");
+      setErrorMessage(err?.message || "Could not sign in with Google. Please try again.");
     } finally {
       setSubmitting(false);
     }
   };
 
-  const fillDemoTraveler = () => {
-    setMode("login");
-    setEmail("customer@aavora.in");
-    setPassword("Customer@123456");
-  };
+  const highlights = isKn
+    ? [
+        "ನಿಮ್ಮ ಬುಕಿಂಗ್‌ಗಳು ಮತ್ತು ಟ್ರಾವೆಲ್ ವೋಚರ್‌ಗಳನ್ನು ತಕ್ಷಣ ಸಿಂಕ್ ಮಾಡಿ",
+        "ನೆಚ್ಚಿನ ವಾಸ್ತವ್ಯಗಳನ್ನು ಸೇವ್ ಮಾಡಿ ಮತ್ತು ಹೋಸ್ಟ್‌ಗಳೊಂದಿಗೆ ಚಾಟ್ ಮಾಡಿ",
+        "ಪಾಸ್‌ವರ್ಡ್ ಇಲ್ಲದೆ ಸುರಕ್ಷಿತ ಒಂದೇ-ಟ್ಯಾಪ್ Google ಲಾಗಿನ್",
+      ]
+    : [
+        "Sync your bookings and digital travel vouchers",
+        "Save favorite sanctuaries and message hosts directly",
+        "One-tap Google verification with no password to remember",
+      ];
 
   return (
-    <KeyboardAvoidingView
-      style={styles.container}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
-    >
+    <View style={styles.container}>
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         <View style={styles.brandHeader}>
           <View style={styles.logoBadge}>
-            <Leaf size={24} color={Theme.colors.mintFresh} />
+            <Leaf size={26} color={Theme.colors.mintFresh} />
           </View>
           <Text style={styles.brandTitle}>SAHYORA</Text>
-          <Text style={styles.brandSub}>
-            {mode === "login"
-              ? "Welcome back to Karnataka's eco-stay sanctuary"
-              : "Create your traveler account to reserve stays"}
-          </Text>
+          <Text style={styles.brandSub}>{t.auth.googleSubtitle}</Text>
         </View>
 
-        <View style={styles.tabs}>
-          <Pressable
-            onPress={() => setMode("login")}
-            style={[styles.tabBtn, mode === "login" && styles.tabBtnActive]}
-          >
-            <Text style={[styles.tabText, mode === "login" && styles.tabTextActive]}>
-              Sign In
-            </Text>
-          </Pressable>
-          <Pressable
-            onPress={() => setMode("register")}
-            style={[styles.tabBtn, mode === "register" && styles.tabBtnActive]}
-          >
-            <Text style={[styles.tabText, mode === "register" && styles.tabTextActive]}>
-              Create Account
-            </Text>
-          </Pressable>
-        </View>
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>{t.auth.welcomeBack}</Text>
+          <Text style={styles.cardDesc}>{t.auth.googleHelper}</Text>
 
-        <View style={styles.form}>
-          {mode === "register" && (
-            <>
-              <Text style={styles.label}>Full Name</Text>
-              <TextInput
-                value={fullName}
-                onChangeText={setFullName}
-                placeholder="e.g., Aditi Rao"
-                placeholderTextColor={Theme.colors.slateMuted}
-                style={styles.input}
-              />
+          <View style={styles.highlights}>
+            {highlights.map((item, idx) => (
+              <View key={idx} style={styles.highlightRow}>
+                <CheckCircle2 size={16} color={Theme.colors.forestEvergreen} />
+                <Text style={styles.highlightText}>{item}</Text>
+              </View>
+            ))}
+          </View>
 
-              <Text style={styles.label}>Phone Number (Optional)</Text>
-              <TextInput
-                value={phoneNumber}
-                onChangeText={setPhoneNumber}
-                placeholder="+91 98765 43210"
-                keyboardType="phone-pad"
-                placeholderTextColor={Theme.colors.slateMuted}
-                style={styles.input}
-              />
-            </>
+          {errorMessage && (
+            <View style={styles.errorBox}>
+              <Text style={styles.errorText}>{errorMessage}</Text>
+            </View>
           )}
 
-          <Text style={styles.label}>Email Address</Text>
-          <TextInput
-            value={email}
-            onChangeText={setEmail}
-            placeholder="you@example.com"
-            autoCapitalize="none"
-            keyboardType="email-address"
-            placeholderTextColor={Theme.colors.slateMuted}
-            style={styles.input}
-          />
-
-          <Text style={styles.label}>Password</Text>
-          <TextInput
-            value={password}
-            onChangeText={setPassword}
-            placeholder="Enter password"
-            secureTextEntry
-            placeholderTextColor={Theme.colors.slateMuted}
-            style={styles.input}
-          />
-
           <Pressable
-            onPress={handleSubmit}
+            accessibilityRole="button"
+            onPress={handleGoogleSignIn}
             disabled={submitting}
-            style={[styles.submitBtn, submitting && { opacity: 0.7 }]}
+            style={({ pressed }) => [
+              styles.googleBtn,
+              pressed && !submitting && styles.googleBtnPressed,
+              submitting && { opacity: 0.75 },
+            ]}
           >
             {submitting ? (
-              <ActivityIndicator color={Theme.colors.forestDeep} />
+              <View style={styles.btnInner}>
+                <ActivityIndicator color={Theme.colors.forestDeep} />
+                <Text style={styles.googleBtnText}>{t.auth.signingInWithGoogle}</Text>
+              </View>
             ) : (
-              <Text style={styles.submitBtnText}>
-                {mode === "login" ? "Sign In to SAHYORA" : "Create Traveler Account"}
-              </Text>
+              <View style={styles.btnInner}>
+                <GoogleLogo size={20} />
+                <Text style={styles.googleBtnText}>{t.auth.continueWithGoogle}</Text>
+              </View>
             )}
           </Pressable>
 
-          <Pressable onPress={fillDemoTraveler} style={styles.demoBtn}>
-            <Sparkles size={16} color={Theme.colors.forestDeep} />
-            <Text style={styles.demoBtnText}>1-Tap Demo Traveler Fill</Text>
-          </Pressable>
+          <View style={styles.securityNote}>
+            <ShieldCheck size={14} color={Theme.colors.slateMuted} />
+            <Text style={styles.securityText}>
+              {isKn
+                ? "Google OAuth 2.0 ಮೂಲಕ ಸುರಕ್ಷಿತವಾಗಿ ದೃಢೀಕರಿಸಲಾಗಿದೆ"
+                : "Secured via Google OAuth 2.0 verification"}
+            </Text>
+          </View>
         </View>
+
+        <Pressable
+          onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)"))}
+          style={styles.guestBtn}
+        >
+          <Text style={styles.guestBtnText}>
+            {isKn ? "ಅತಿಥಿಯಾಗಿ ಮುಂದುವರಿಸಿ" : "Continue browsing as guest"}
+          </Text>
+        </Pressable>
       </ScrollView>
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 
@@ -179,108 +162,140 @@ const styles = StyleSheet.create({
   scroll: {
     padding: 20,
     paddingBottom: 40,
+    width: "100%",
+    maxWidth: 460,
+    alignSelf: "center",
+    flexGrow: 1,
+    justifyContent: "center",
   },
   brandHeader: {
     alignItems: "center",
     marginBottom: 24,
-    marginTop: 8,
   },
   logoBadge: {
-    width: 52,
-    height: 52,
-    borderRadius: 16,
+    width: 56,
+    height: 56,
+    borderRadius: 18,
     backgroundColor: Theme.colors.forestDeep,
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 10,
+    marginBottom: 12,
   },
   brandTitle: {
-    fontSize: 24,
+    fontSize: 26,
     fontWeight: "800",
     color: Theme.colors.forestDeep,
-    letterSpacing: 1.2,
+    letterSpacing: 1.4,
   },
   brandSub: {
-    fontSize: 13,
+    fontSize: 13.5,
     color: Theme.colors.slateMuted,
     textAlign: "center",
-    marginTop: 4,
+    marginTop: 6,
+    lineHeight: 20,
   },
-  tabs: {
-    flexDirection: "row",
-    backgroundColor: Theme.colors.mutedSage,
-    borderRadius: Theme.radius.md,
-    padding: 4,
-    marginBottom: 20,
-  },
-  tabBtn: {
-    flex: 1,
-    paddingVertical: 10,
-    borderRadius: Theme.radius.sm,
-    alignItems: "center",
-  },
-  tabBtnActive: {
-    backgroundColor: Theme.colors.forestDeep,
-  },
-  tabText: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: Theme.colors.slateMuted,
-  },
-  tabTextActive: {
-    color: Theme.colors.white,
-  },
-  form: {
+  card: {
     backgroundColor: Theme.colors.white,
-    padding: 18,
-    borderRadius: Theme.radius.lg,
+    padding: 22,
+    borderRadius: Theme.radius.xl,
     borderWidth: 1,
     borderColor: Theme.colors.sageBorder,
+    shadowColor: Theme.colors.forestDark,
+    shadowOpacity: 0.06,
+    shadowRadius: 12,
+    elevation: 2,
   },
-  label: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: Theme.colors.charcoal,
-    marginBottom: 6,
-    marginTop: 12,
+  cardTitle: {
+    fontSize: 19,
+    fontWeight: "800",
+    color: Theme.colors.forestDeep,
   },
-  input: {
-    backgroundColor: Theme.colors.warmIvory,
-    borderWidth: 1,
-    borderColor: Theme.colors.sageBorder,
+  cardDesc: {
+    fontSize: 13,
+    color: Theme.colors.slateMuted,
+    marginTop: 6,
+    lineHeight: 19,
+  },
+  highlights: {
+    marginTop: 18,
+    gap: 10,
+    backgroundColor: Theme.colors.mutedSage,
+    padding: 14,
     borderRadius: Theme.radius.md,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    fontSize: 15,
-    color: Theme.colors.charcoal,
   },
-  submitBtn: {
-    backgroundColor: Theme.colors.mintFresh,
+  highlightRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  highlightText: {
+    flex: 1,
+    fontSize: 12.5,
+    fontWeight: "600",
+    color: Theme.colors.forestDeep,
+    lineHeight: 18,
+  },
+  errorBox: {
+    marginTop: 16,
+    padding: 12,
+    borderRadius: Theme.radius.md,
+    backgroundColor: Theme.colors.dangerBg,
+  },
+  errorText: {
+    fontSize: 12.5,
+    fontWeight: "600",
+    color: Theme.colors.danger,
+    lineHeight: 18,
+  },
+  googleBtn: {
+    marginTop: 20,
+    backgroundColor: Theme.colors.white,
+    borderWidth: 1.5,
+    borderColor: Theme.colors.forestDeep,
     borderRadius: Theme.radius.md,
     paddingVertical: 14,
+    paddingHorizontal: 16,
     alignItems: "center",
-    marginTop: 22,
+    justifyContent: "center",
+    shadowColor: Theme.colors.forestDark,
+    shadowOpacity: 0.08,
+    shadowRadius: 6,
+    elevation: 1,
   },
-  submitBtnText: {
+  googleBtnPressed: {
+    backgroundColor: Theme.colors.sandLight,
+  },
+  btnInner: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+  },
+  googleBtnText: {
     fontSize: 15,
     fontWeight: "800",
     color: Theme.colors.forestDeep,
   },
-  demoBtn: {
-    marginTop: 12,
-    borderRadius: Theme.radius.md,
-    paddingVertical: 12,
-    borderWidth: 1,
-    borderColor: Theme.colors.forestEvergreen,
-    backgroundColor: Theme.colors.mutedSage,
+  securityNote: {
+    marginTop: 14,
     flexDirection: "row",
-    justifyContent: "center",
     alignItems: "center",
-    gap: 8,
+    justifyContent: "center",
+    gap: 6,
   },
-  demoBtnText: {
+  securityText: {
+    fontSize: 11.5,
+    color: Theme.colors.slateMuted,
+    fontWeight: "600",
+  },
+  guestBtn: {
+    marginTop: 18,
+    alignItems: "center",
+    paddingVertical: 10,
+  },
+  guestBtnText: {
     fontSize: 13,
     fontWeight: "700",
-    color: Theme.colors.forestDeep,
+    color: Theme.colors.slateMuted,
   },
 });
