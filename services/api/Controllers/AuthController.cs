@@ -334,21 +334,42 @@ public class AuthController : ControllerBase
         }
     }
 
+    private static string FirstNonEmpty(params string?[] values)
+    {
+        foreach (var v in values)
+        {
+            if (!string.IsNullOrWhiteSpace(v)) return v.Trim();
+        }
+        return "";
+    }
+
     private (string ClientId, string ClientSecret, string RedirectUri, HashSet<string> AllowedClientIds) GetGoogleAuthSettings()
     {
-        var clientId = _config["GoogleAuth:ClientId"] ?? Environment.GetEnvironmentVariable("GOOGLE_CLIENT_ID") ?? "";
-        var clientSecret = _config["GoogleAuth:ClientSecret"] ?? Environment.GetEnvironmentVariable("GOOGLE_CLIENT_SECRET") ?? "";
-        var redirectUri = _config["GoogleAuth:RedirectUri"] ?? Environment.GetEnvironmentVariable("GOOGLE_REDIRECT_URI") ?? "";
-        var extraIdsRaw = _config["GoogleAuth:AllowedClientIds"] ?? Environment.GetEnvironmentVariable("GOOGLE_ALLOWED_CLIENT_IDS") ?? "";
+        var clientId = FirstNonEmpty(
+            Environment.GetEnvironmentVariable("GOOGLE_CLIENT_ID"),
+            _config["GOOGLE_CLIENT_ID"],
+            _config["GoogleAuth:ClientId"]);
+        var clientSecret = FirstNonEmpty(
+            Environment.GetEnvironmentVariable("GOOGLE_CLIENT_SECRET"),
+            _config["GOOGLE_CLIENT_SECRET"],
+            _config["GoogleAuth:ClientSecret"]);
+        var redirectUri = FirstNonEmpty(
+            Environment.GetEnvironmentVariable("GOOGLE_REDIRECT_URI"),
+            _config["GOOGLE_REDIRECT_URI"],
+            _config["GoogleAuth:RedirectUri"]);
+        var extraIdsRaw = FirstNonEmpty(
+            Environment.GetEnvironmentVariable("GOOGLE_ALLOWED_CLIENT_IDS"),
+            _config["GOOGLE_ALLOWED_CLIENT_IDS"],
+            _config["GoogleAuth:AllowedClientIds"]);
 
         var allowed = new HashSet<string>(StringComparer.Ordinal);
-        if (!string.IsNullOrWhiteSpace(clientId)) allowed.Add(clientId.Trim());
+        if (!string.IsNullOrWhiteSpace(clientId)) allowed.Add(clientId);
         foreach (var id in extraIdsRaw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             allowed.Add(id);
         }
 
-        return (clientId.Trim(), clientSecret.Trim(), redirectUri.Trim(), allowed);
+        return (clientId, clientSecret, redirectUri, allowed);
     }
 
     private static bool IsAllowedAppRedirectUri(string? uri)
