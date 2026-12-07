@@ -394,76 +394,7 @@ public class AuthController : ControllerBase
 
     private IActionResult ReturnToApp(string targetUrl, bool isError, string? signedInEmail = null)
     {
-        bool isHttp = targetUrl.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
-                   || targetUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
-        bool isAndroid = Request.Headers.UserAgent.ToString().Contains("Android", StringComparison.OrdinalIgnoreCase);
-
-        if (isHttp || !isAndroid)
-        {
-            return Redirect(targetUrl);
-        }
-
-        var safeHref = System.Net.WebUtility.HtmlEncode(targetUrl);
-        var jsTarget = JsonSerializer.Serialize(targetUrl);
-        string? intentUrl = null;
-        if (targetUrl.StartsWith("exp://", StringComparison.OrdinalIgnoreCase))
-        {
-            intentUrl = $"intent://{targetUrl.Substring(6)}#Intent;scheme=exp;package=host.exp.exponent;end";
-        }
-        else if (targetUrl.StartsWith("exps://", StringComparison.OrdinalIgnoreCase))
-        {
-            intentUrl = $"intent://{targetUrl.Substring(7)}#Intent;scheme=exps;package=host.exp.exponent;end";
-        }
-        var safeIntentHref = intentUrl != null ? System.Net.WebUtility.HtmlEncode(intentUrl) : null;
-        var primaryHref = safeIntentHref ?? safeHref;
-        var title = isError ? "Sign-In Issue" : "Google Sign-In Complete";
-        var emailLabel = !string.IsNullOrWhiteSpace(signedInEmail)
-            ? $"Signed in as <strong>{System.Net.WebUtility.HtmlEncode(signedInEmail)}</strong>. "
-            : "";
-        var subtitle = isError
-            ? "Tap below or tap X at the top-left to return to SAHYORA."
-            : $"{emailLabel}Tap <strong>Open SAHYORA App</strong> below, or tap <strong>X</strong> at the top-left to return to Expo Go.";
-
-        var fallbackBtnHtml = safeIntentHref != null
-            ? $"<a class=\"btn secondary\" href=\"{safeHref}\">Open Direct Link</a>"
-            : "";
-
-        var html = $@"<!DOCTYPE html>
-<html lang=""en"">
-<head>
-  <meta charset=""utf-8"" />
-  <meta name=""viewport"" content=""width=device-width, initial-scale=1"" />
-  <title>{title} · SAHYORA</title>
-  <style>
-    body {{ margin:0; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; background:#F8F6F0; color:#202722; display:flex; min-height:100vh; align-items:center; justify-content:center; padding:20px; }}
-    .card {{ width:100%; max-width:380px; background:#fff; border:1px solid #D8DFD9; border-radius:20px; padding:26px 22px; text-align:center; box-shadow:0 8px 24px rgba(14,36,26,0.08); }}
-    .badge {{ width:48px; height:48px; border-radius:14px; background:#173D32; color:#65E6B5; display:inline-flex; align-items:center; justify-content:center; font-weight:800; font-size:20px; margin-bottom:14px; }}
-    h1 {{ font-size:20px; margin:0 0 8px; color:#173D32; }}
-    p {{ font-size:14px; line-height:1.5; color:#596A61; margin:0 0 20px; }}
-    .btn {{ display:block; width:100%; box-sizing:border-box; text-decoration:none; padding:14px 16px; border-radius:12px; font-weight:700; font-size:15px; background:#173D32; color:#fff; margin-bottom:10px; }}
-    .btn.secondary {{ background:#E8EFEA; color:#173D32; }}
-  </style>
-</head>
-<body>
-  <div class=""card"">
-    <div class=""badge"">S</div>
-    <h1>{title}</h1>
-    <p>{subtitle}</p>
-    <a id=""openApp"" class=""btn"" href=""{primaryHref}"">Open SAHYORA App</a>
-    {fallbackBtnHtml}
-  </div>
-  <script>
-    (function() {{
-      var url = {jsTarget};
-      setTimeout(function() {{
-        try {{ window.location.replace(url); }} catch (e) {{ window.location.href = url; }}
-      }}, 80);
-    }})();
-  </script>
-</body>
-</html>";
-
-        return Content(html, "text/html; charset=utf-8");
+        return Redirect(targetUrl);
     }
 
     /// <summary>

@@ -492,6 +492,7 @@ export async function signInWithGoogle(
   }
 
   const returnUrl = getAuthReturnUrl();
+  console.log("[SAHYORA GoogleAuth] returnUrl:", returnUrl);
   const startUrl =
     `${API_BASE_URL}/auth/google/start` +
     `?redirect_uri=${encodeURIComponent(returnUrl)}` +
