@@ -24,8 +24,8 @@ import {
 const DEFAULT_API_URL =
   process.env.EXPO_PUBLIC_API_URL ||
   (Platform.OS === "android"
-    ? "https://aavora-api.onrender.com/api/v1"
-    : "https://aavora-api.onrender.com/api/v1");
+    ? "https://aavora.onrender.com/api/v1"
+    : "https://aavora.onrender.com/api/v1");
 
 export const API_BASE_URL = DEFAULT_API_URL;
 

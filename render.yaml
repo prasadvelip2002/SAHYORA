@@ -25,5 +25,5 @@ services:
       - key: GOOGLE_CLIENT_SECRET
         sync: false
       - key: GOOGLE_REDIRECT_URI
-        value: https://aavora-api.onrender.com/api/v1/auth/google/callback
+        value: https://aavora.onrender.com/api/v1/auth/google/callback
 
