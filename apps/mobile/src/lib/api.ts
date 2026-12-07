@@ -437,25 +437,44 @@ function getAuthReturnUrl(): string {
 export async function signInWithGoogle(
   preferredLanguage: "en" | "kn" = "en"
 ): Promise<{ token: string; user: User }> {
+  let sessionId: string | undefined;
+
   if (Platform.OS !== "web") {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 5000);
+    const timer = setTimeout(() => controller.abort(), 7000);
     try {
-      const statusResp = await fetch(`${API_BASE_URL}/auth/google/status`, {
+      const sessionResp = await fetch(`${API_BASE_URL}/auth/google/session`, {
+        method: "POST",
         signal: controller.signal,
       });
-      if (statusResp.status === 404) {
-        throw new Error(
-          `Google Sign-In backend endpoint is not deployed yet at ${API_BASE_URL}. Deploy the updated services/api to Render (or point EXPO_PUBLIC_API_URL to it).`
-        );
-      }
-      if (statusResp.ok) {
-        const statusJson = (await statusResp.json()) as { configured?: boolean };
-        if (statusJson.configured === false) {
+      if (sessionResp.status === 404) {
+        const statusResp = await fetch(`${API_BASE_URL}/auth/google/status`, {
+          signal: controller.signal,
+        });
+        if (statusResp.status === 404) {
+          throw new Error(
+            `Google Sign-In backend endpoint is not deployed yet at ${API_BASE_URL}.`
+          );
+        }
+        if (statusResp.ok) {
+          const statusJson = (await statusResp.json()) as { configured?: boolean };
+          if (statusJson.configured === false) {
+            throw new Error(
+              "Google OAuth is not configured on the backend yet. Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in Render environment variables."
+            );
+          }
+        }
+      } else if (sessionResp.ok) {
+        const sessionJson = (await sessionResp.json()) as {
+          configured?: boolean;
+          sessionId?: string;
+        };
+        if (sessionJson.configured === false) {
           throw new Error(
             "Google OAuth is not configured on the backend yet. Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in Render environment variables."
           );
         }
+        sessionId = sessionJson.sessionId;
       }
     } catch (err: any) {
       if (err?.name === "AbortError") {
@@ -476,32 +495,66 @@ export async function signInWithGoogle(
   const startUrl =
     `${API_BASE_URL}/auth/google/start` +
     `?redirect_uri=${encodeURIComponent(returnUrl)}` +
-    `&preferred_language=${encodeURIComponent(preferredLanguage)}`;
+    `&preferred_language=${encodeURIComponent(preferredLanguage)}` +
+    (sessionId ? `&session_id=${encodeURIComponent(sessionId)}` : "");
 
   const result = await WebBrowser.openAuthSessionAsync(startUrl, returnUrl);
+
+  if (result.type === "success" && result.url) {
+    const { token, error } = extractCallbackParams(result.url);
+    if (error) {
+      throw new Error(error);
+    }
+    if (!token) {
+      throw new Error("No session token received from Google sign-in.");
+    }
+    return completeGoogleAuth(token);
+  }
+
+  if (Platform.OS !== "web" && sessionId) {
+    try {
+      const pollResp = await fetch(
+        `${API_BASE_URL}/auth/google/session/${encodeURIComponent(sessionId)}`
+      );
+      if (pollResp.ok) {
+        const pollJson = (await pollResp.json()) as {
+          status?: string;
+          token?: string;
+          user?: User;
+          error?: string;
+        };
+        if (pollJson.status === "completed" && pollJson.token) {
+          if (pollJson.user) {
+            await setStoredToken(pollJson.token);
+            await AsyncStorage.setItem(STORAGE_KEYS.currentUser, JSON.stringify(pollJson.user));
+            return { token: pollJson.token, user: pollJson.user };
+          }
+          return completeGoogleAuth(pollJson.token);
+        }
+        if (pollJson.status === "error" && pollJson.error) {
+          throw new Error(pollJson.error);
+        }
+      }
+    } catch (err: any) {
+      if (err?.message && !err.message.includes("Network")) {
+        throw err;
+      }
+    }
+  }
+
   if (result.type === "dismiss" && Platform.OS === "android") {
-    await new Promise((resolve) => setTimeout(resolve, 500));
+    await new Promise((resolve) => setTimeout(resolve, 400));
     const deepLinkedToken = await getStoredToken();
     if (deepLinkedToken) {
       return completeGoogleAuth(deepLinkedToken);
     }
   }
+
   if (result.type === "cancel" || result.type === "dismiss") {
     throw new Error("Google sign-in was cancelled.");
   }
-  if (result.type !== "success" || !result.url) {
-    throw new Error("Google sign-in could not be completed.");
-  }
 
-  const { token, error } = extractCallbackParams(result.url);
-  if (error) {
-    throw new Error(error);
-  }
-  if (!token) {
-    throw new Error("No session token received from Google sign-in.");
-  }
-
-  return completeGoogleAuth(token);
+  throw new Error("Google sign-in could not be completed.");
 }
 
 export async function authenticateWithGoogleToken(data: {

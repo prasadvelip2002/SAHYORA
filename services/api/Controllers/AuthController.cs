@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net.Http;
@@ -24,6 +25,15 @@ namespace Aavora.Api.Controllers;
 [Route("api/v1/[controller]")]
 public class AuthController : ControllerBase
 {
+    private sealed record GoogleLoginSession(
+        string Status,
+        string? Token,
+        UserProfileDto? User,
+        string? Error,
+        DateTimeOffset ExpiresAtUtc);
+
+    private static readonly ConcurrentDictionary<string, GoogleLoginSession> GoogleSessions = new();
+
     private readonly AavoraDbContext _db;
     private readonly IJwtService _jwt;
     private readonly IConfiguration _config;
@@ -224,10 +234,69 @@ public class AuthController : ControllerBase
     }
 
     /// <summary>
+    /// Creates a short-lived Google OAuth polling session so Expo Go can complete sign-in
+    /// even when Android Chrome Custom Tabs blocks custom URL scheme redirects.
+    /// </summary>
+    [HttpPost("google/session")]
+    public IActionResult CreateGoogleSession()
+    {
+        var (clientId, clientSecret, _, _) = GetGoogleAuthSettings();
+        bool configured = !string.IsNullOrWhiteSpace(clientId) && !string.IsNullOrWhiteSpace(clientSecret);
+
+        var now = DateTimeOffset.UtcNow;
+        foreach (var kv in GoogleSessions)
+        {
+            if (kv.Value.ExpiresAtUtc < now)
+            {
+                GoogleSessions.TryRemove(kv.Key, out _);
+            }
+        }
+
+        var sessionId = WebEncoders.Base64UrlEncode(RandomNumberGenerator.GetBytes(32));
+        GoogleSessions[sessionId] = new GoogleLoginSession("pending", null, null, null, now.AddMinutes(10));
+        return Ok(new { configured, sessionId });
+    }
+
+    /// <summary>
+    /// Returns the status of a Google OAuth polling session and consumes completed tokens once read.
+    /// </summary>
+    [HttpGet("google/session/{sessionId}")]
+    public IActionResult GetGoogleSession(string sessionId)
+    {
+        if (string.IsNullOrWhiteSpace(sessionId) || !GoogleSessions.TryGetValue(sessionId, out var session))
+        {
+            return NotFound(new { status = "expired" });
+        }
+
+        if (session.ExpiresAtUtc < DateTimeOffset.UtcNow)
+        {
+            GoogleSessions.TryRemove(sessionId, out _);
+            return NotFound(new { status = "expired" });
+        }
+
+        if (session.Status is "completed" or "error")
+        {
+            GoogleSessions.TryRemove(sessionId, out _);
+            return Ok(new
+            {
+                status = session.Status,
+                token = session.Token,
+                user = session.User,
+                error = session.Error
+            });
+        }
+
+        return Ok(new { status = "pending" });
+    }
+
+    /// <summary>
     /// Initiates Google OAuth 2.0 flow for Expo Go, Web, and native apps via backend callback broker.
     /// </summary>
     [HttpGet("google/start")]
-    public IActionResult GoogleStart([FromQuery(Name = "redirect_uri")] string? redirectUri, [FromQuery(Name = "preferred_language")] string? preferredLanguage)
+    public IActionResult GoogleStart(
+        [FromQuery(Name = "redirect_uri")] string? redirectUri,
+        [FromQuery(Name = "session_id")] string? sessionId,
+        [FromQuery(Name = "preferred_language")] string? preferredLanguage)
     {
         if (!IsAllowedAppRedirectUri(redirectUri))
         {
@@ -241,7 +310,7 @@ public class AuthController : ControllerBase
         }
 
         var lang = preferredLanguage == "kn" ? "kn" : "en";
-        var state = CreateSignedState(redirectUri!, lang);
+        var state = CreateSignedState(redirectUri!, lang, sessionId);
         var callbackUri = !string.IsNullOrWhiteSpace(configuredCallback)
             ? configuredCallback
             : $"{Request.Scheme}://{Request.Host}/api/v1/auth/google/callback";
@@ -266,25 +335,31 @@ public class AuthController : ControllerBase
     [HttpGet("google/callback")]
     public async Task<IActionResult> GoogleCallback([FromQuery] string? code, [FromQuery] string? state, [FromQuery] string? error)
     {
-        if (string.IsNullOrWhiteSpace(state) || !TryVerifySignedState(state, out var appRedirectUri, out var preferredLanguage))
+        if (string.IsNullOrWhiteSpace(state) || !TryVerifySignedState(state, out var appRedirectUri, out var preferredLanguage, out var sessionId))
         {
             return BadRequest(new { message = "Invalid or expired Google OAuth state." });
         }
 
         if (!string.IsNullOrWhiteSpace(error))
         {
-            return ReturnToApp(AppendQuery(appRedirectUri, "error", error == "access_denied" ? "Google sign-in was cancelled." : $"Google sign-in failed: {error}"), isError: true);
+            var errMsg = error == "access_denied" ? "Google sign-in was cancelled." : $"Google sign-in failed: {error}";
+            SaveGoogleSessionError(sessionId, errMsg);
+            return ReturnToApp(AppendQuery(appRedirectUri, "error", errMsg), isError: true);
         }
 
         if (string.IsNullOrWhiteSpace(code))
         {
-            return ReturnToApp(AppendQuery(appRedirectUri, "error", "Missing Google authorization code."), isError: true);
+            var errMsg = "Missing Google authorization code.";
+            SaveGoogleSessionError(sessionId, errMsg);
+            return ReturnToApp(AppendQuery(appRedirectUri, "error", errMsg), isError: true);
         }
 
         var (clientId, clientSecret, configuredCallback, allowedClientIds) = GetGoogleAuthSettings();
         if (string.IsNullOrWhiteSpace(clientId) || string.IsNullOrWhiteSpace(clientSecret))
         {
-            return ReturnToApp(AppendQuery(appRedirectUri, "error", "Google Sign-In is not configured on the server."), isError: true);
+            var errMsg = "Google Sign-In is not configured on the server.";
+            SaveGoogleSessionError(sessionId, errMsg);
+            return ReturnToApp(AppendQuery(appRedirectUri, "error", errMsg), isError: true);
         }
 
         var callbackUri = !string.IsNullOrWhiteSpace(configuredCallback)
@@ -296,15 +371,28 @@ public class AuthController : ControllerBase
             var (idToken, accessToken) = await ExchangeGoogleCodeAsync(code, callbackUri, clientId, clientSecret);
             var googleUser = await VerifyGoogleTokenAsync(idToken, accessToken, allowedClientIds);
             var auth = await FindOrCreateGoogleUserAsync(googleUser.Email, googleUser.FullName, preferredLanguage);
-            return ReturnToApp(AppendQuery(appRedirectUri, "token", auth.Token), isError: false);
+            if (!string.IsNullOrWhiteSpace(sessionId) && GoogleSessions.ContainsKey(sessionId))
+            {
+                GoogleSessions[sessionId] = new GoogleLoginSession("completed", auth.Token, auth.User, null, DateTimeOffset.UtcNow.AddMinutes(5));
+            }
+            return ReturnToApp(AppendQuery(appRedirectUri, "token", auth.Token), isError: false, signedInEmail: googleUser.Email);
         }
         catch (Exception ex)
         {
+            SaveGoogleSessionError(sessionId, ex.Message);
             return ReturnToApp(AppendQuery(appRedirectUri, "error", ex.Message), isError: true);
         }
     }
 
-    private IActionResult ReturnToApp(string targetUrl, bool isError)
+    private static void SaveGoogleSessionError(string? sessionId, string message)
+    {
+        if (!string.IsNullOrWhiteSpace(sessionId) && GoogleSessions.ContainsKey(sessionId))
+        {
+            GoogleSessions[sessionId] = new GoogleLoginSession("error", null, null, message, DateTimeOffset.UtcNow.AddMinutes(5));
+        }
+    }
+
+    private IActionResult ReturnToApp(string targetUrl, bool isError, string? signedInEmail = null)
     {
         bool isHttp = targetUrl.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
                    || targetUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
@@ -329,9 +417,12 @@ public class AuthController : ControllerBase
         var safeIntentHref = intentUrl != null ? System.Net.WebUtility.HtmlEncode(intentUrl) : null;
         var primaryHref = safeIntentHref ?? safeHref;
         var title = isError ? "Sign-In Issue" : "Google Sign-In Complete";
+        var emailLabel = !string.IsNullOrWhiteSpace(signedInEmail)
+            ? $"Signed in as <strong>{System.Net.WebUtility.HtmlEncode(signedInEmail)}</strong>. "
+            : "";
         var subtitle = isError
-            ? "Tap below to return to SAHYORA and view details."
-            : "Returning you to SAHYORA. If the app does not open automatically, tap the button below.";
+            ? "Tap below or tap X at the top-left to return to SAHYORA."
+            : $"{emailLabel}Tap <strong>Open SAHYORA App</strong> below, or tap <strong>X</strong> at the top-left to return to Expo Go.";
 
         var fallbackBtnHtml = safeIntentHref != null
             ? $"<a class=\"btn secondary\" href=\"{safeHref}\">Open Direct Link</a>"
@@ -461,12 +552,13 @@ public class AuthController : ControllerBase
         return $"{baseUrl}{separator}{Uri.EscapeDataString(key)}={Uri.EscapeDataString(value)}";
     }
 
-    private string CreateSignedState(string redirectUri, string preferredLanguage)
+    private string CreateSignedState(string redirectUri, string preferredLanguage, string? sessionId = null)
     {
         var payloadObj = new
         {
             r = redirectUri,
             l = preferredLanguage,
+            s = sessionId ?? "",
             exp = DateTimeOffset.UtcNow.AddMinutes(10).ToUnixTimeSeconds()
         };
         var payloadBytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(payloadObj));
@@ -475,10 +567,11 @@ public class AuthController : ControllerBase
         return $"{payloadB64}.{sigB64}";
     }
 
-    private bool TryVerifySignedState(string state, out string redirectUri, out string preferredLanguage)
+    private bool TryVerifySignedState(string state, out string redirectUri, out string preferredLanguage, out string? sessionId)
     {
         redirectUri = string.Empty;
         preferredLanguage = "en";
+        sessionId = null;
 
         var parts = state.Split('.');
         if (parts.Length != 2) return false;
@@ -504,6 +597,7 @@ public class AuthController : ControllerBase
 
             redirectUri = r!;
             preferredLanguage = root.TryGetProperty("l", out var lProp) && lProp.GetString() == "kn" ? "kn" : "en";
+            sessionId = root.TryGetProperty("s", out var sProp) ? sProp.GetString() : null;
             return true;
         }
         catch
