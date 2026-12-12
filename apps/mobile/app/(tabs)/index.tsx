@@ -150,14 +150,6 @@ const EXPERIENCE_IMAGES = [
   "https://images.unsplash.com/photo-1441974231531-c6227db76b6e?auto=format&fit=crop&w=800&q=80",
 ];
 
-const DISTINCT_STAY_POOL = [
-  "https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?auto=format&fit=crop&w=900&q=80",
-  "https://images.unsplash.com/photo-1544644181-1484b3fdfc62?auto=format&fit=crop&w=900&q=80",
-  "https://images.unsplash.com/photo-1517824806704-9040b037703b?auto=format&fit=crop&w=900&q=80",
-  "https://images.unsplash.com/photo-1523987355523-c7b5b0dd90a7?auto=format&fit=crop&w=900&q=80",
-  "https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=900&q=80",
-];
-
 export default function HomeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -236,17 +228,7 @@ export default function HomeScreen() {
       }
     }
 
-    const usedImages = new Set<string>();
-    return picked.map((stay, idx) => {
-      const img = stay.primaryImageUrl || "";
-      if (img && !usedImages.has(img)) {
-        usedImages.add(img);
-        return stay;
-      }
-      const alt = DISTINCT_STAY_POOL[idx % DISTINCT_STAY_POOL.length];
-      usedImages.add(alt);
-      return { ...stay, primaryImageUrl: alt };
-    });
+    return picked;
   }, [allStays, activeCategory]);
 
   const handleDiscover = () => {

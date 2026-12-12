@@ -39,7 +39,9 @@ import {
   Pencil,
   Upload,
   Star,
-  Camera
+  Camera,
+  ChevronLeft,
+  ChevronRight
 } from "lucide-react";
 
 export default function OwnerPropertiesPage() {
@@ -928,6 +930,43 @@ export default function OwnerPropertiesPage() {
                               >
                                 <Trash2 className="w-3 h-3" />
                               </button>
+                              <div className="flex items-center justify-between px-1.5 py-1 bg-white border-t border-sage-border/50 text-[10px] font-bold text-slate-muted">
+                                <span>#{idx + 1}</span>
+                                <div className="flex items-center gap-1">
+                                  <button
+                                    type="button"
+                                    disabled={idx === 0}
+                                    onClick={() =>
+                                      setImportedPhotos((prev) => {
+                                        if (idx <= 0) return prev;
+                                        const next = [...prev];
+                                        [next[idx - 1], next[idx]] = [next[idx], next[idx - 1]];
+                                        return next;
+                                      })
+                                    }
+                                    className="p-0.5 rounded bg-warm-sand hover:bg-forest-green hover:text-white disabled:opacity-35"
+                                    title="Move earlier"
+                                  >
+                                    <ChevronLeft className="w-3 h-3" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={idx === importedPhotos.length - 1}
+                                    onClick={() =>
+                                      setImportedPhotos((prev) => {
+                                        if (idx >= prev.length - 1) return prev;
+                                        const next = [...prev];
+                                        [next[idx], next[idx + 1]] = [next[idx + 1], next[idx]];
+                                        return next;
+                                      })
+                                    }
+                                    className="p-0.5 rounded bg-warm-sand hover:bg-forest-green hover:text-white disabled:opacity-35"
+                                    title="Move later"
+                                  >
+                                    <ChevronRight className="w-3 h-3" />
+                                  </button>
+                                </div>
+                              </div>
                             </div>
                           ))}
                         </div>

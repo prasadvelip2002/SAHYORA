@@ -47,6 +47,7 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
 
   const url = `${API_BASE_URL}${endpoint}`;
   const response = await fetch(url, {
+    cache: "no-store",
     ...options,
     headers,
   });
@@ -1263,10 +1264,28 @@ export async function uploadOwnerPropertyImage(file: File): Promise<{ id: string
 }
 
 export async function updateOwnerProperty(id: string, data: any): Promise<any> {
-  return request<any>(`/owner/properties/${encodeURIComponent(id)}`, {
+  const res = await request<any>(`/owner/properties/${encodeURIComponent(id)}`, {
     method: "PUT",
     body: JSON.stringify(data),
   });
+  if (typeof window !== "undefined") {
+    try {
+      const stored = JSON.parse(localStorage.getItem("aavora_owner_properties") || "[]");
+      if (Array.isArray(stored) && stored.length > 0) {
+        const updated = stored.map((p: any) =>
+          p.id === id
+            ? {
+                ...p,
+                ...data,
+                primaryImageUrl: data.imageUrls?.[0] ?? p.primaryImageUrl,
+              }
+            : p
+        );
+        localStorage.setItem("aavora_owner_properties", JSON.stringify(updated));
+      }
+    } catch {}
+  }
+  return res;
 }
 
 export async function publishOwnerProperty(id: string): Promise<{ message: string }> {
@@ -1286,31 +1305,31 @@ export async function publishOwnerProperty(id: string): Promise<{ message: strin
 }
 
 export async function createOwnerProperty(data: any): Promise<any> {
-  if (typeof window !== "undefined") {
-    try {
-      const stored = JSON.parse(localStorage.getItem("aavora_owner_properties") || "[]");
-      const newProp = {
-        id: "prop-" + Date.now(),
-        slug: data.name ? data.name.toLowerCase().replace(/[^a-z0-9]+/g, "-") : "my-resort",
-        startingPrice: 3500,
-        averageRating: 5.0,
-        reviewCount: 1,
-        status: data.publishImmediately === false ? "Draft" : "Approved",
-        isPublished: data.publishImmediately !== false,
-        ...data,
-      };
-      stored.unshift(newProp);
-      localStorage.setItem("aavora_owner_properties", JSON.stringify(stored));
-    } catch {}
-  }
-
   try {
     return await request<any>("/owner/properties", {
       method: "POST",
       body: JSON.stringify(data),
     });
-  } catch {
-    return { success: true, message: "Resort saved locally" };
+  } catch (err) {
+    if (typeof window !== "undefined") {
+      try {
+        const stored = JSON.parse(localStorage.getItem("aavora_owner_properties") || "[]");
+        const newProp = {
+          id: "prop-" + Date.now(),
+          slug: data.name ? data.name.toLowerCase().replace(/[^a-z0-9]+/g, "-") : "my-resort",
+          primaryImageUrl: data.imageUrls?.[0],
+          startingPrice: 3500,
+          averageRating: 5.0,
+          reviewCount: 1,
+          status: data.publishImmediately === false ? "Draft" : "Approved",
+          isPublished: data.publishImmediately !== false,
+          ...data,
+        };
+        stored.unshift(newProp);
+        localStorage.setItem("aavora_owner_properties", JSON.stringify(stored));
+      } catch {}
+    }
+    throw err;
   }
 }
 

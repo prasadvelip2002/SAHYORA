@@ -914,7 +914,7 @@ export default function HomePage() {
   const { t, formatPrice, language } = useLanguage();
   const [destinations, setDestinations] = useState<Destination[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
-  const [allStays, setAllStays] = useState<PropertySummary[]>(FALLBACK_SANCTUARY_STAYS);
+  const [allStays, setAllStays] = useState<PropertySummary[]>([]);
   const [activeCategory, setActiveCategory] = useState<string>("all");
   const [loading, setLoading] = useState(true);
   const [openFaq, setOpenFaq] = useState<number | null>(0);

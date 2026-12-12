@@ -144,7 +144,7 @@ public class PropertyImportService : IPropertyImportService
                 }
                 foreach (var imgUrl in webMeta.ImageUrls)
                 {
-                    if (images.Count >= 8) break;
+                    if (images.Count >= 12) break;
                     if (!images.Any(x => x.ImageUrl.Equals(imgUrl, StringComparison.OrdinalIgnoreCase)))
                     {
                         images.Add(new ImportedPhotoDraftDto(
@@ -360,18 +360,26 @@ public class PropertyImportService : IPropertyImportService
             }
         }
 
-        // Fallback high-res img tags if no OG image found
-        if (result.ImageUrls.Count == 0)
+        // Extract additional property gallery images from <img> tags (src / data-src)
+        foreach (Match m in Regex.Matches(html, @"<img[^>]+(?:data-src|src)=[""']([^""']+)[""']", RegexOptions.IgnoreCase).Cast<Match>())
         {
-            foreach (Match m in Regex.Matches(html, @"<img[^>]+src=[""']([^""']+)[""']", RegexOptions.IgnoreCase).Cast<Match>().Take(12))
+            if (result.ImageUrls.Count >= 12) break;
+            string src = m.Groups[1].Value.Trim();
+            if (string.IsNullOrWhiteSpace(src) ||
+                src.StartsWith("data:", StringComparison.OrdinalIgnoreCase) ||
+                src.Contains("logo", StringComparison.OrdinalIgnoreCase) ||
+                src.Contains("icon", StringComparison.OrdinalIgnoreCase) ||
+                src.Contains("favicon", StringComparison.OrdinalIgnoreCase) ||
+                src.Contains("avatar", StringComparison.OrdinalIgnoreCase) ||
+                src.Contains("sprite", StringComparison.OrdinalIgnoreCase) ||
+                src.Contains("pixel", StringComparison.OrdinalIgnoreCase) ||
+                src.Contains("badge", StringComparison.OrdinalIgnoreCase) ||
+                src.EndsWith(".svg", StringComparison.OrdinalIgnoreCase) ||
+                src.EndsWith(".gif", StringComparison.OrdinalIgnoreCase))
             {
-                string src = m.Groups[1].Value;
-                if (src.Contains("logo", StringComparison.OrdinalIgnoreCase) ||
-                    src.Contains("icon", StringComparison.OrdinalIgnoreCase) ||
-                    src.StartsWith("data:", StringComparison.OrdinalIgnoreCase))
-                    continue;
-                AddNormalizedImage(src, baseUri, result.ImageUrls);
+                continue;
             }
+            AddNormalizedImage(src, baseUri, result.ImageUrls);
         }
 
         // Detect hospitality amenities from metadata text cleanly
@@ -468,7 +476,7 @@ public class PropertyImportService : IPropertyImportService
 
     private static void AddNormalizedImage(string? raw, Uri baseUri, List<string> target)
     {
-        if (string.IsNullOrWhiteSpace(raw) || target.Count >= 8) return;
+        if (string.IsNullOrWhiteSpace(raw) || target.Count >= 12) return;
         if (!Uri.TryCreate(baseUri, raw.Trim(), out var resolved)) return;
         if (resolved.Scheme != Uri.UriSchemeHttp && resolved.Scheme != Uri.UriSchemeHttps) return;
         string s = resolved.ToString();
