@@ -112,7 +112,14 @@ public class OwnerController : ControllerBase
 
         var dtos = properties.Select(p =>
         {
-            var primaryImg = p.Images.FirstOrDefault(i => i.IsPrimary)?.ImageUrl ?? p.Images.FirstOrDefault()?.ImageUrl;
+            var orderedImages = p.Images
+                .OrderByDescending(i => i.IsPrimary)
+                .ThenBy(i => i.DisplayOrder)
+                .Select(i => i.ImageUrl)
+                .Where(u => !string.IsNullOrWhiteSpace(u))
+                .Distinct()
+                .ToList();
+            var primaryImg = orderedImages.FirstOrDefault();
             var startingRate = p.Units.Where(u => u.IsActive).Select(u => u.BaseNightlyRate).DefaultIfEmpty(0m).Min();
             var approvedReviews = p.Reviews.Where(r => r.Status == "Approved").ToList();
             double avgRating = approvedReviews.Any() ? Math.Round(approvedReviews.Average(r => r.Rating), 1) : 0;
@@ -142,7 +149,8 @@ public class OwnerController : ControllerBase
                 p.ContactPhone,
                 p.GooglePlaceId,
                 p.GoogleMapsUri,
-                p.GoogleAttributionRequired
+                p.GoogleAttributionRequired,
+                orderedImages
             );
         }).ToList();
 

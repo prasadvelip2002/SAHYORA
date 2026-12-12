@@ -1,7 +1,7 @@
-import React from "react";
+import React, { useState } from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import { ArrowUpRight, Heart, MapPin, ShieldCheck, Star, Zap } from "lucide-react-native";
+import { ArrowUpRight, Heart, MapPin, ShieldCheck, Star, Trees, Zap } from "lucide-react-native";
 import { PropertySummary } from "../types";
 import { Theme } from "../constants/theme";
 import { useLanguage } from "../context/LanguageContext";
@@ -17,10 +17,12 @@ interface PropertyCardProps {
 export function PropertyCard({ property, onPress, compact = false }: PropertyCardProps) {
   const { language, formatPrice, formatNumber } = useLanguage();
   const { savedIds, toggleSaved } = useSaved();
+  const [imgError, setImgError] = useState(false);
   const isKn = language === "kn";
   const isSaved = savedIds.has(property.id);
   const visibleAmenities = property.amenities.slice(0, 2);
   const extraCount = Math.max(0, property.amenities.length - visibleAmenities.length);
+  const coverUrl = property.primaryImageUrl || property.imageUrls?.[0] || "";
 
   return (
     <AnimatedHoverCard
@@ -31,15 +33,39 @@ export function PropertyCard({ property, onPress, compact = false }: PropertyCar
       hoverScale={1.015}
     >
       <View style={[styles.imageWrap, compact && styles.imageWrapCompact]}>
-        <Image
-          source={{
-            uri:
-              property.primaryImageUrl ||
-              "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1000&q=80",
-          }}
-          style={StyleSheet.absoluteFill}
-          resizeMode="cover"
-        />
+        {coverUrl && !imgError ? (
+          <Image
+            source={{ uri: coverUrl }}
+            style={StyleSheet.absoluteFill}
+            resizeMode="cover"
+            onError={() => setImgError(true)}
+          />
+        ) : (
+          <View
+            style={[
+              StyleSheet.absoluteFill,
+              {
+                backgroundColor: Theme.colors.mutedSage,
+                alignItems: "center",
+                justifyContent: "center",
+                paddingHorizontal: 16,
+              },
+            ]}
+          >
+            <Trees size={28} color={Theme.colors.forestDeep} style={{ opacity: 0.55 }} />
+            <Text
+              style={{
+                marginTop: 6,
+                fontSize: 11,
+                fontWeight: "700",
+                color: Theme.colors.forestDeep,
+                opacity: 0.75,
+              }}
+            >
+              Photos pending host upload
+            </Text>
+          </View>
+        )}
         <LinearGradient
           colors={["rgba(0,0,0,0.08)", "transparent", "rgba(10,27,20,0.78)"]}
           locations={[0, 0.5, 1]}

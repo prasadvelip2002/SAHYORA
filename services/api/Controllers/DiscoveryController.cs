@@ -152,7 +152,14 @@ public class DiscoveryController : ControllerBase
 
         var dtos = properties.Select(p =>
         {
-            var primaryImg = p.Images.FirstOrDefault(i => i.IsPrimary)?.ImageUrl ?? p.Images.FirstOrDefault()?.ImageUrl;
+            var orderedImages = p.Images
+                .OrderByDescending(i => i.IsPrimary)
+                .ThenBy(i => i.DisplayOrder)
+                .Select(i => i.ImageUrl)
+                .Where(u => !string.IsNullOrWhiteSpace(u))
+                .Distinct()
+                .ToList();
+            var primaryImg = orderedImages.FirstOrDefault();
             var startingRate = p.Units.Where(u => u.IsActive).Select(u => u.BaseNightlyRate).DefaultIfEmpty(0m).Min();
             var approvedReviews = p.Reviews.Where(r => r.Status == "Approved").ToList();
             double avgRating = approvedReviews.Any() ? Math.Round(approvedReviews.Average(r => r.Rating), 1) : 0;
@@ -187,7 +194,8 @@ public class DiscoveryController : ControllerBase
                 p.ContactPhone,
                 p.GooglePlaceId,
                 p.GoogleMapsUri,
-                false
+                false,
+                orderedImages
             );
         }).ToList();
 
@@ -223,7 +231,11 @@ public class DiscoveryController : ControllerBase
         var approvedReviews = property.Reviews.ToList();
         double avgRating = approvedReviews.Any() ? Math.Round(approvedReviews.Average(r => r.Rating), 1) : 0;
 
-        var imageDtos = property.Images.Select(i => new PropertyImageDto(i.Id, i.ImageUrl, i.Caption, i.IsPrimary)).ToList();
+        var imageDtos = property.Images
+            .OrderByDescending(i => i.IsPrimary)
+            .ThenBy(i => i.DisplayOrder)
+            .Select(i => new PropertyImageDto(i.Id, i.ImageUrl, i.Caption, i.IsPrimary))
+            .ToList();
 
         var unitDtos = property.Units.Select(u => new AccommodationUnitDto(
             u.Id,

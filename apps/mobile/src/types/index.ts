@@ -46,6 +46,7 @@ export interface PropertySummary {
   destinationSlug: string;
   addressLine: string;
   primaryImageUrl?: string;
+  imageUrls?: string[];
   startingPrice: number;
   averageRating: number;
   reviewCount: number;

@@ -41,7 +41,8 @@ public record PropertySummaryDto(
     string? ContactPhone = null,
     string? GooglePlaceId = null,
     string? GoogleMapsUri = null,
-    bool GoogleAttributionRequired = false
+    bool GoogleAttributionRequired = false,
+    List<string>? ImageUrls = null
 );
 
 public record PropertyDetailDto(
@@ -72,7 +73,8 @@ public record PropertyDetailDto(
     string? ContactPhone = null,
     string? GooglePlaceId = null,
     string? GoogleMapsUri = null,
-    bool GoogleAttributionRequired = false
+    bool GoogleAttributionRequired = false,
+    List<string>? ImageUrls = null
 );
 
 public record PropertyImageDto(Guid Id, string ImageUrl, string? Caption, bool IsPrimary);

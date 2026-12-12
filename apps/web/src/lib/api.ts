@@ -84,7 +84,7 @@ function getCustomSanctuaries(): PropertySummary[] {
 
       const images: string[] = Array.isArray(d.images) && d.images.length > 0
         ? d.images
-        : [d.img || d.imageUrl || "https://images.unsplash.com/photo-1544644181-1484b3fdfc62?auto=format&fit=crop&w=1200&q=80"];
+        : (d.img || d.imageUrl ? [d.img || d.imageUrl] : []);
 
       const rawPrice = d.price ? Number(String(d.price).replace(/[^0-9]/g, "")) : 2500;
       const startingPrice = !isNaN(rawPrice) && rawPrice > 0 ? rawPrice : 2500;

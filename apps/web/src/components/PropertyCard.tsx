@@ -37,38 +37,27 @@ export default function PropertyCard({ property, isSavedInitial = false, querySt
   const [currentImgIndex, setCurrentImgIndex] = useState(0);
   const [isHovered, setIsHovered] = useState(false);
   const [justToggledHeart, setJustToggledHeart] = useState(false);
+  const [failedUrls, setFailedUrls] = useState<string[]>([]);
 
   const stayUrl = `/stays/${property.slug}${queryString ? `?${queryString}` : ""}`;
 
-  // Curated multi-image gallery for automatic sliding transitions
+  // Actual backend property gallery only (cover photo first, no unrelated stock padding)
   const propertyGallery = useMemo(() => {
-    const list: string[] = [];
-    if (property.primaryImageUrl) list.push(property.primaryImageUrl);
-
-    const complementaryShots = [
-      "https://images.unsplash.com/photo-1544644181-1484b3fdfc62?auto=format&fit=crop&w=800&q=80",
-      "https://images.unsplash.com/photo-1518780664697-55e3ad937233?auto=format&fit=crop&w=800&q=80",
-      "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80",
-      "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=800&q=80",
-      "https://images.unsplash.com/photo-1473448912268-2022ce9509d8?auto=format&fit=crop&w=800&q=80",
-      "https://images.unsplash.com/photo-1522069169874-c58ec4b76be5?auto=format&fit=crop&w=800&q=80",
-      "https://images.unsplash.com/photo-1544551763-46a013bb70d5?auto=format&fit=crop&w=800&q=80",
-      "https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=800&q=80",
+    const raw = [
+      ...(property.primaryImageUrl ? [property.primaryImageUrl] : []),
+      ...(Array.isArray(property.imageUrls) ? property.imageUrls : []),
     ];
+    const unique: string[] = [];
+    for (const url of raw) {
+      const clean = typeof url === "string" ? url.trim() : "";
+      if (clean && !failedUrls.includes(clean) && !unique.includes(clean)) {
+        unique.push(clean);
+      }
+    }
+    return unique;
+  }, [property.primaryImageUrl, property.imageUrls, failedUrls]);
 
-    const seed =
-      (property.id.charCodeAt(0) || 7) +
-      (property.id.charCodeAt(property.id.length - 1) || 13);
-    const img1 = complementaryShots[seed % complementaryShots.length];
-    const img2 = complementaryShots[(seed + 3) % complementaryShots.length];
-
-    if (!list.includes(img1)) list.push(img1);
-    if (!list.includes(img2)) list.push(img2);
-
-    return list.length > 0
-      ? list
-      : ["https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80"];
-  }, [property.id, property.primaryImageUrl]);
+  const safeImgIndex = propertyGallery.length > 0 ? currentImgIndex % propertyGallery.length : 0;
 
   // Automatic image sliding on desktop hover only — disabled when idle/mobile to prevent battery and CPU lag
   useEffect(() => {
@@ -125,32 +114,40 @@ export default function PropertyCard({ property, isSavedInitial = false, querySt
         <div className="relative aspect-[16/10] w-full overflow-hidden block bg-[#E8EFEA]/60 select-none">
           
           {/* Cinematic Crossfade Transition Stack (No Sliding) */}
-          <Link href={stayUrl} className="relative w-full h-full block overflow-hidden bg-stone-900">
-            {propertyGallery.map((imgSrc, idx) => {
-              const isActive = currentImgIndex === idx;
-              return (
-                <div
-                  key={idx}
-                  className={`absolute inset-0 transition-opacity duration-1000 ease-in-out ${
-                    isActive ? "opacity-100 z-[1]" : "opacity-0 z-0 pointer-events-none"
-                  }`}
-                >
-                  <img
-                    src={imgSrc}
-                    alt={`${property.name} - ${idx + 1}`}
-                    className={`w-full h-full object-cover transition-transform duration-[6000ms] ease-out group-hover:scale-108 ${
-                      isActive ? "scale-105" : "scale-100"
+          <Link href={stayUrl} className="relative w-full h-full block overflow-hidden bg-[#173D32]/10">
+            {propertyGallery.length === 0 ? (
+              <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-[#173D32]/15 via-[#E8EFEA] to-[#D8DFD9] text-[#173D32] px-4 text-center">
+                <Trees className="w-8 h-8 opacity-60 mb-1.5" />
+                <span className="text-[11px] font-bold tracking-wide">
+                  {language === "kn" ? "ಮಾಲೀಕರ ಫೋಟೋಗಳು ಶೀಘ್ರದಲ್ಲೇ" : "Photos pending host upload"}
+                </span>
+              </div>
+            ) : (
+              propertyGallery.map((imgSrc, idx) => {
+                const isActive = safeImgIndex === idx;
+                return (
+                  <div
+                    key={imgSrc}
+                    className={`absolute inset-0 transition-opacity duration-1000 ease-in-out ${
+                      isActive ? "opacity-100 z-[1]" : "opacity-0 z-0 pointer-events-none"
                     }`}
-                    loading="lazy"
-                    decoding="async"
-                    onError={(e) => {
-                      (e.target as HTMLImageElement).src =
-                        "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80";
-                    }}
-                  />
-                </div>
-              );
-            })}
+                  >
+                    <img
+                      src={imgSrc}
+                      alt={`${property.name} - ${idx + 1}`}
+                      className={`w-full h-full object-cover transition-transform duration-[6000ms] ease-out group-hover:scale-108 ${
+                        isActive ? "scale-105" : "scale-100"
+                      }`}
+                      loading="lazy"
+                      decoding="async"
+                      onError={() => {
+                        setFailedUrls((prev) => (prev.includes(imgSrc) ? prev : [...prev, imgSrc]));
+                      }}
+                    />
+                  </div>
+                );
+              })
+            )}
           </Link>
 
           {/* Vignette Layer for Text Legibility */}
@@ -224,7 +221,7 @@ export default function PropertyCard({ property, isSavedInitial = false, querySt
                   <span
                     key={dotIdx}
                     className={`h-1 rounded-full transition-all duration-500 ${
-                      currentImgIndex === dotIdx ? "w-3.5 bg-[#65E6B5]" : "w-1 bg-white/60"
+                      safeImgIndex === dotIdx ? "w-3.5 bg-[#65E6B5]" : "w-1 bg-white/60"
                     }`}
                   />
                 ))}

@@ -187,110 +187,6 @@ const DESTINATION_COORDS: Record<
   karwar: { lat: 14.8136, lng: 74.1298, pincode: "581301" },
 };
 
-const BAD_STOCK_IMAGE_REPLACEMENTS: Record<string, string> = {
-  // Broken 404 image -> sunlit evergreen forest canopy
-  "photo-1511497584788-87676104235f":
-    "https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=1200&q=80",
-  // Snowy winter cabin -> tropical boutique villa interior
-  "photo-1510798831971-661eb04b3739":
-    "https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=1200&q=80",
-  // Underwater turtle close-up -> tropical coastal sanctuary pavilion
-  "photo-1437622368342-7a3d73a34c8f":
-    "https://images.unsplash.com/photo-1540541338287-41700207dee6?auto=format&fit=crop&w=1200&q=80",
-  // Suburban white stucco house -> Western Ghats palm & timber sanctuary
-  "photo-1512917774080-9991f1c4c750":
-    "https://images.unsplash.com/photo-1544644181-1484b3fdfc62?auto=format&fit=crop&w=1200&q=80",
-  // Alpine triangle orange tent -> riverside evening eco-glamping camp
-  "photo-1504280390367-361c6d9f38f4":
-    "https://images.unsplash.com/photo-1510312305653-8ed496efae75?auto=format&fit=crop&w=1200&q=80",
-};
-
-const CURATED_GALLERY_OVERRIDES: Record<
-  string,
-  { imageUrl: string; caption: string }[]
-> = {
-  "gokarna-cliffside-yoga-ayurveda-sanctuary": [
-    {
-      imageUrl: "https://images.unsplash.com/photo-1540541338287-41700207dee6?auto=format&fit=crop&w=1200&q=80",
-      caption: "Open-air coastal wellness lounge overlooking sunset waters",
-    },
-    {
-      imageUrl: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1200&q=80",
-      caption: "Morning cliffside trail above Arabian Sea coves",
-    },
-    {
-      imageUrl: "https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=1200&q=80",
-      caption: "Serene natural-timber Ayurveda suite with ocean breeze",
-    },
-    {
-      imageUrl: "https://images.unsplash.com/photo-1571896349842-33c89424de2d?auto=format&fit=crop&w=1200&q=80",
-      caption: "Tranquil tropical palm courtyard for satvik dining",
-    },
-  ],
-  "kali-adventure-jungle-camp-dandeli": [
-    {
-      imageUrl: "https://images.unsplash.com/photo-1510312305653-8ed496efae75?auto=format&fit=crop&w=1200&q=80",
-      caption: "Riverside eco-glamping camp nestled along the Kali River",
-    },
-    {
-      imageUrl: "https://images.unsplash.com/photo-1530866495561-507c9faab2ed?auto=format&fit=crop&w=1200&q=80",
-      caption: "White-water rapids adventure near Dandeli camp",
-    },
-    {
-      imageUrl: "https://images.unsplash.com/photo-1523987355523-c7b5b0dd90a7?auto=format&fit=crop&w=1200&q=80",
-      caption: "Illuminated forest glamp tents and evening campfire",
-    },
-    {
-      imageUrl: "https://images.unsplash.com/photo-1618773928121-c32242e63f39?auto=format&fit=crop&w=1200&q=80",
-      caption: "Warm, comfortable riverside lodge accommodation",
-    },
-  ],
-  "kurumgad-island-ocean-villa-karwar": [
-    {
-      imageUrl: "https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?auto=format&fit=crop&w=1200&q=80",
-      caption: "Oceanfront island sanctuary terrace amidst coastal palms",
-    },
-    {
-      imageUrl: "https://images.unsplash.com/photo-1540541338287-41700207dee6?auto=format&fit=crop&w=1200&q=80",
-      caption: "Sunset Arabian Sea deck & island boat arrival point",
-    },
-    {
-      imageUrl: "https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=1200&q=80",
-      caption: "Breezy ocean villa suite designed for coastal relaxation",
-    },
-    {
-      imageUrl: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1200&q=80",
-      caption: "Private turquoise island cove off the Karwar coast",
-    },
-  ],
-  "wild-honey-areca-grove-homestay-joida": [
-    {
-      imageUrl: "https://images.unsplash.com/photo-1544644181-1484b3fdfc62?auto=format&fit=crop&w=1200&q=80",
-      caption: "Verdant areca palm & spice plantation estate in Joida",
-    },
-    {
-      imageUrl: "https://images.unsplash.com/photo-1587061949409-02df41d5e562?auto=format&fit=crop&w=1200&q=80",
-      caption: "Traditional timber Malnad verandah surrounded by greenery",
-    },
-    {
-      imageUrl: "https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=1200&q=80",
-      caption: "Warm, spotless homestay suite with forest breeze",
-    },
-    {
-      imageUrl: "https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=1200&q=80",
-      caption: "Natural spring trails through lush Western Ghats woods",
-    },
-  ],
-};
-
-function sanitizeImageUrl(url?: string): string {
-  if (!url) return "";
-  for (const [badId, replacement] of Object.entries(BAD_STOCK_IMAGE_REPLACEMENTS)) {
-    if (url.includes(badId)) return replacement;
-  }
-  return url;
-}
-
 function enrichStayCoordinates<
   T extends {
     id: string;
@@ -301,6 +197,7 @@ function enrichStayCoordinates<
     latitude?: number;
     longitude?: number;
     primaryImageUrl?: string;
+    imageUrls?: string[];
     images?: { id: string; imageUrl: string; caption?: string; isPrimary: boolean }[];
   }
 >(stay: T): T {
@@ -326,38 +223,21 @@ function enrichStayCoordinates<
   const latJitter = ((hash % 17) - 8) * 0.0022;
   const lngJitter = (((hash >> 4) % 17) - 8) * 0.0022;
 
-  const hasOwnerUploadedMedia =
-    (stay.primaryImageUrl && stay.primaryImageUrl.includes("/api/v1/media/")) ||
-    (Array.isArray(stay.images) && stay.images.some((i) => i.imageUrl.includes("/api/v1/media/")));
-
-  const curated = hasOwnerUploadedMedia ? undefined : CURATED_GALLERY_OVERRIDES[stay.slug];
-  const nextPrimaryImageUrl = curated
-    ? curated[0].imageUrl
-    : stay.primaryImageUrl
-      ? sanitizeImageUrl(stay.primaryImageUrl)
-      : stay.primaryImageUrl;
-
   let nextImages = stay.images;
-  if (curated) {
-    nextImages = curated.map((c, idx) => ({
-      id: `${stay.slug}-img-${idx + 1}`,
-      imageUrl: c.imageUrl,
-      caption: c.caption,
-      isPrimary: idx === 0,
-    }));
-  } else if (Array.isArray(stay.images) && stay.images.length > 0) {
+  if (Array.isArray(stay.images) && stay.images.length > 0) {
     const seen = new Set<string>();
-    nextImages = stay.images
-      .map((img) => ({
-        ...img,
-        imageUrl: sanitizeImageUrl(img.imageUrl),
-      }))
-      .filter((img) => {
-        if (seen.has(img.imageUrl)) return false;
-        seen.add(img.imageUrl);
-        return true;
-      });
+    nextImages = stay.images.filter((img) => {
+      const clean = (img.imageUrl || "").trim();
+      if (!clean || seen.has(clean)) return false;
+      seen.add(clean);
+      return true;
+    });
   }
+
+  const nextPrimaryImageUrl =
+    (stay.primaryImageUrl || "").trim() ||
+    (Array.isArray(stay.imageUrls) ? stay.imageUrls[0] : undefined) ||
+    nextImages?.[0]?.imageUrl;
 
   return {
     ...stay,
