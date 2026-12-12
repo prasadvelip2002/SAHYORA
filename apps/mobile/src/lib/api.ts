@@ -2,7 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import Constants from "expo-constants";
 import * as Linking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
-import { Platform } from "react-native";
+import { NativeModules, Platform } from "react-native";
 import { calculateDistanceKm, KN_PINCODE_DIRECTORY } from "./geoUtils";
 import {
   FALLBACK_DESTINATIONS,
@@ -38,8 +38,10 @@ const STORAGE_KEYS = {
   enquiries: "sahyora_enquiries",
   notifications: "sahyora_notifications",
   language: "sahyora_lang",
-  walletBalance: "sahyora_wallet_balance",
-  walletTxns: "sahyora_wallet_txns",
+  activityBookings: "sahyora_activity_bookings",
+  userReviews: "sahyora_user_reviews",
+  walletBalance: "sahyora_wallet_v2_balance",
+  walletTxns: "sahyora_wallet_v2_txns",
 };
 
 function decodeBase64Url(input: string): string {
@@ -73,7 +75,7 @@ function userFromJwt(token: string): User | null {
     if (parts.length !== 3) return null;
     const payload = JSON.parse(decodeBase64Url(parts[1]));
     const email = payload.email || "";
-    const fullName = payload.name || email.split("@")[0] || "SAHYORA Traveler";
+    const fullName = payload.name || email.split("@")[0] || "KaravaliGo Traveler";
     const roleClaim =
       payload["http://schemas.microsoft.com/ws/2008/06/identity/claims/role"] ||
       payload.role ||
@@ -174,8 +176,201 @@ export interface SearchParams {
   queryText?: string;
 }
 
+const DESTINATION_COORDS: Record<
+  string,
+  { lat: number; lng: number; pincode: string }
+> = {
+  joida: { lat: 15.1528, lng: 74.4856, pincode: "581186" },
+  dandeli: { lat: 15.2427, lng: 74.6231, pincode: "581325" },
+  sirsi: { lat: 14.6196, lng: 74.8354, pincode: "581401" },
+  gokarna: { lat: 14.5479, lng: 74.3188, pincode: "581326" },
+  karwar: { lat: 14.8136, lng: 74.1298, pincode: "581301" },
+};
+
+const BAD_STOCK_IMAGE_REPLACEMENTS: Record<string, string> = {
+  // Broken 404 image -> sunlit evergreen forest canopy
+  "photo-1511497584788-87676104235f":
+    "https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=1200&q=80",
+  // Snowy winter cabin -> tropical boutique villa interior
+  "photo-1510798831971-661eb04b3739":
+    "https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=1200&q=80",
+  // Underwater turtle close-up -> tropical coastal sanctuary pavilion
+  "photo-1437622368342-7a3d73a34c8f":
+    "https://images.unsplash.com/photo-1540541338287-41700207dee6?auto=format&fit=crop&w=1200&q=80",
+  // Suburban white stucco house -> Western Ghats palm & timber sanctuary
+  "photo-1512917774080-9991f1c4c750":
+    "https://images.unsplash.com/photo-1544644181-1484b3fdfc62?auto=format&fit=crop&w=1200&q=80",
+  // Alpine triangle orange tent -> riverside evening eco-glamping camp
+  "photo-1504280390367-361c6d9f38f4":
+    "https://images.unsplash.com/photo-1510312305653-8ed496efae75?auto=format&fit=crop&w=1200&q=80",
+};
+
+const CURATED_GALLERY_OVERRIDES: Record<
+  string,
+  { imageUrl: string; caption: string }[]
+> = {
+  "gokarna-cliffside-yoga-ayurveda-sanctuary": [
+    {
+      imageUrl: "https://images.unsplash.com/photo-1540541338287-41700207dee6?auto=format&fit=crop&w=1200&q=80",
+      caption: "Open-air coastal wellness lounge overlooking sunset waters",
+    },
+    {
+      imageUrl: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1200&q=80",
+      caption: "Morning cliffside trail above Arabian Sea coves",
+    },
+    {
+      imageUrl: "https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=1200&q=80",
+      caption: "Serene natural-timber Ayurveda suite with ocean breeze",
+    },
+    {
+      imageUrl: "https://images.unsplash.com/photo-1571896349842-33c89424de2d?auto=format&fit=crop&w=1200&q=80",
+      caption: "Tranquil tropical palm courtyard for satvik dining",
+    },
+  ],
+  "kali-adventure-jungle-camp-dandeli": [
+    {
+      imageUrl: "https://images.unsplash.com/photo-1510312305653-8ed496efae75?auto=format&fit=crop&w=1200&q=80",
+      caption: "Riverside eco-glamping camp nestled along the Kali River",
+    },
+    {
+      imageUrl: "https://images.unsplash.com/photo-1530866495561-507c9faab2ed?auto=format&fit=crop&w=1200&q=80",
+      caption: "White-water rapids adventure near Dandeli camp",
+    },
+    {
+      imageUrl: "https://images.unsplash.com/photo-1523987355523-c7b5b0dd90a7?auto=format&fit=crop&w=1200&q=80",
+      caption: "Illuminated forest glamp tents and evening campfire",
+    },
+    {
+      imageUrl: "https://images.unsplash.com/photo-1618773928121-c32242e63f39?auto=format&fit=crop&w=1200&q=80",
+      caption: "Warm, comfortable riverside lodge accommodation",
+    },
+  ],
+  "kurumgad-island-ocean-villa-karwar": [
+    {
+      imageUrl: "https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?auto=format&fit=crop&w=1200&q=80",
+      caption: "Oceanfront island sanctuary terrace amidst coastal palms",
+    },
+    {
+      imageUrl: "https://images.unsplash.com/photo-1540541338287-41700207dee6?auto=format&fit=crop&w=1200&q=80",
+      caption: "Sunset Arabian Sea deck & island boat arrival point",
+    },
+    {
+      imageUrl: "https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=1200&q=80",
+      caption: "Breezy ocean villa suite designed for coastal relaxation",
+    },
+    {
+      imageUrl: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1200&q=80",
+      caption: "Private turquoise island cove off the Karwar coast",
+    },
+  ],
+  "wild-honey-areca-grove-homestay-joida": [
+    {
+      imageUrl: "https://images.unsplash.com/photo-1544644181-1484b3fdfc62?auto=format&fit=crop&w=1200&q=80",
+      caption: "Verdant areca palm & spice plantation estate in Joida",
+    },
+    {
+      imageUrl: "https://images.unsplash.com/photo-1587061949409-02df41d5e562?auto=format&fit=crop&w=1200&q=80",
+      caption: "Traditional timber Malnad verandah surrounded by greenery",
+    },
+    {
+      imageUrl: "https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=1200&q=80",
+      caption: "Warm, spotless homestay suite with forest breeze",
+    },
+    {
+      imageUrl: "https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=1200&q=80",
+      caption: "Natural spring trails through lush Western Ghats woods",
+    },
+  ],
+};
+
+function sanitizeImageUrl(url?: string): string {
+  if (!url) return "";
+  for (const [badId, replacement] of Object.entries(BAD_STOCK_IMAGE_REPLACEMENTS)) {
+    if (url.includes(badId)) return replacement;
+  }
+  return url;
+}
+
+function enrichStayCoordinates<
+  T extends {
+    id: string;
+    slug: string;
+    destinationName: string;
+    destinationSlug?: string;
+    pincode?: string;
+    latitude?: number;
+    longitude?: number;
+    primaryImageUrl?: string;
+    images?: { id: string; imageUrl: string; caption?: string; isPrimary: boolean }[];
+  }
+>(stay: T): T {
+  const destKey = (stay.destinationSlug || stay.destinationName || "").toLowerCase();
+  const matchedEntry = Object.entries(DESTINATION_COORDS).find(([k]) =>
+    destKey.includes(k)
+  );
+  const center = matchedEntry ? matchedEntry[1] : DESTINATION_COORDS.joida;
+  const pinCenter = stay.pincode ? KN_PINCODE_DIRECTORY[stay.pincode.trim()] : undefined;
+
+  const hasValidCoords =
+    typeof stay.latitude === "number" &&
+    typeof stay.longitude === "number" &&
+    stay.latitude !== 0 &&
+    stay.longitude !== 0;
+
+  // Deterministic small offset so multiple stays in one hub form distinct map pins
+  let hash = 0;
+  const seed = stay.slug || stay.id || "";
+  for (let i = 0; i < seed.length; i++) {
+    hash = (hash * 31 + seed.charCodeAt(i)) | 0;
+  }
+  const latJitter = ((hash % 17) - 8) * 0.0022;
+  const lngJitter = (((hash >> 4) % 17) - 8) * 0.0022;
+
+  const hasOwnerUploadedMedia =
+    (stay.primaryImageUrl && stay.primaryImageUrl.includes("/api/v1/media/")) ||
+    (Array.isArray(stay.images) && stay.images.some((i) => i.imageUrl.includes("/api/v1/media/")));
+
+  const curated = hasOwnerUploadedMedia ? undefined : CURATED_GALLERY_OVERRIDES[stay.slug];
+  const nextPrimaryImageUrl = curated
+    ? curated[0].imageUrl
+    : stay.primaryImageUrl
+      ? sanitizeImageUrl(stay.primaryImageUrl)
+      : stay.primaryImageUrl;
+
+  let nextImages = stay.images;
+  if (curated) {
+    nextImages = curated.map((c, idx) => ({
+      id: `${stay.slug}-img-${idx + 1}`,
+      imageUrl: c.imageUrl,
+      caption: c.caption,
+      isPrimary: idx === 0,
+    }));
+  } else if (Array.isArray(stay.images) && stay.images.length > 0) {
+    const seen = new Set<string>();
+    nextImages = stay.images
+      .map((img) => ({
+        ...img,
+        imageUrl: sanitizeImageUrl(img.imageUrl),
+      }))
+      .filter((img) => {
+        if (seen.has(img.imageUrl)) return false;
+        seen.add(img.imageUrl);
+        return true;
+      });
+  }
+
+  return {
+    ...stay,
+    pincode: stay.pincode || center.pincode,
+    latitude: hasValidCoords ? stay.latitude : (pinCenter?.latitude ?? center.lat) + latJitter,
+    longitude: hasValidCoords ? stay.longitude : (pinCenter?.longitude ?? center.lng) + lngJitter,
+    ...(nextPrimaryImageUrl ? { primaryImageUrl: nextPrimaryImageUrl } : {}),
+    ...(nextImages ? { images: nextImages } : {}),
+  };
+}
+
 function filterFallbackSanctuaries(params: SearchParams = {}) {
-  let list = [...FALLBACK_SANCTUARIES];
+  let list = FALLBACK_SANCTUARIES.map(enrichStayCoordinates);
 
   let userLat = params.userLat;
   let userLng = params.userLng;
@@ -201,21 +396,39 @@ function filterFallbackSanctuaries(params: SearchParams = {}) {
     }
   }
 
-  if (params.queryText && params.queryText.trim()) {
-    const q = params.queryText.toLowerCase().trim();
-    const pinMatch = KN_PINCODE_DIRECTORY[q];
-    list = list.filter(
-      (p) =>
+  const trimmedQuery = params.queryText?.trim() || "";
+  const pinMatch = trimmedQuery ? KN_PINCODE_DIRECTORY[trimmedQuery] : undefined;
+
+  if (trimmedQuery) {
+    const q = trimmedQuery.toLowerCase();
+    list = list.filter((p) => {
+      if (
         p.name.toLowerCase().includes(q) ||
         p.destinationName.toLowerCase().includes(q) ||
         p.categoryName.toLowerCase().includes(q) ||
         p.addressLine.toLowerCase().includes(q) ||
-        (p.pincode && p.pincode.includes(q)) ||
-        (pinMatch ? p.destinationName.toLowerCase().includes(pinMatch.town.toLowerCase()) : false)
-    );
+        (p.pincode && p.pincode.includes(q))
+      ) {
+        return true;
+      }
+      if (pinMatch) {
+        const townKey = pinMatch.town.toLowerCase();
+        const talukKey = (pinMatch.taluk || "").toLowerCase();
+        if (
+          p.destinationName.toLowerCase().includes(townKey) ||
+          (talukKey && p.destinationName.toLowerCase().includes(talukKey))
+        ) {
+          return true;
+        }
+        if (p.latitude && p.longitude) {
+          return calculateDistanceKm(pinMatch.latitude, pinMatch.longitude, p.latitude, p.longitude) <= 35;
+        }
+      }
+      return false;
+    });
   }
 
-  if (params.destination && params.destination.trim() && params.destination !== "all") {
+  if (params.destination && params.destination.trim() && params.destination !== "all" && !pinMatch) {
     const rawD = params.destination.toLowerCase().trim();
     const d = rawD === "siri" ? "sirsi" : rawD;
     list = list.filter(
@@ -342,7 +555,10 @@ export async function searchProperties(params: SearchParams = {}): Promise<{
     }>(`/properties?${query.toString()}`);
 
     if (res && res.items && res.items.length > 0) {
-      return res;
+      return {
+        ...res,
+        items: res.items.map(enrichStayCoordinates),
+      };
     }
     return filterFallbackSanctuaries(params);
   } catch {
@@ -351,15 +567,21 @@ export async function searchProperties(params: SearchParams = {}): Promise<{
 }
 
 export async function getPropertyBySlug(slug: string): Promise<PropertyDetail> {
+  let detail: PropertyDetail | null = null;
   try {
     const res = await request<PropertyDetail>(`/properties/${encodeURIComponent(slug)}`);
-    if (res && res.id) return res;
+    if (res && res.id) detail = enrichStayCoordinates(res);
   } catch {
     // Fallback below
   }
-  const fb = getFallbackPropertyDetail(slug);
-  if (fb) return fb;
-  throw new Error("Sanctuary not found");
+  if (!detail) {
+    const fb = getFallbackPropertyDetail(slug);
+    if (fb) detail = enrichStayCoordinates(fb);
+  }
+  if (!detail) {
+    throw new Error("Sanctuary not found");
+  }
+  return mergeUserReviewsIntoProperty(detail);
 }
 
 // --- Auth (Google Sign-In Only) ---
@@ -408,27 +630,74 @@ function getAuthReturnUrl(): string {
     return defaultUrl;
   }
 
+  if (
+    defaultUrl.startsWith("exp://") ||
+    defaultUrl.startsWith("exps://") ||
+    defaultUrl.startsWith("sahyora://")
+  ) {
+    return defaultUrl;
+  }
+
+  let bundleOrigin: string | null = null;
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const mod = require("expo/internal/bundle-origin");
+    if (typeof mod?.getBundleOrigin === "function") {
+      bundleOrigin = mod.getBundleOrigin();
+    }
+  } catch {
+    // Ignore if unavailable
+  }
+
   const linkingUri = Constants.linkingUri || "";
-  const hostUri =
+  const experienceUrl = Constants.experienceUrl || "";
+  const manifestHost =
     Constants.expoConfig?.hostUri ||
+    (Constants.manifest2 as { extra?: { expoClient?: { hostUri?: string } } } | null)?.extra
+      ?.expoClient?.hostUri ||
     (Constants.expoGoConfig as { debuggerHost?: string } | null)?.debuggerHost ||
     "";
-  const isExpoGo =
-    Constants.appOwnership === "expo" ||
-    Constants.executionEnvironment === "storeClient" ||
-    linkingUri.startsWith("exp://") ||
-    linkingUri.startsWith("exps://");
 
-  if (isExpoGo && !defaultUrl.startsWith("exp://") && !defaultUrl.startsWith("exps://")) {
-    if (linkingUri.startsWith("exp://") || linkingUri.startsWith("exps://")) {
-      const cleanBase = linkingUri.replace(/\/+$/, "");
-      return cleanBase.endsWith("/--")
-        ? `${cleanBase}/auth-callback`
-        : `${cleanBase}/--/auth-callback`;
+  let scriptHost = "";
+  const scriptURL: string | undefined = NativeModules.SourceCode?.scriptURL;
+  if (scriptURL && (scriptURL.startsWith("http://") || scriptURL.startsWith("https://"))) {
+    try {
+      scriptHost = new URL(scriptURL).host;
+    } catch {
+      // Ignore invalid scriptURL
     }
-    if (hostUri) {
-      return `exp://${hostUri}/--/auth-callback`;
-    }
+  }
+
+  console.log("[SAHYORA GoogleAuth] env:", {
+    defaultUrl,
+    bundleOrigin,
+    appOwnership: Constants.appOwnership,
+    executionEnvironment: Constants.executionEnvironment,
+    experienceUrl,
+    linkingUri,
+    manifestHost,
+    scriptHost,
+  });
+
+  if (bundleOrigin && (bundleOrigin.startsWith("http://") || bundleOrigin.startsWith("https://"))) {
+    const scheme = bundleOrigin.startsWith("https://") ? "exps://" : "exp://";
+    const host = bundleOrigin.replace(/^https?:\/\//, "").replace(/\/+$/, "");
+    return `${scheme}${host}/--/auth-callback`;
+  }
+
+  const expBase = [experienceUrl, linkingUri].find(
+    (u) => u.startsWith("exp://") || u.startsWith("exps://")
+  );
+  if (expBase) {
+    const cleanBase = expBase.replace(/\/+$/, "");
+    return cleanBase.endsWith("/--")
+      ? `${cleanBase}/auth-callback`
+      : `${cleanBase}/--/auth-callback`;
+  }
+
+  const host = manifestHost || scriptHost;
+  if (host) {
+    return `exp://${host}/--/auth-callback`;
   }
 
   return defaultUrl;
@@ -558,6 +827,49 @@ export async function signInWithGoogle(
   throw new Error("Google sign-in could not be completed.");
 }
 
+export async function loginUser(
+  email: string,
+  password: string
+): Promise<{ token: string; user: User }> {
+  const res = await request<{ token: string; user: User }>(
+    "/auth/login",
+    {
+      method: "POST",
+      body: JSON.stringify({ email: email.trim(), password }),
+    },
+    10000
+  );
+  await setStoredToken(res.token);
+  await AsyncStorage.setItem(STORAGE_KEYS.currentUser, JSON.stringify(res.user));
+  return res;
+}
+
+export async function registerUser(data: {
+  email: string;
+  password: string;
+  fullName: string;
+  phoneNumber?: string;
+  preferredLanguage?: "en" | "kn";
+}): Promise<{ token: string; user: User }> {
+  const res = await request<{ token: string; user: User }>(
+    "/auth/register",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        email: data.email.trim(),
+        password: data.password,
+        fullName: data.fullName.trim(),
+        phoneNumber: data.phoneNumber?.trim() || undefined,
+        preferredLanguage: data.preferredLanguage || "en",
+      }),
+    },
+    10000
+  );
+  await setStoredToken(res.token);
+  await AsyncStorage.setItem(STORAGE_KEYS.currentUser, JSON.stringify(res.user));
+  return res;
+}
+
 export async function authenticateWithGoogleToken(data: {
   idToken?: string;
   accessToken?: string;
@@ -654,6 +966,169 @@ export async function calculateQuote(data: {
   }
 }
 
+export async function payBooking(
+  id: string,
+  paymentMethod: string = "UPI"
+): Promise<Booking> {
+  try {
+    const paid = await request<Booking>(`/bookings/${encodeURIComponent(id)}/pay`, {
+      method: "POST",
+      body: JSON.stringify({ paymentMethod }),
+    });
+    const existingRaw = await AsyncStorage.getItem(STORAGE_KEYS.bookings);
+    const existing: Booking[] = existingRaw ? JSON.parse(existingRaw) : [];
+    const idx = existing.findIndex((b) => b.id === paid.id || b.bookingReference === paid.bookingReference);
+    if (idx >= 0) {
+      existing[idx] = paid;
+    } else {
+      existing.unshift(paid);
+    }
+    await AsyncStorage.setItem(STORAGE_KEYS.bookings, JSON.stringify(existing));
+    return paid;
+  } catch (err) {
+    const existingRaw = await AsyncStorage.getItem(STORAGE_KEYS.bookings);
+    const existing: Booking[] = existingRaw ? JSON.parse(existingRaw) : [];
+    const idx = existing.findIndex((b) => b.id === id);
+    if (idx >= 0) {
+      const updated: Booking = {
+        ...existing[idx],
+        status: "Confirmed",
+        payment: existing[idx].payment || {
+          paymentReference: "PAY-" + Math.random().toString(36).substring(2, 9).toUpperCase(),
+          provider: paymentMethod,
+          amount: existing[idx].totalAmount,
+          currency: "INR",
+          status: "Paid",
+          createdAtUtc: new Date().toISOString(),
+        },
+      };
+      existing[idx] = updated;
+      await AsyncStorage.setItem(STORAGE_KEYS.bookings, JSON.stringify(existing));
+      return updated;
+    }
+    throw err;
+  }
+}
+
+export interface RazorpayOrderResponse {
+  orderId: string;
+  amount: number;
+  currency: string;
+  keyId: string;
+  receipt?: string;
+  bookingId?: string;
+}
+
+export async function createRazorpayOrder(params: {
+  bookingId?: string;
+  amount?: number;
+  receipt?: string;
+  description?: string;
+}): Promise<RazorpayOrderResponse> {
+  const isUuid =
+    typeof params.bookingId === "string" &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(params.bookingId);
+
+  if (isUuid && params.bookingId) {
+    return request<RazorpayOrderResponse>(
+      `/bookings/${encodeURIComponent(params.bookingId)}/razorpay-order`,
+      { method: "POST" },
+      12000
+    );
+  }
+
+  return request<RazorpayOrderResponse>(
+    "/payments/razorpay/order",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        amount: params.amount,
+        currency: "INR",
+        receipt: params.receipt,
+        description: params.description,
+      }),
+    },
+    12000
+  );
+}
+
+export async function verifyRazorpayPayment(params: {
+  bookingId?: string;
+  razorpayOrderId: string;
+  razorpayPaymentId: string;
+  razorpaySignature: string;
+  paymentMethod?: string;
+}): Promise<{ verified: boolean; booking?: Booking }> {
+  const isUuid =
+    typeof params.bookingId === "string" &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(params.bookingId);
+
+  if (isUuid && params.bookingId) {
+    const paidBooking = await request<Booking>(
+      `/bookings/${encodeURIComponent(params.bookingId)}/razorpay-verify`,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          bookingId: params.bookingId,
+          razorpayOrderId: params.razorpayOrderId,
+          razorpayPaymentId: params.razorpayPaymentId,
+          razorpaySignature: params.razorpaySignature,
+          paymentMethod: params.paymentMethod,
+        }),
+      },
+      12000
+    );
+    const existingRaw = await AsyncStorage.getItem(STORAGE_KEYS.bookings);
+    const existing: Booking[] = existingRaw ? JSON.parse(existingRaw) : [];
+    const idx = existing.findIndex(
+      (b) => b.id === paidBooking.id || b.bookingReference === paidBooking.bookingReference
+    );
+    if (idx >= 0) existing[idx] = paidBooking;
+    else existing.unshift(paidBooking);
+    await AsyncStorage.setItem(STORAGE_KEYS.bookings, JSON.stringify(existing));
+    return { verified: true, booking: paidBooking };
+  }
+
+  await request<{ verified: boolean }>(
+    "/payments/razorpay/verify",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        razorpayOrderId: params.razorpayOrderId,
+        razorpayPaymentId: params.razorpayPaymentId,
+        razorpaySignature: params.razorpaySignature,
+        paymentMethod: params.paymentMethod,
+      }),
+    },
+    12000
+  );
+
+  if (params.bookingId) {
+    const existingRaw = await AsyncStorage.getItem(STORAGE_KEYS.bookings);
+    const existing: Booking[] = existingRaw ? JSON.parse(existingRaw) : [];
+    const idx = existing.findIndex((b) => b.id === params.bookingId);
+    if (idx >= 0) {
+      const updated: Booking = {
+        ...existing[idx],
+        status: "Confirmed",
+        payment: {
+          paymentReference: params.razorpayPaymentId,
+          provider: params.paymentMethod || "Razorpay",
+          amount: existing[idx].totalAmount,
+          currency: "INR",
+          status: "Paid",
+          createdAtUtc: new Date().toISOString(),
+        },
+      };
+      existing[idx] = updated;
+      await AsyncStorage.setItem(STORAGE_KEYS.bookings, JSON.stringify(existing));
+      return { verified: true, booking: updated };
+    }
+  }
+
+  return { verified: true };
+}
+
 export async function createBooking(data: {
   propertyId: string;
   unitId: string;
@@ -665,16 +1140,26 @@ export async function createBooking(data: {
   primaryGuestPhone: string;
   specialRequests?: string;
   paymentProvider?: string;
+  skipAutoPay?: boolean;
 }): Promise<Booking> {
   try {
-    const booking = await request<Booking>("/bookings", {
+    const { skipAutoPay, ...payload } = data;
+    let booking = await request<Booking>("/bookings", {
       method: "POST",
-      body: JSON.stringify(data),
+      body: JSON.stringify(payload),
     });
+    if (!skipAutoPay && booking.status === "PendingPayment") {
+      try {
+        booking = await payBooking(booking.id, data.paymentProvider || "UPI");
+      } catch {
+        // Keep created booking if payment call fails
+      }
+    }
     const existingRaw = await AsyncStorage.getItem(STORAGE_KEYS.bookings);
     const existing: Booking[] = existingRaw ? JSON.parse(existingRaw) : [];
-    existing.unshift(booking);
-    await AsyncStorage.setItem(STORAGE_KEYS.bookings, JSON.stringify(existing));
+    const filtered = existing.filter((b) => b.id !== booking.id);
+    filtered.unshift(booking);
+    await AsyncStorage.setItem(STORAGE_KEYS.bookings, JSON.stringify(filtered));
     return booking;
   } catch {
     const prop = FALLBACK_SANCTUARIES.find(
@@ -745,22 +1230,113 @@ export async function createBooking(data: {
   }
 }
 
+export async function createActivityBooking(data: {
+  activityId: string;
+  activityTitle: string;
+  destinationName: string;
+  imageUrl?: string;
+  preferredDate: string;
+  guests: number;
+  pricePerPerson: number;
+  guestName: string;
+  guestContact: string;
+  notes?: string;
+  paymentProvider: string;
+  paymentReference?: string;
+}): Promise<Booking> {
+  const refCode = `SAH-ACT-${Math.floor(1000 + Math.random() * 9000)}`;
+  const totalAmount = Math.max(0, data.pricePerPerson * data.guests);
+  const now = new Date().toISOString();
+  const isEmail = data.guestContact.includes("@");
+
+  const booking: Booking = {
+    id: `act-${Date.now()}`,
+    bookingReference: refCode,
+    propertyId: data.activityId,
+    propertyName: data.activityTitle,
+    propertySlug: data.activityId,
+    primaryImageUrl:
+      data.imageUrl ||
+      "https://images.unsplash.com/photo-1530866495561-507c9faab2ed?auto=format&fit=crop&w=1200&q=80",
+    unitName: `${data.destinationName} · Guided Activity`,
+    checkInDate: data.preferredDate,
+    checkOutDate: data.preferredDate,
+    totalNights: 1,
+    totalGuests: data.guests,
+    primaryGuestName: data.guestName.trim(),
+    primaryGuestEmail: isEmail ? data.guestContact.trim() : "guest@karavaligo.in",
+    primaryGuestPhone: !isEmail ? data.guestContact.trim() : "+91 90000 00000",
+    specialRequests: data.notes?.trim() || undefined,
+    baseAmount: totalAmount,
+    taxesAmount: 0,
+    feesAmount: 0,
+    totalAmount,
+    currency: "INR",
+    status: "Confirmed",
+    bookingType: "Instant",
+    createdAtUtc: now,
+    payment: {
+      paymentReference:
+        data.paymentReference ||
+        "PAY-ACT-" + Math.random().toString(36).substring(2, 8).toUpperCase(),
+      provider: data.paymentProvider,
+      amount: totalAmount,
+      currency: "INR",
+      status: "Paid",
+      createdAtUtc: now,
+    },
+  };
+
+  try {
+    const raw = await AsyncStorage.getItem(STORAGE_KEYS.activityBookings);
+    const existing: Booking[] = raw ? JSON.parse(raw) : [];
+    existing.unshift(booking);
+    await AsyncStorage.setItem(STORAGE_KEYS.activityBookings, JSON.stringify(existing));
+  } catch {
+    // Ignore storage error
+  }
+
+  return booking;
+}
+
 export async function getCustomerBookings(): Promise<Booking[]> {
+  let activityList: Booking[] = [];
+  try {
+    const actRaw = await AsyncStorage.getItem(STORAGE_KEYS.activityBookings);
+    activityList = actRaw ? (JSON.parse(actRaw) as Booking[]) : [];
+  } catch {
+    activityList = [];
+  }
+
   try {
     const res = await request<Booking[]>("/bookings/customer");
-    if (Array.isArray(res) && res.length > 0) return res;
+    if (Array.isArray(res) && res.length > 0) {
+      return [...activityList, ...res];
+    }
   } catch {
     // Fallback below
   }
   try {
     const raw = await AsyncStorage.getItem(STORAGE_KEYS.bookings);
-    return raw ? (JSON.parse(raw) as Booking[]) : [];
+    const stayList = raw ? (JSON.parse(raw) as Booking[]) : [];
+    return [...activityList, ...stayList];
   } catch {
-    return [];
+    return activityList;
   }
 }
 
 export async function getBookingByReference(reference: string): Promise<Booking> {
+  try {
+    const actRaw = await AsyncStorage.getItem(STORAGE_KEYS.activityBookings);
+    const actAll: Booking[] = actRaw ? JSON.parse(actRaw) : [];
+    const actFound = actAll.find(
+      (b) => b.bookingReference.toLowerCase() === reference.toLowerCase()
+    );
+    if (actFound) return actFound;
+  } catch {
+    // Continue to API lookup
+  }
+
   try {
     return await request<Booking>(`/bookings/${encodeURIComponent(reference)}`);
   } catch {
@@ -775,6 +1351,13 @@ export async function getBookingByReference(reference: string): Promise<Booking>
 }
 
 export async function cancelBooking(id: string, reason: string): Promise<{ message: string }> {
+  if (id.startsWith("act-")) {
+    const actRaw = await AsyncStorage.getItem(STORAGE_KEYS.activityBookings);
+    const actAll: Booking[] = actRaw ? JSON.parse(actRaw) : [];
+    const updated = actAll.map((b) => (b.id === id ? { ...b, status: "Cancelled" as const } : b));
+    await AsyncStorage.setItem(STORAGE_KEYS.activityBookings, JSON.stringify(updated));
+    return { message: "Activity reservation cancelled successfully." };
+  }
   try {
     return await request<{ message: string }>(`/bookings/${id}/cancel`, {
       method: "POST",
@@ -928,25 +1511,138 @@ export async function sendEnquiryMessage(id: string, message: string): Promise<E
 }
 
 // --- Reviews & Notifications ---
-export async function submitReview(data: {
+export interface StoredUserReview {
+  id: string;
   bookingId: string;
+  bookingReference?: string;
+  propertyId?: string;
+  propertySlug?: string;
+  propertyName?: string;
+  customerName: string;
   rating: number;
   comment: string;
-}): Promise<{ message: string }> {
+  createdAtUtc: string;
+}
+
+export async function getStoredUserReviews(): Promise<StoredUserReview[]> {
   try {
-    return await request<{ message: string }>("/customeractions/reviews", {
-      method: "POST",
-      body: JSON.stringify(data),
-    });
+    const raw = await AsyncStorage.getItem(STORAGE_KEYS.userReviews);
+    return raw ? (JSON.parse(raw) as StoredUserReview[]) : [];
   } catch {
-    return { message: "Review submitted! Thank you for sharing your stay feedback." };
+    return [];
+  }
+}
+
+export async function getReviewForBooking(
+  bookingId: string,
+  bookingReference?: string
+): Promise<StoredUserReview | null> {
+  const all = await getStoredUserReviews();
+  return (
+    all.find(
+      (r) =>
+        r.bookingId === bookingId ||
+        (!!bookingReference && r.bookingReference === bookingReference)
+    ) || null
+  );
+}
+
+async function mergeUserReviewsIntoProperty(detail: PropertyDetail): Promise<PropertyDetail> {
+  const userReviews = await getStoredUserReviews();
+  const matching = userReviews.filter(
+    (r) => r.propertySlug === detail.slug || r.propertyId === detail.id
+  );
+  if (matching.length === 0) return detail;
+
+  const existing = detail.reviews || [];
+  const merged = [...existing];
+  for (const ur of matching) {
+    const alreadyExists = merged.some(
+      (r) =>
+        r.id === ur.id ||
+        (r.customerName === ur.customerName && r.comment.trim() === ur.comment.trim())
+    );
+    if (!alreadyExists) {
+      merged.unshift({
+        id: ur.id,
+        customerName: ur.customerName,
+        rating: ur.rating,
+        comment: ur.comment,
+        createdAtUtc: ur.createdAtUtc,
+      });
+    }
+  }
+
+  const totalCount = Math.max(detail.reviewCount, merged.length);
+  const sumRatings = merged.reduce((acc, r) => acc + (r.rating || 0), 0);
+  const avg = merged.length > 0 ? Math.round((sumRatings / merged.length) * 10) / 10 : detail.averageRating;
+
+  return {
+    ...detail,
+    reviews: merged,
+    reviewCount: totalCount,
+    averageRating: avg,
+  };
+}
+
+export async function submitReview(data: {
+  bookingId: string;
+  bookingReference?: string;
+  propertyId?: string;
+  propertySlug?: string;
+  propertyName?: string;
+  customerName?: string;
+  rating: number;
+  comment: string;
+}): Promise<{ message: string; savedReview: StoredUserReview }> {
+  const savedReview: StoredUserReview = {
+    id: `rev-user-${Date.now()}`,
+    bookingId: data.bookingId,
+    bookingReference: data.bookingReference,
+    propertyId: data.propertyId,
+    propertySlug: data.propertySlug,
+    propertyName: data.propertyName,
+    customerName: data.customerName?.trim() || "Verified Traveler",
+    rating: data.rating,
+    comment: data.comment.trim(),
+    createdAtUtc: new Date().toISOString(),
+  };
+
+  try {
+    const all = await getStoredUserReviews();
+    const filtered = all.filter(
+      (r) =>
+        r.bookingId !== data.bookingId &&
+        (!data.bookingReference || r.bookingReference !== data.bookingReference)
+    );
+    filtered.unshift(savedReview);
+    await AsyncStorage.setItem(STORAGE_KEYS.userReviews, JSON.stringify(filtered));
+  } catch {
+    // Ignore local storage error
+  }
+
+  try {
+    const res = await request<{ message: string }>("/customeractions/reviews", {
+      method: "POST",
+      body: JSON.stringify({
+        bookingId: data.bookingId,
+        rating: data.rating,
+        comment: data.comment,
+      }),
+    });
+    return { message: res.message, savedReview };
+  } catch {
+    return {
+      message: "Review saved! You can view it on this voucher and on the sanctuary page.",
+      savedReview,
+    };
   }
 }
 
 const DEFAULT_NOTIFICATIONS: NotificationItem[] = [
   {
     id: "notif-1",
-    title: "Welcome to SAHYORA Mobile",
+    title: "Welcome to KaravaliGo Mobile",
     message: "Explore verified rainforest homestays & riverside cottages across Joida, Dandeli, Sirsi, Gokarna & Karwar.",
     category: "System",
     isRead: false,
@@ -992,21 +1688,11 @@ export async function getWalletState(): Promise<{
   try {
     const balRaw = await AsyncStorage.getItem(STORAGE_KEYS.walletBalance);
     const txnRaw = await AsyncStorage.getItem(STORAGE_KEYS.walletTxns);
-    const balance = balRaw ? Number(balRaw) : 1500;
-    const transactions: WalletTransaction[] = txnRaw
-      ? JSON.parse(txnRaw)
-      : [
-          {
-            id: "w-1",
-            title: "SAHYORA Welcome Travel Credit",
-            amount: 1500,
-            type: "credit",
-            date: new Date().toISOString(),
-          },
-        ];
+    const balance = balRaw ? Number(balRaw) : 0;
+    const transactions: WalletTransaction[] = txnRaw ? JSON.parse(txnRaw) : [];
     return { balance, transactions };
   } catch {
-    return { balance: 1500, transactions: [] };
+    return { balance: 0, transactions: [] };
   }
 }
 

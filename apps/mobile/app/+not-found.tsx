@@ -9,7 +9,7 @@ export default function NotFoundScreen() {
       <View style={styles.container}>
         <Text style={styles.title}>This sanctuary screen doesn&apos;t exist.</Text>
         <Link href="/" style={styles.link}>
-          <Text style={styles.linkText}>Return to SAHYORA Home</Text>
+          <Text style={styles.linkText}>Return to KaravaliGo Home</Text>
         </Link>
       </View>
     </>

@@ -32,7 +32,16 @@ public record PropertySummaryDto(
     double AverageRating,
     int ReviewCount,
     bool IsInstantBookable,
-    List<string> Amenities
+    List<string> Amenities,
+    string Status = "Approved",
+    bool IsPublished = true,
+    string? OfficialWebsiteUrl = null,
+    decimal? Latitude = null,
+    decimal? Longitude = null,
+    string? ContactPhone = null,
+    string? GooglePlaceId = null,
+    string? GoogleMapsUri = null,
+    bool GoogleAttributionRequired = false
 );
 
 public record PropertyDetailDto(
@@ -58,7 +67,12 @@ public record PropertyDetailDto(
     List<AccommodationUnitDto> Units,
     List<ReviewDto> Reviews,
     double AverageRating,
-    int ReviewCount
+    int ReviewCount,
+    string? OfficialWebsiteUrl = null,
+    string? ContactPhone = null,
+    string? GooglePlaceId = null,
+    string? GoogleMapsUri = null,
+    bool GoogleAttributionRequired = false
 );
 
 public record PropertyImageDto(Guid Id, string ImageUrl, string? Caption, bool IsPrimary);
@@ -147,7 +161,12 @@ public record BookingResponseDto(
     string Status,
     string BookingType,
     DateTime CreatedAtUtc,
-    PaymentDto? Payment
+    PaymentDto? Payment,
+    decimal? PropertyLatitude = null,
+    decimal? PropertyLongitude = null,
+    string? PropertyAddress = null,
+    string? PropertyWebsiteUrl = null,
+    string? PropertyGoogleMapsUri = null
 );
 
 public record PaymentDto(
@@ -162,6 +181,22 @@ public record PaymentDto(
 public record ProcessPaymentRequest(
     string PaymentMethod, // "Card", "UPI", "NetBanking"
     string? GatewayPaymentId
+);
+
+public record CreateRazorpayOrderRequest(
+    Guid? BookingId,
+    decimal? Amount,
+    string? Currency,
+    string? Receipt,
+    string? Description
+);
+
+public record VerifyRazorpayPaymentRequest(
+    Guid? BookingId,
+    string RazorpayOrderId,
+    string RazorpayPaymentId,
+    string RazorpaySignature,
+    string? PaymentMethod
 );
 
 public record CancelBookingRequest(string Reason);
@@ -228,7 +263,44 @@ public record UpsertPropertyRequest(
     string CancellationPolicy,
     bool IsInstantBookable,
     List<string> Amenities,
-    List<string> ImageUrls
+    List<string> ImageUrls,
+    string? OfficialWebsiteUrl = null,
+    string? ContactPhone = null,
+    string? GooglePlaceId = null,
+    string? GoogleMapsUri = null,
+    bool GoogleAttributionRequired = false,
+    bool PublishImmediately = true
+);
+
+public record ImportPropertyPreviewRequest(
+    string? GoogleMapsUrl,
+    string? WebsiteUrl,
+    bool OwnerAuthorized = false
+);
+
+public record ImportedPhotoDraftDto(
+    string ImageUrl,
+    string? Caption,
+    string Source,
+    string? Attribution
+);
+
+public record ImportedPropertyDraftDto(
+    string Name,
+    string Tagline,
+    string Description,
+    string AddressLine,
+    decimal? Latitude,
+    decimal? Longitude,
+    string? ContactPhone,
+    string? OfficialWebsiteUrl,
+    string? GooglePlaceId,
+    string? GoogleMapsUri,
+    bool GoogleAttributionRequired,
+    string? SourceAttributionText,
+    List<string> Amenities,
+    List<ImportedPhotoDraftDto> Photos,
+    List<string> Warnings
 );
 
 public record UpsertUnitRequest(
@@ -260,6 +332,38 @@ public record RateOverrideRequest(Guid AccommodationUnitId, DateOnly StartDate, 
 public record CalendarDayDto(DateOnly Date, decimal Price, bool IsBlocked, string? BlockReason, bool HasBooking, string? BookingGuestName);
 public record UnitCalendarDto(Guid UnitId, string UnitName, decimal BaseRate, List<CalendarDayDto> Days);
 public record PropertyCalendarDto(Guid PropertyId, string PropertyName, List<UnitCalendarDto> Units);
+
+// --- External iCal Sync DTOs ---
+public record ConnectIcalFeedRequest(
+    Guid AccommodationUnitId,
+    string ProviderName,
+    string FeedUrl
+);
+
+public record IcalFeedDto(
+    Guid Id,
+    Guid AccommodationUnitId,
+    string UnitName,
+    string PropertyName,
+    string ProviderName,
+    string FeedUrl,
+    bool IsActive,
+    string Status,
+    DateTime? LastSyncedAtUtc,
+    string? LastSyncError,
+    string? LastConflictNote,
+    int EventsSyncedCount,
+    DateTime CreatedAtUtc
+);
+
+public record IcalSyncResultDto(
+    Guid FeedId,
+    string Status,
+    int EventsSyncedCount,
+    string? ConflictNote,
+    string? ErrorMessage,
+    DateTime SyncedAtUtc
+);
 
 // --- Owner Analytics & Reports DTOs ---
 public record OwnerReportDto(

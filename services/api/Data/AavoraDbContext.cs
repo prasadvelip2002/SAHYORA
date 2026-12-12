@@ -19,6 +19,7 @@ public class AavoraDbContext : DbContext
     public DbSet<AccommodationUnit> AccommodationUnits => Set<AccommodationUnit>();
     public DbSet<DailyRate> DailyRates => Set<DailyRate>();
     public DbSet<AvailabilityBlock> AvailabilityBlocks => Set<AvailabilityBlock>();
+    public DbSet<ExternalCalendarFeed> ExternalCalendarFeeds => Set<ExternalCalendarFeed>();
     public DbSet<Booking> Bookings => Set<Booking>();
     public DbSet<BookingItem> BookingItems => Set<BookingItem>();
     public DbSet<Enquiry> Enquiries => Set<Enquiry>();
@@ -28,6 +29,7 @@ public class AavoraDbContext : DbContext
     public DbSet<SavedProperty> SavedProperties => Set<SavedProperty>();
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+    public DbSet<UploadedMedia> UploadedMedia => Set<UploadedMedia>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -130,9 +132,19 @@ public class AavoraDbContext : DbContext
         // AvailabilityBlock
         modelBuilder.Entity<AvailabilityBlock>(entity =>
         {
+            entity.HasIndex(b => new { b.SourceFeedId, b.ExternalEventUid });
             entity.HasOne(b => b.AccommodationUnit)
                   .WithMany(u => u.AvailabilityBlocks)
                   .HasForeignKey(b => b.AccommodationUnitId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // ExternalCalendarFeed
+        modelBuilder.Entity<ExternalCalendarFeed>(entity =>
+        {
+            entity.HasOne(f => f.AccommodationUnit)
+                  .WithMany(u => u.ExternalCalendarFeeds)
+                  .HasForeignKey(f => f.AccommodationUnitId)
                   .OnDelete(DeleteBehavior.Cascade);
         });
 
@@ -242,6 +254,12 @@ public class AavoraDbContext : DbContext
                   .WithMany(p => p.SavedByUsers)
                   .HasForeignKey(s => s.PropertyId)
                   .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<UploadedMedia>(entity =>
+        {
+            entity.ToTable("UploadedMedia");
+            entity.HasKey(m => m.Id);
         });
 
         // Notification

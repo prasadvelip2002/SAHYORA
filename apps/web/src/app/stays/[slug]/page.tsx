@@ -20,6 +20,7 @@ const SanctuaryMap = nextDynamic(() => import("@/components/SanctuaryMap"), {
   ),
 });
 import { getNearbyLandmarks } from "@/lib/geoUtils";
+import { buildGoogleMapsUrl, sanitizeWebsiteUrl } from "@/lib/externalLinks";
 import {
   MapPin,
   Star,
@@ -44,7 +45,10 @@ import {
   ChevronLeft,
   ChevronRight,
   Play,
-  Pause
+  Pause,
+  ExternalLink,
+  Globe,
+  Phone
 } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -90,8 +94,22 @@ function AutoSlidingSanctuaryGallery({
   };
 
   const currentItem = images[currentIndex] || images[0];
-  const nextItem1 = images[(currentIndex + 1) % images.length];
-  const nextItem2 = images[(currentIndex + 2) % images.length];
+  const nextItem1 = images.length > 1 ? images[(currentIndex + 1) % images.length] : null;
+  const nextItem2 = images.length > 2 ? images[(currentIndex + 2) % images.length] : null;
+
+  if (images.length === 0) {
+    return (
+      <div className="rounded-[32px] overflow-hidden shadow-xl bg-warm-sand/50 p-2.5 border border-white/60">
+        <div className="aspect-[16/7] rounded-[26px] bg-forest-green/10 border border-dashed border-sage-border flex flex-col items-center justify-center text-center p-8 gap-2">
+          <MapPin className="w-8 h-8 text-forest-green/50" />
+          <p className="text-sm font-serif font-bold text-forest-green">{propertyName}</p>
+          <p className="text-xs text-slate-muted">
+            {isKn ? "ಮಾಲೀಕರು ಫೋಟೋಗಳನ್ನು ಅಪ್‌ಲೋಡ್ ಮಾಡುತ್ತಿದ್ದಾರೆ" : "Host property photos pending upload"}
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -100,7 +118,7 @@ function AutoSlidingSanctuaryGallery({
       className="grid grid-cols-1 md:grid-cols-3 gap-4 rounded-[32px] overflow-hidden shadow-xl bg-warm-sand/50 p-2.5 border border-white/60 select-none"
     >
       {/* 1. Primary Full-Featured Auto-Transitioning Frame */}
-      <div className="md:col-span-2 aspect-[16/10] relative overflow-hidden rounded-[26px] bg-stone-950 group/gallery">
+      <div className={`${images.length === 1 ? "md:col-span-3" : "md:col-span-2"} aspect-[16/10] relative overflow-hidden rounded-[26px] bg-stone-950 group/gallery`}>
         
         {/* Cinematic Crossfade Transition Stack (No Sliding) */}
         <div className="relative w-full h-full overflow-hidden">
@@ -121,10 +139,6 @@ function AutoSlidingSanctuaryGallery({
                   className={`w-full h-full object-cover transition-transform duration-[6000ms] ease-out ${
                     isActive ? "scale-105" : "scale-100"
                   }`}
-                  onError={(e) => {
-                    (e.target as HTMLImageElement).src =
-                      "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1200&q=80";
-                  }}
                 />
               </div>
             );
@@ -200,21 +214,18 @@ function AutoSlidingSanctuaryGallery({
       </div>
 
       {/* 2. Secondary Stacked Interactive Frames on the Right */}
-      <div className="hidden md:grid grid-rows-2 gap-4">
+      {nextItem1 && (
+      <div className={`hidden md:grid ${nextItem2 ? "grid-rows-2" : "grid-rows-1"} gap-4`}>
         {/* Next Slide 1 */}
         <div
           onClick={() => setCurrentIndex((prev) => (prev + 1) % images.length)}
-          className="relative aspect-[16/10] overflow-hidden rounded-[26px] bg-stone-900 group/sec cursor-pointer border border-white/30 shadow-sm"
+          className={`relative ${nextItem2 ? "aspect-[16/10]" : "h-full"} overflow-hidden rounded-[26px] bg-stone-900 group/sec cursor-pointer border border-white/30 shadow-sm`}
         >
           <img
             key={nextItem1.url}
             src={nextItem1.url}
             alt={nextItem1.caption || `${propertyName} Preview`}
             className="w-full h-full object-cover group-hover/sec:scale-106 transition-all duration-1000 ease-in-out animate-in fade-in"
-            onError={(e) => {
-              (e.target as HTMLImageElement).src =
-                "https://images.unsplash.com/photo-1544644181-1484b3fdfc62?auto=format&fit=crop&w=800&q=80";
-            }}
           />
           <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent pointer-events-none" />
           
@@ -230,6 +241,7 @@ function AutoSlidingSanctuaryGallery({
         </div>
 
         {/* Next Slide 2 */}
+        {nextItem2 && (
         <div
           onClick={() => setCurrentIndex((prev) => (prev + 2) % images.length)}
           className="relative aspect-[16/10] overflow-hidden rounded-[26px] bg-stone-900 group/sec cursor-pointer border border-white/30 shadow-sm"
@@ -239,10 +251,6 @@ function AutoSlidingSanctuaryGallery({
             src={nextItem2.url}
             alt={nextItem2.caption || `${propertyName} Preview`}
             className="w-full h-full object-cover group-hover/sec:scale-106 transition-all duration-1000 ease-in-out animate-in fade-in"
-            onError={(e) => {
-              (e.target as HTMLImageElement).src =
-                "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=800&q=80";
-            }}
           />
           <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-black/25 pointer-events-none" />
 
@@ -256,7 +264,9 @@ function AutoSlidingSanctuaryGallery({
             </span>
           </div>
         </div>
+        )}
       </div>
+      )}
     </div>
   );
 }
@@ -369,53 +379,14 @@ export default function PropertyDetailPage({ params }: { params: Promise<{ slug:
       });
   }, [property, selectedUnit, checkIn, checkOut, guests]);
 
-  // Curated multi-image gallery for auto-sliding sanctuary showcase
+  // Real multi-image sanctuary gallery (never pads with unrelated stock images)
   const allImages = useMemo(() => {
-    if (!property) return [];
-    const imgs: { url: string; caption?: string }[] = [];
-
-    if (property.images && property.images.length > 0) {
-      const sorted = [...property.images].sort((a, b) => (b.isPrimary ? 1 : 0) - (a.isPrimary ? 1 : 0));
-      sorted.forEach((img) => {
-        imgs.push({
-          url: img.imageUrl,
-          caption: img.caption || property.name,
-        });
-      });
-    } else {
-      imgs.push({
-        url: "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1200&q=80",
-        caption: property.name,
-      });
-    }
-
-    if (imgs.length < 4) {
-      const fallbacks = [
-        {
-          url: "https://images.unsplash.com/photo-1544644181-1484b3fdfc62?auto=format&fit=crop&w=1200&q=80",
-          caption: "Morning Mist & Rainforest Canopy",
-        },
-        {
-          url: "https://images.unsplash.com/photo-1518780664697-55e3ad937233?auto=format&fit=crop&w=1200&q=80",
-          caption: "Sanctuary Verandah & Plantation Views",
-        },
-        {
-          url: "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1200&q=80",
-          caption: "Crystal Spring Brook & Nature Trail",
-        },
-        {
-          url: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1200&q=80",
-          caption: "Coastal Sunset Shoreline",
-        },
-      ];
-      for (const fb of fallbacks) {
-        if (!imgs.some((x) => x.url === fb.url)) {
-          imgs.push(fb);
-        }
-        if (imgs.length >= 5) break;
-      }
-    }
-    return imgs;
+    if (!property || !property.images || property.images.length === 0) return [];
+    const sorted = [...property.images].sort((a, b) => (b.isPrimary ? 1 : 0) - (a.isPrimary ? 1 : 0));
+    return sorted.map((img) => ({
+      url: img.imageUrl,
+      caption: img.caption || property.name,
+    }));
   }, [property]);
 
   const handleBookingSubmit = async (e: React.FormEvent) => {
@@ -701,6 +672,97 @@ export default function PropertyDetailPage({ params }: { params: Promise<{ slug:
                   );
                 })}
               </div>
+            </div>
+
+            {/* Location, Google Maps & Official Resort Website */}
+            <div className="glass-panel p-8 rounded-[32px] space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-xl font-serif font-bold text-forest-green">
+                    Location &amp; Official Links
+                  </h2>
+                  <p className="text-xs text-slate-muted">{property.addressLine}</p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  {(() => {
+                    const mapsUrl = buildGoogleMapsUrl(
+                      property.latitude,
+                      property.longitude,
+                      property.googleMapsUri
+                    );
+                    const websiteUrl = sanitizeWebsiteUrl(property.officialWebsiteUrl);
+                    return (
+                      <>
+                        {mapsUrl ? (
+                          <a
+                            href={mapsUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-forest-green text-white text-xs font-bold hover:bg-forest-dark transition shadow-xs"
+                          >
+                            <MapPin className="w-3.5 h-3.5 text-emerald-300" />
+                            <span>Open in Google Maps</span>
+                            <ExternalLink className="w-3 h-3" />
+                          </a>
+                        ) : (
+                          <span className="text-xs text-slate-muted">
+                            Location coordinates unavailable
+                          </span>
+                        )}
+                        {websiteUrl && (
+                          <a
+                            href={websiteUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white border border-sage-border text-xs font-bold text-forest-green hover:bg-forest-green/5 transition shadow-xs"
+                          >
+                            <Globe className="w-3.5 h-3.5 text-emerald-700" />
+                            <span>Official Resort Website</span>
+                            <ExternalLink className="w-3 h-3" />
+                          </a>
+                        )}
+                        {property.contactPhone && property.contactPhone.trim().length > 0 && (
+                          <a
+                            href={`tel:${property.contactPhone.replace(/[^+\d]/g, "")}`}
+                            className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white border border-sage-border text-xs font-bold text-forest-green hover:bg-forest-green/5 transition shadow-xs"
+                          >
+                            <Phone className="w-3.5 h-3.5 text-emerald-700" />
+                            <span>{property.contactPhone}</span>
+                          </a>
+                        )}
+                      </>
+                    );
+                  })()}
+                </div>
+              </div>
+
+              {property.latitude && property.longitude ? (
+                <div className="w-full h-72 rounded-2xl overflow-hidden border border-sage-border/70">
+                  <SanctuaryMap
+                    properties={[
+                      {
+                        id: property.id,
+                        name: property.name,
+                        slug: property.slug,
+                        tagline: property.tagline,
+                        categoryName: property.categoryName,
+                        categorySlug: property.categoryName.toLowerCase(),
+                        destinationName: property.destinationName,
+                        destinationSlug: property.destinationName.toLowerCase(),
+                        addressLine: property.addressLine,
+                        primaryImageUrl: property.images[0]?.imageUrl,
+                        startingPrice: selectedUnit?.baseNightlyRate || 3500,
+                        averageRating: property.averageRating,
+                        reviewCount: property.reviewCount,
+                        isInstantBookable: property.isInstantBookable,
+                        amenities: property.amenities,
+                        latitude: property.latitude,
+                        longitude: property.longitude,
+                      },
+                    ]}
+                  />
+                </div>
+              ) : null}
             </div>
 
             {/* House Rules & Policies */}

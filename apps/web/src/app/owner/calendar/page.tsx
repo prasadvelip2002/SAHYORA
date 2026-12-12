@@ -9,8 +9,14 @@ import {
   getOwnerCalendar,
   addAvailabilityBlock,
   deleteAvailabilityBlock,
-  setRateOverride
+  setRateOverride,
+  getOwnerIcalFeeds,
+  connectOwnerIcalFeed,
+  syncOwnerIcalFeedNow,
+  toggleOwnerIcalFeed,
+  deleteOwnerIcalFeed
 } from "@/lib/api";
+import type { IcalFeedItem } from "@/types";
 import {
   Calendar as CalendarIcon,
   ChevronLeft,
@@ -30,7 +36,12 @@ import {
   Layers,
   Sliders,
   Check,
-  RefreshCw
+  RefreshCw,
+  Link2,
+  Pause,
+  Play,
+  Trash2,
+  AlertTriangle
 } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -65,6 +76,15 @@ export default function OwnerCalendarPage() {
   const [isClosed, setIsClosed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
+  // External iCal Sync states
+  const [icalFeeds, setIcalFeeds] = useState<IcalFeedItem[]>([]);
+  const [loadingFeeds, setLoadingFeeds] = useState(false);
+  const [isIcalModalOpen, setIsIcalModalOpen] = useState(false);
+  const [icalUnitId, setIcalUnitId] = useState("");
+  const [icalProvider, setIcalProvider] = useState("Airbnb");
+  const [icalFeedUrl, setIcalFeedUrl] = useState("");
+  const [syncingFeedId, setSyncingFeedId] = useState<string | null>(null);
+
   const month = currentDate.getMonth() + 1;
   const year = currentDate.getFullYear();
 
@@ -89,11 +109,93 @@ export default function OwnerCalendarPage() {
     }
   };
 
+  const fetchFeeds = async () => {
+    try {
+      setLoadingFeeds(true);
+      const feeds = await getOwnerIcalFeeds();
+      setIcalFeeds(feeds);
+    } catch {
+      // Ignore if backend iCal routes unavailable
+    } finally {
+      setLoadingFeeds(false);
+    }
+  };
+
   useEffect(() => {
     if (user && (isHost || isAdmin)) {
       fetchCalendar();
+      fetchFeeds();
     }
   }, [user, isHost, isAdmin, month, year]);
+
+  const handleConnectIcalFeed = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!icalUnitId || !icalFeedUrl.trim()) return;
+    try {
+      setSubmitting(true);
+      setActionError(null);
+      const result = await connectOwnerIcalFeed({
+        accommodationUnitId: icalUnitId,
+        providerName: icalProvider,
+        feedUrl: icalFeedUrl.trim(),
+      });
+      setIsIcalModalOpen(false);
+      setIcalFeedUrl("");
+      if (result.errorMessage) {
+        setActionError(result.errorMessage);
+      } else {
+        setActionSuccess(
+          `Connected & synced ${result.eventsSyncedCount} blocked reservation range(s).` +
+            (result.conflictNote ? ` Conflict warning: ${result.conflictNote}` : "")
+        );
+      }
+      await Promise.all([fetchFeeds(), fetchCalendar()]);
+    } catch (err: any) {
+      setActionError(err?.message || "Failed to connect iCal calendar feed.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleSyncFeedNow = async (feedId: string) => {
+    setSyncingFeedId(feedId);
+    setActionError(null);
+    try {
+      const result = await syncOwnerIcalFeedNow(feedId);
+      if (result.errorMessage) {
+        setActionError(result.errorMessage);
+      } else {
+        setActionSuccess(
+          `Synced ${result.eventsSyncedCount} iCal event(s).` +
+            (result.conflictNote ? ` Notice: ${result.conflictNote}` : "")
+        );
+      }
+      await Promise.all([fetchFeeds(), fetchCalendar()]);
+    } catch (err: any) {
+      setActionError(err?.message || "Sync failed.");
+    } finally {
+      setSyncingFeedId(null);
+    }
+  };
+
+  const handleToggleFeed = async (feedId: string) => {
+    try {
+      await toggleOwnerIcalFeed(feedId);
+      await fetchFeeds();
+    } catch (err: any) {
+      setActionError(err?.message || "Could not update feed status.");
+    }
+  };
+
+  const handleDeleteFeed = async (feedId: string) => {
+    try {
+      await deleteOwnerIcalFeed(feedId);
+      setActionSuccess("Disconnected external iCal feed and cleared synced blocks.");
+      await Promise.all([fetchFeeds(), fetchCalendar()]);
+    } catch (err: any) {
+      setActionError(err?.message || "Could not remove iCal feed.");
+    }
+  };
 
   const handlePrevMonth = () => {
     setCurrentDate(new Date(year, month - 2, 1));
@@ -235,6 +337,18 @@ export default function OwnerCalendarPage() {
             >
               <DollarSign className="w-3.5 h-3.5 mr-1.5 text-emerald-300" />
               <span>Set Custom Rates</span>
+            </button>
+            <button
+              onClick={() => {
+                if (activeProperty?.units?.[0]) {
+                  setIcalUnitId(activeProperty.units[0].unitId);
+                }
+                setIsIcalModalOpen(true);
+              }}
+              className="inline-flex items-center px-4 py-2.5 rounded-full border border-emerald-700/30 bg-emerald-50 text-forest-green text-xs font-bold hover:bg-emerald-100 transition shadow-xs"
+            >
+              <Link2 className="w-3.5 h-3.5 mr-1.5 text-emerald-700" />
+              <span>Connect iCal Feed</span>
             </button>
           </div>
         </div>
@@ -542,6 +656,220 @@ export default function OwnerCalendarPage() {
                 </div>
               </div>
             ))}
+          </div>
+        )}
+
+        {/* Phase 3: External iCal Availability Synchronization */}
+        <div className="glass-panel rounded-[32px] p-6 sm:p-8 border border-white/80 shadow-md space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <span className="text-[10px] font-black uppercase tracking-widest text-emerald-800 bg-emerald-500/10 px-2.5 py-0.5 rounded-full inline-block mb-1">
+                Auto-Sync Every 20 Mins
+              </span>
+              <h2 className="text-xl font-serif font-black text-forest-green">
+                External Channel iCal Synchronization
+              </h2>
+              <p className="text-xs text-slate-muted">
+                Connect Airbnb, Booking.com, Goibibo, or Google Calendar (.ics) feeds to automatically block booked dates and prevent double-bookings. Confirmed Karavali Go reservations are never overwritten.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                if (activeProperty?.units?.[0]) {
+                  setIcalUnitId(activeProperty.units[0].unitId);
+                }
+                setIsIcalModalOpen(true);
+              }}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-forest-green text-white text-xs font-bold hover:bg-forest-dark transition shrink-0"
+            >
+              <Link2 className="w-3.5 h-3.5 text-emerald-300" />
+              <span>Add iCal Feed</span>
+            </button>
+          </div>
+
+          {loadingFeeds ? (
+            <div className="text-xs text-slate-muted">Loading connected calendar feeds...</div>
+          ) : icalFeeds.length === 0 ? (
+            <div className="p-6 rounded-2xl bg-warm-sand/50 border border-sage-border/60 text-xs text-slate-muted text-center">
+              No external iCal feeds connected yet. Connect your Airbnb, Booking.com, or Google Calendar `.ics` export link to sync blocked dates automatically.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {icalFeeds.map((feed) => (
+                <div key={feed.id} className="p-4 rounded-2xl bg-white border border-sage-border space-y-3 shadow-2xs">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-black text-forest-green">{feed.providerName}</span>
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                            feed.status === "Connected"
+                              ? "bg-emerald-100 text-emerald-800"
+                              : feed.status === "Error"
+                                ? "bg-rose-100 text-rose-800"
+                                : feed.status === "Paused"
+                                  ? "bg-amber-100 text-amber-800"
+                                  : "bg-slate-100 text-slate-700"
+                          }`}
+                        >
+                          {feed.status}
+                        </span>
+                      </div>
+                      <p className="text-xs font-bold text-charcoal mt-0.5">
+                        {feed.propertyName} — {feed.unitName}
+                      </p>
+                      <p className="text-[11px] text-slate-muted truncate max-w-xs">{feed.feedUrl}</p>
+                    </div>
+                    <span className="text-[11px] font-bold text-forest-green bg-forest-green/5 px-2.5 py-1 rounded-full shrink-0">
+                      {feed.eventsSyncedCount} synced
+                    </span>
+                  </div>
+
+                  <div className="text-[11px] text-slate-muted">
+                    Last synchronized:{" "}
+                    <strong className="text-charcoal">
+                      {feed.lastSyncedAtUtc
+                        ? new Date(feed.lastSyncedAtUtc).toLocaleString()
+                        : "Pending initial sync"}
+                    </strong>
+                  </div>
+
+                  {feed.lastSyncError && (
+                    <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 flex items-start gap-1.5 text-[11px] text-rose-800">
+                      <AlertCircle className="w-3.5 h-3.5 text-rose-600 shrink-0 mt-0.5" />
+                      <span>{feed.lastSyncError}</span>
+                    </div>
+                  )}
+
+                  {feed.lastConflictNote && (
+                    <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 flex items-start gap-1.5 text-[11px] text-amber-900">
+                      <AlertTriangle className="w-3.5 h-3.5 text-amber-700 shrink-0 mt-0.5" />
+                      <span>{feed.lastConflictNote}</span>
+                    </div>
+                  )}
+
+                  <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-sage-border/50">
+                    <button
+                      type="button"
+                      disabled={syncingFeedId === feed.id}
+                      onClick={() => handleSyncFeedNow(feed.id)}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-forest-green text-white text-[11px] font-bold hover:bg-forest-dark transition"
+                    >
+                      <RefreshCw className={`w-3 h-3 ${syncingFeedId === feed.id ? "animate-spin" : ""}`} />
+                      <span>{syncingFeedId === feed.id ? "Syncing..." : "Sync Now"}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleToggleFeed(feed.id)}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full border border-sage-border bg-white text-[11px] font-bold text-charcoal hover:bg-warm-sand/50 transition"
+                    >
+                      {feed.isActive ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
+                      <span>{feed.isActive ? "Pause" : "Resume"}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteFeed(feed.id)}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full border border-rose-200 bg-rose-50 text-[11px] font-bold text-rose-700 hover:bg-rose-100 transition ml-auto"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                      <span>Remove</span>
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Modal: Connect External iCal Feed */}
+        {isIcalModalOpen && (
+          <div className="fixed inset-0 z-50 bg-forest-dark/40 backdrop-blur-md flex items-center justify-center p-4">
+            <div className="glass-panel bg-white/95 rounded-[32px] max-w-md w-full p-7 shadow-2xl border border-white/80">
+              <div className="flex items-center justify-between pb-4 border-b border-sage-border/60">
+                <div className="flex items-center gap-2.5">
+                  <span className="w-9 h-9 rounded-xl bg-emerald-500/10 text-emerald-700 flex items-center justify-center">
+                    <Link2 className="w-4 h-4" />
+                  </span>
+                  <div>
+                    <h3 className="text-lg font-serif font-black text-forest-green">Connect iCal Feed</h3>
+                    <p className="text-xs text-slate-muted">Airbnb, Booking.com, Goibibo, or Google .ics link</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsIcalModalOpen(false)}
+                  className="p-1.5 rounded-full hover:bg-sage-border/30"
+                >
+                  <X className="w-4 h-4 text-slate-muted" />
+                </button>
+              </div>
+
+              <form onSubmit={handleConnectIcalFeed} className="space-y-4 mt-4">
+                <div>
+                  <label className="block text-xs font-bold text-charcoal mb-1">Accommodation Unit</label>
+                  <select
+                    required
+                    value={icalUnitId}
+                    onChange={(e) => setIcalUnitId(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-sage-border text-xs font-bold text-forest-green bg-white"
+                  >
+                    <option value="">Select unit...</option>
+                    {calendarData.flatMap((prop) =>
+                      (prop.units || []).map((u: any) => (
+                        <option key={u.unitId} value={u.unitId}>
+                          {prop.propertyName} — {u.unitName}
+                        </option>
+                      ))
+                    )}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-charcoal mb-1">External Calendar Provider</label>
+                  <select
+                    value={icalProvider}
+                    onChange={(e) => setIcalProvider(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-sage-border text-xs font-bold text-charcoal bg-white"
+                  >
+                    <option value="Airbnb">Airbnb</option>
+                    <option value="Booking.com">Booking.com</option>
+                    <option value="Goibibo">Goibibo / MakeMyTrip</option>
+                    <option value="Google Calendar">Google Calendar</option>
+                    <option value="Custom iCal">Custom iCal (.ics)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-charcoal mb-1">iCal (.ics) Feed URL</label>
+                  <input
+                    type="url"
+                    required
+                    placeholder="https://www.airbnb.com/calendar/ical/..."
+                    value={icalFeedUrl}
+                    onChange={(e) => setIcalFeedUrl(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-sage-border text-xs text-charcoal bg-white"
+                  />
+                </div>
+
+                <div className="pt-2 flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsIcalModalOpen(false)}
+                    className="px-4 py-2 rounded-full border border-sage-border text-xs font-bold text-slate-muted"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={submitting}
+                    className="px-5 py-2 rounded-full bg-forest-green text-white text-xs font-bold hover:bg-forest-dark transition"
+                  >
+                    {submitting ? "Connecting & Syncing..." : "Connect & Sync Now"}
+                  </button>
+                </div>
+              </form>
+            </div>
           </div>
         )}
 

@@ -1,7 +1,6 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   Image,
   Modal,
   Pressable,
@@ -12,17 +11,22 @@ import {
   View,
 } from "react-native";
 import { addDays, format } from "date-fns";
-import { Stack, useLocalSearchParams, useRouter } from "expo-router";
+import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   Calendar,
   Check,
+  ChevronLeft,
+  ChevronRight,
   Clock,
+  ExternalLink,
+  Globe,
   Heart,
   MapPin,
   MessageSquare,
   Minus,
   Plus,
+  Phone,
   ShieldCheck,
   Star,
   Users,
@@ -38,17 +42,26 @@ import {
   getPropertyBySlug,
   submitEnquiry,
 } from "../../src/lib/api";
-import { AccommodationUnit, PropertyDetail, QuoteResponse } from "../../src/types";
-import { CheckoutModal } from "../../src/components/CheckoutModal";
+import { AccommodationUnit, Booking, PropertyDetail, QuoteResponse } from "../../src/types";
+import { CheckoutModal, RazorpayVerifiedResult } from "../../src/components/CheckoutModal";
 import { SanctuaryNativeMap } from "../../src/components/SanctuaryNativeMap";
-import { useResponsiveLayout } from "../../src/components/ResponsiveWrap";
+import { MAX_WEB_WIDTH, useResponsiveLayout } from "../../src/components/ResponsiveWrap";
+import { showAlert, showConfirm } from "../../src/lib/crossAlert";
+import {
+  buildGoogleMapsUrl,
+  openExternalUrl,
+  sanitizeWebsiteUrl,
+} from "../../src/lib/externalLinks";
 
 export default function StayDetailScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { width, containerStyle } = useResponsiveLayout();
-  const galleryWidth = Math.min(width, 1140);
+  const { width, isTablet, isWideWeb, containerStyle } = useResponsiveLayout();
+  const galleryWidth = Math.min(width, MAX_WEB_WIDTH);
+  const galleryHeight = isWideWeb ? 430 : isTablet ? 350 : 280;
+  const galleryRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const [activePhotoIdx, setActivePhotoIdx] = useState(0);
   const { user } = useAuth();
   const { formatPrice, formatNumber } = useLanguage();
   const { savedIds, toggleSaved } = useSaved();
@@ -66,8 +79,11 @@ export default function StayDetailScreen() {
   const [guestEmail, setGuestEmail] = useState(user?.email || "");
   const [guestPhone, setGuestPhone] = useState(user?.phoneNumber || "");
   const [specialRequests, setSpecialRequests] = useState("");
+  const [formError, setFormError] = useState("");
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
   const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [pendingBooking, setPendingBooking] = useState<Booking | null>(null);
   const [enquiryOpen, setEnquiryOpen] = useState(false);
   const [enquiryMsg, setEnquiryMsg] = useState("");
   const [sendingEnquiry, setSendingEnquiry] = useState(false);
@@ -89,20 +105,21 @@ export default function StayDetailScreen() {
     }
   }, [user, guestName, guestEmail, guestPhone]);
 
-  useEffect(() => {
-    if (!slug) return;
-    setLoading(true);
-    getPropertyBySlug(slug)
-      .then((res) => {
-        setProperty(res);
-        setSelectedUnit(res.units[0] || null);
-      })
-      .catch(() => {
-        Alert.alert("Not Found", "Unable to load this sanctuary.");
-        router.back();
-      })
-      .finally(() => setLoading(false));
-  }, [slug, router]);
+  useFocusEffect(
+    useCallback(() => {
+      if (!slug) return;
+      getPropertyBySlug(slug)
+        .then((res) => {
+          setProperty(res);
+          setSelectedUnit((prev) => prev || res.units[0] || null);
+        })
+        .catch(() => {
+          showAlert("Not Found", "Unable to load this sanctuary.");
+          router.back();
+        })
+        .finally(() => setLoading(false));
+    }, [slug, router])
+  );
 
   useEffect(() => {
     if (!property || !selectedUnit) return;
@@ -117,6 +134,10 @@ export default function StayDetailScreen() {
       .catch(() => {});
   }, [property, selectedUnit, checkInDate, checkOutDate, guests]);
 
+  useEffect(() => {
+    setPendingBooking(null);
+  }, [selectedUnit?.id, checkInDate, checkOutDate, guests]);
+
   if (loading || !property) {
     return (
       <View style={styles.center}>
@@ -128,45 +149,86 @@ export default function StayDetailScreen() {
   const isSaved = savedIds.has(property.id);
 
   const handleOpenBooking = () => {
+    setFormError("");
     if (!user) {
-      Alert.alert("Sign In Required", "Please sign in to reserve your stay.", [
-        { text: "Cancel", style: "cancel" },
-        { text: "Sign In", onPress: () => router.push("/auth") },
-      ]);
+      showConfirm(
+        "Sign In Required",
+        "Please sign in to reserve your stay.",
+        () => router.push("/auth"),
+        "Sign In"
+      );
       return;
     }
     if (!guestName.trim() || !guestEmail.trim() || !guestPhone.trim()) {
-      Alert.alert(
-        "Guest Details Needed",
-        "Please fill in guest name, email, and phone number below before proceeding to payment."
-      );
+      const msg =
+        "Please fill in guest name, email, and mobile number in Primary Guest Details above.";
+      setFormError(msg);
+      showAlert("Guest Details Needed", msg);
       return;
     }
     setCheckoutOpen(true);
   };
 
+  const handlePrepareBooking = async () => {
+    if (!selectedUnit) {
+      throw new Error("Please select an accommodation unit.");
+    }
+    if (pendingBooking) {
+      return pendingBooking;
+    }
+    const created = await createBooking({
+      propertyId: property.id,
+      unitId: selectedUnit.id,
+      checkIn: checkInDate,
+      checkOut: checkOutDate,
+      guests,
+      primaryGuestName: guestName.trim(),
+      primaryGuestEmail: guestEmail.trim(),
+      primaryGuestPhone: guestPhone.trim(),
+      specialRequests: specialRequests.trim() || undefined,
+      skipAutoPay: true,
+    });
+    setPendingBooking(created);
+    return created;
+  };
+
+  const handleRazorpaySuccess = async (result: RazorpayVerifiedResult) => {
+    const ref = result.booking?.bookingReference || pendingBooking?.bookingReference;
+    setCheckoutOpen(false);
+    setPendingBooking(null);
+    if (ref) {
+      router.replace({
+        pathname: "/booking/[reference]",
+        params: { reference: ref },
+      });
+    }
+  };
+
   const handleConfirmPayment = async (method: string) => {
     if (!selectedUnit) return;
     try {
-      const booking = await createBooking({
-        propertyId: property.id,
-        unitId: selectedUnit.id,
-        checkIn: checkInDate,
-        checkOut: checkOutDate,
-        guests,
-        primaryGuestName: guestName.trim(),
-        primaryGuestEmail: guestEmail.trim(),
-        primaryGuestPhone: guestPhone.trim(),
-        specialRequests: specialRequests.trim() || undefined,
-        paymentProvider: method,
-      });
+      const booking = pendingBooking
+        ? pendingBooking
+        : await createBooking({
+            propertyId: property.id,
+            unitId: selectedUnit.id,
+            checkIn: checkInDate,
+            checkOut: checkOutDate,
+            guests,
+            primaryGuestName: guestName.trim(),
+            primaryGuestEmail: guestEmail.trim(),
+            primaryGuestPhone: guestPhone.trim(),
+            specialRequests: specialRequests.trim() || undefined,
+            paymentProvider: method,
+          });
       setCheckoutOpen(false);
+      setPendingBooking(null);
       router.replace({
         pathname: "/booking/[reference]",
         params: { reference: booking.bookingReference },
       });
     } catch (err: any) {
-      Alert.alert("Booking Failed", err?.message || "Could not complete reservation.");
+      showAlert("Booking Failed", err?.message || "Could not complete reservation.");
     }
   };
 
@@ -185,10 +247,12 @@ export default function StayDetailScreen() {
       });
       setEnquiryOpen(false);
       setEnquiryMsg("");
-      Alert.alert("Enquiry Sent", "Your message has been delivered to the sanctuary host.", [
-        { text: "View Enquiries", onPress: () => router.push("/enquiries") },
-        { text: "OK" },
-      ]);
+      showConfirm(
+        "Enquiry Sent",
+        "Your message has been delivered to the sanctuary host.",
+        () => router.push("/enquiries"),
+        "View Enquiries"
+      );
     } finally {
       setSendingEnquiry(false);
     }
@@ -234,18 +298,121 @@ export default function StayDetailScreen() {
         }}
       />
 
-      <ScrollView contentContainerStyle={{ paddingBottom: 110 + insets.bottom }}>
+      <ScrollView ref={scrollRef} contentContainerStyle={{ paddingBottom: 110 + insets.bottom }}>
         {/* Image Gallery */}
-        <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} style={containerStyle}>
-          {property.images.map((img) => (
-            <Image
-              key={img.id}
-              source={{ uri: img.imageUrl }}
-              style={[styles.galleryImg, { width: galleryWidth }]}
-              resizeMode="cover"
-            />
-          ))}
-        </ScrollView>
+        <View style={[containerStyle, styles.galleryWrap, isWideWeb && styles.galleryWrapWide]}>
+          <View style={[styles.galleryHeroBox, isWideWeb && styles.galleryHeroBoxWide]}>
+            <ScrollView
+              ref={galleryRef}
+              horizontal
+              pagingEnabled
+              showsHorizontalScrollIndicator={false}
+              style={{ width: galleryWidth, height: galleryHeight }}
+              onMomentumScrollEnd={(e) => {
+                const idx = Math.round(e.nativeEvent.contentOffset.x / Math.max(1, galleryWidth));
+                setActivePhotoIdx(idx);
+              }}
+            >
+              {property.images.length === 0 ? (
+                <View
+                  style={{
+                    width: galleryWidth,
+                    height: galleryHeight,
+                    backgroundColor: Theme.colors.mutedSage,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    padding: 20,
+                  }}
+                >
+                  <MapPin size={28} color={Theme.colors.forestDeep} />
+                  <Text style={{ color: Theme.colors.forestDeep, fontWeight: "700", marginTop: 8 }}>
+                    Host property photos pending upload
+                  </Text>
+                </View>
+              ) : (
+                property.images.map((img) => (
+                  <View key={img.id} style={{ width: galleryWidth, height: galleryHeight }}>
+                    <Image
+                      source={{ uri: img.imageUrl }}
+                      style={{ width: galleryWidth, height: galleryHeight, backgroundColor: Theme.colors.mutedSage }}
+                      resizeMode="cover"
+                    />
+                    {img.caption ? (
+                      <View style={styles.captionScrim}>
+                        <Text style={styles.captionText} numberOfLines={1}>
+                          {img.caption}
+                        </Text>
+                      </View>
+                    ) : null}
+                  </View>
+                ))
+              )}
+            </ScrollView>
+
+            {property.images.length > 1 && (
+              <>
+                <View style={styles.photoCounterPill}>
+                  <Text style={styles.photoCounterText}>
+                    {activePhotoIdx + 1} / {property.images.length}
+                  </Text>
+                </View>
+
+                <Pressable
+                  onPress={() => {
+                    const prev =
+                      (activePhotoIdx - 1 + property.images.length) % property.images.length;
+                    setActivePhotoIdx(prev);
+                    galleryRef.current?.scrollTo({ x: prev * galleryWidth, animated: true });
+                  }}
+                  style={[styles.galleryNavBtn, { left: 12 }]}
+                  hitSlop={8}
+                >
+                  <ChevronLeft size={20} color={Theme.colors.white} />
+                </Pressable>
+
+                <Pressable
+                  onPress={() => {
+                    const next = (activePhotoIdx + 1) % property.images.length;
+                    setActivePhotoIdx(next);
+                    galleryRef.current?.scrollTo({ x: next * galleryWidth, animated: true });
+                  }}
+                  style={[styles.galleryNavBtn, { right: 12 }]}
+                  hitSlop={8}
+                >
+                  <ChevronRight size={20} color={Theme.colors.white} />
+                </Pressable>
+              </>
+            )}
+          </View>
+
+          {property.images.length > 1 && (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.thumbStrip}
+            >
+              {property.images.map((img, idx) => {
+                const active = idx === activePhotoIdx;
+                return (
+                  <Pressable
+                    key={`${img.id}-thumb`}
+                    onPress={() => {
+                      setActivePhotoIdx(idx);
+                      galleryRef.current?.scrollTo({ x: idx * galleryWidth, animated: true });
+                    }}
+                    style={[styles.thumbBox, active && styles.thumbBoxActive]}
+                  >
+                    <Image
+                      source={{ uri: img.imageUrl }}
+                      style={styles.thumbImg}
+                      resizeMode="cover"
+                    />
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          )}
+        </View>
 
         <View style={[styles.content, containerStyle]}>
           {/* Header Info */}
@@ -256,7 +423,7 @@ export default function StayDetailScreen() {
             <View style={styles.ratingRow}>
               <Star size={14} color={Theme.colors.amberGold} fill={Theme.colors.amberGold} />
               <Text style={styles.ratingText}>
-                {formatNumber(property.averageRating.toFixed(1))} ({formatNumber(property.reviewCount)} reviews)
+                {formatNumber((property.averageRating || 0).toFixed(1))} ({formatNumber(property.reviewCount || 0)} reviews)
               </Text>
             </View>
           </View>
@@ -408,6 +575,7 @@ export default function StayDetailScreen() {
 
           {/* Guest Contact Inputs */}
           <Text style={styles.sectionTitle}>Primary Guest Details</Text>
+          {formError ? <Text style={styles.formErrorText}>{formError}</Text> : null}
           <View style={styles.guestForm}>
             <TextInput
               value={guestName}
@@ -495,6 +663,60 @@ export default function StayDetailScreen() {
             onSelectStay={() => {}}
           />
 
+          {(() => {
+            const mapsUrl = buildGoogleMapsUrl(
+              property.latitude,
+              property.longitude,
+              property.googleMapsUri
+            );
+            const websiteUrl = sanitizeWebsiteUrl(property.officialWebsiteUrl);
+            return (
+              <View style={styles.externalLinksWrap}>
+                <View style={styles.externalLinksRow}>
+                  {mapsUrl ? (
+                    <Pressable
+                      onPress={() => void openExternalUrl(mapsUrl)}
+                      style={styles.mapsActionBtn}
+                    >
+                      <MapPin size={15} color={Theme.colors.forestDeep} />
+                      <Text style={styles.mapsActionText}>Open in Google Maps</Text>
+                      <ExternalLink size={13} color={Theme.colors.forestDeep} />
+                    </Pressable>
+                  ) : (
+                    <Text style={styles.externalUnavailableText}>
+                      Location coordinates unavailable for map directions.
+                    </Text>
+                  )}
+
+                  {websiteUrl ? (
+                    <Pressable
+                      onPress={() => void openExternalUrl(websiteUrl)}
+                      style={styles.websiteActionBtn}
+                    >
+                      <Globe size={15} color={Theme.colors.forestDeep} />
+                      <Text style={styles.websiteActionText}>Official Resort Website</Text>
+                      <ExternalLink size={13} color={Theme.colors.forestDeep} />
+                    </Pressable>
+                  ) : null}
+
+                  {property.contactPhone ? (
+                    <Pressable
+                      onPress={() =>
+                        void openExternalUrl(
+                          `tel:${property.contactPhone!.replace(/[^+\d]/g, "")}`
+                        )
+                      }
+                      style={styles.websiteActionBtn}
+                    >
+                      <Phone size={15} color={Theme.colors.forestDeep} />
+                      <Text style={styles.websiteActionText}>{property.contactPhone}</Text>
+                    </Pressable>
+                  ) : null}
+                </View>
+              </View>
+            );
+          })()}
+
           {/* House Rules & Cancellation */}
           <Text style={styles.sectionTitle}>House Rules & Cancellation</Text>
           <View style={styles.policyCard}>
@@ -506,10 +728,10 @@ export default function StayDetailScreen() {
           </View>
 
           {/* Reviews */}
-          {property.reviews.length > 0 && (
+          {(property.reviews?.length ?? 0) > 0 && (
             <>
               <Text style={styles.sectionTitle}>Traveler Reviews</Text>
-              {property.reviews.map((rev) => (
+              {(property.reviews || []).map((rev) => (
                 <View key={rev.id} style={styles.reviewCard}>
                   <View style={styles.reviewTop}>
                     <Text style={styles.reviewAuthor}>{rev.customerName}</Text>
@@ -551,15 +773,20 @@ export default function StayDetailScreen() {
       </View>
 
       {/* Checkout Modal */}
-      {quote && (
-        <CheckoutModal
-          visible={checkoutOpen}
-          amount={quote.totalPayable}
-          propertyName={property.name}
-          onClose={() => setCheckoutOpen(false)}
-          onConfirmPayment={handleConfirmPayment}
-        />
-      )}
+      <CheckoutModal
+        visible={checkoutOpen}
+        amount={quote?.totalPayable || (selectedUnit?.baseNightlyRate || 3500) * nights}
+        propertyName={property.name}
+        bookingId={pendingBooking?.id}
+        receipt={pendingBooking?.bookingReference}
+        customerName={guestName.trim()}
+        customerEmail={guestEmail.trim()}
+        customerPhone={guestPhone.trim()}
+        prepareBooking={handlePrepareBooking}
+        onClose={() => setCheckoutOpen(false)}
+        onConfirmPayment={handleConfirmPayment}
+        onRazorpaySuccess={handleRazorpaySuccess}
+      />
 
       {/* Ask Host / Enquiry Modal */}
       <Modal
@@ -609,7 +836,65 @@ export default function StayDetailScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Theme.colors.warmIvory },
   center: { flex: 1, justifyContent: "center", alignItems: "center" },
+  galleryWrap: { width: "100%" },
+  galleryWrapWide: { paddingTop: 14 },
+  galleryHeroBox: { position: "relative", overflow: "hidden", backgroundColor: Theme.colors.mutedSage },
+  galleryHeroBoxWide: { borderRadius: 18 },
   galleryImg: { height: 280, backgroundColor: Theme.colors.mutedSage },
+  captionScrim: {
+    position: "absolute",
+    left: 14,
+    bottom: 14,
+    backgroundColor: "rgba(18, 42, 34, 0.78)",
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    maxWidth: "78%",
+  },
+  captionText: { fontSize: 12, fontWeight: "600", color: Theme.colors.white },
+  photoCounterPill: {
+    position: "absolute",
+    top: 14,
+    right: 14,
+    backgroundColor: "rgba(18, 42, 34, 0.78)",
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  photoCounterText: { fontSize: 11.5, fontWeight: "700", color: Theme.colors.white },
+  galleryNavBtn: {
+    position: "absolute",
+    top: "50%",
+    marginTop: -19,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: "rgba(18, 42, 34, 0.72)",
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.22)",
+  },
+  thumbStrip: {
+    paddingHorizontal: 14,
+    paddingTop: 10,
+    paddingBottom: 2,
+    gap: 10,
+  },
+  thumbBox: {
+    width: 86,
+    height: 58,
+    borderRadius: 10,
+    overflow: "hidden",
+    borderWidth: 2,
+    borderColor: "transparent",
+    opacity: 0.72,
+  },
+  thumbBoxActive: {
+    borderColor: Theme.colors.forestDeep,
+    opacity: 1,
+  },
+  thumbImg: { width: "100%", height: "100%" },
   content: { padding: 18 },
   metaRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 8 },
   catBadge: { backgroundColor: Theme.colors.mutedSage, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
@@ -634,6 +919,16 @@ const styles = StyleSheet.create({
   timeLabel: { fontSize: 11, color: Theme.colors.slateMuted },
   timeValue: { fontSize: 14, fontWeight: "700", color: Theme.colors.charcoal },
   sectionTitle: { fontSize: 16, fontWeight: "800", color: Theme.colors.charcoal, marginTop: 18, marginBottom: 10 },
+  formErrorText: {
+    color: Theme.colors.danger,
+    fontSize: 12.5,
+    fontWeight: "700",
+    backgroundColor: Theme.colors.dangerBg,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+    marginBottom: 8,
+  },
   amenitiesGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   amenityPill: {
     flexDirection: "row",
@@ -709,6 +1004,32 @@ const styles = StyleSheet.create({
   quoteVal: { fontSize: 13, fontWeight: "600", color: Theme.colors.charcoal },
   quoteTotalLabel: { fontSize: 15, fontWeight: "800", color: Theme.colors.charcoal },
   quoteTotalVal: { fontSize: 17, fontWeight: "800", color: Theme.colors.forestDeep },
+  externalLinksWrap: { marginTop: 10, gap: 6 },
+  externalLinksRow: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
+  mapsActionBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+    backgroundColor: Theme.colors.mintFresh,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: Theme.radius.md,
+  },
+  mapsActionText: { fontSize: 13, fontWeight: "800", color: Theme.colors.forestDeep },
+  websiteActionBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+    backgroundColor: Theme.colors.white,
+    borderWidth: 1,
+    borderColor: Theme.colors.sageBorder,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: Theme.radius.md,
+  },
+  websiteActionText: { fontSize: 13, fontWeight: "700", color: Theme.colors.forestDeep },
+  externalUnavailableText: { fontSize: 12, color: Theme.colors.slateMuted },
+  attributionText: { fontSize: 11, color: Theme.colors.slateMuted },
   policyCard: {
     backgroundColor: Theme.colors.white,
     borderRadius: Theme.radius.md,

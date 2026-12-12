@@ -38,7 +38,11 @@ export const Theme = {
       default: "serif",
     }),
     sans: Platform.select({
-      web: '"Outfit", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+      web: '"Outfit", "Noto Sans Kannada", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+      default: undefined,
+    }),
+    kannada: Platform.select({
+      web: '"Noto Sans Kannada", "Outfit", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
       default: undefined,
     }),
   },

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Image,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -44,6 +45,8 @@ import { Destination, PropertySummary } from "../../src/types";
 import { PropertyCard } from "../../src/components/PropertyCard";
 import { HeroVideoBackground } from "../../src/components/HeroVideoBackground";
 import { useResponsiveLayout } from "../../src/components/ResponsiveWrap";
+import { AnimatedHoverCard } from "../../src/components/AnimatedHoverCard";
+import { Footer } from "../../src/components/Footer";
 
 const HERO_VIDEOS = [
   {
@@ -80,10 +83,10 @@ const HERO_VIDEOS = [
 
 const CURATED_STYLE_IMAGES = [
   "https://images.unsplash.com/photo-1510312305653-8ed496efae75?auto=format&fit=crop&w=700&q=80",
-  "https://images.unsplash.com/photo-1518780664697-55e3ad937233?auto=format&fit=crop&w=700&q=80",
+  "https://images.unsplash.com/photo-1587061949409-02df41d5e562?auto=format&fit=crop&w=700&q=80",
   "https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?auto=format&fit=crop&w=700&q=80",
-  "https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=700&q=80",
-  "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=700&q=80",
+  "https://images.unsplash.com/photo-1473448912268-2022ce9509d8?auto=format&fit=crop&w=700&q=80",
+  "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=700&q=80",
 ];
 
 const CURATED_STYLE_ICONS = [Waves, Coffee, Compass, Trees, Zap];
@@ -101,46 +104,64 @@ const POPULAR_DEST_VISUALS = [
   {
     slug: "joida",
     name: "Joida, Karnataka",
+    nameKn: "ಜೋಯಿಡಾ, ಕರ್ನಾಟಕ",
     badge: "Launch Hub",
+    badgeKn: "ಪ್ರಮುಖ ಕೇಂದ್ರ",
     image: "https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=700&q=80",
   },
   {
     slug: "dandeli",
     name: "Dandeli, Karnataka",
+    nameKn: "ದಾಂಡೇಲಿ, ಕರ್ನಾಟಕ",
     badge: "River Rapids",
+    badgeKn: "ನದಿ ರಾಫ್ಟಿಂಗ್",
     image: "https://images.unsplash.com/photo-1530866495561-507c9faab2ed?auto=format&fit=crop&w=700&q=80",
   },
   {
     slug: "gokarna",
     name: "Gokarna, Karnataka",
+    nameKn: "ಗೋಕರ್ಣ, ಕರ್ನಾಟಕ",
     badge: "Coastal Stays",
-    image: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=700&q=80",
+    badgeKn: "ಕಡಲತೀರ ತಾಣಗಳು",
+    image: "https://images.unsplash.com/photo-1510414842594-a61c69b5ae57?auto=format&fit=crop&w=700&q=80",
   },
   {
     slug: "karwar",
     name: "Karwar, Karnataka",
-    badge: "Resorts",
-    image: "https://images.unsplash.com/photo-1518467166778-b88f373ffec7?auto=format&fit=crop&w=700&q=80",
+    nameKn: "ಕಾರವಾರ, ಕರ್ನಾಟಕ",
+    badge: "Island Escapes",
+    badgeKn: "ದ್ವೀಪ ವಾಸ್ತವ್ಯ",
+    image: "https://images.unsplash.com/photo-1544551763-46a013bb70d5?auto=format&fit=crop&w=700&q=80",
   },
   {
     slug: "sirsi",
     name: "Sirsi, Karnataka",
+    nameKn: "ಶಿರಸಿ, ಕರ್ನಾಟಕ",
     badge: "Waterfalls",
-    image: "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=700&q=80",
+    badgeKn: "ಜಲಪಾತಗಳು",
+    image: "https://images.unsplash.com/photo-1432405972618-c60b0225b8f9?auto=format&fit=crop&w=700&q=80",
   },
 ];
 
 const EXPERIENCE_IMAGES = [
-  "https://images.unsplash.com/photo-1530866495561-507c9faab2ed?auto=format&fit=crop&w=800&q=80",
-  "https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=800&q=80",
+  "https://images.unsplash.com/photo-1476514525535-07fb3b4ae5f1?auto=format&fit=crop&w=800&q=80",
+  "https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=800&q=80",
   "https://images.unsplash.com/photo-1518780664697-55e3ad937233?auto=format&fit=crop&w=800&q=80",
-  "https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?auto=format&fit=crop&w=800&q=80",
+  "https://images.unsplash.com/photo-1441974231531-c6227db76b6e?auto=format&fit=crop&w=800&q=80",
+];
+
+const DISTINCT_STAY_POOL = [
+  "https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?auto=format&fit=crop&w=900&q=80",
+  "https://images.unsplash.com/photo-1544644181-1484b3fdfc62?auto=format&fit=crop&w=900&q=80",
+  "https://images.unsplash.com/photo-1517824806704-9040b037703b?auto=format&fit=crop&w=900&q=80",
+  "https://images.unsplash.com/photo-1523987355523-c7b5b0dd90a7?auto=format&fit=crop&w=900&q=80",
+  "https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=900&q=80",
 ];
 
 export default function HomeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { language, setLanguage, t } = useLanguage();
+  const { language, setLanguage, t, formatNumber } = useLanguage();
   const { isTablet, isDesktop, isWideWeb, columns, containerStyle } = useResponsiveLayout();
   const isKn = language === "kn";
 
@@ -171,7 +192,7 @@ export default function HomeScreen() {
     try {
       const [dests, staysRes] = await Promise.all([
         getDestinations(),
-        searchProperties({ pageSize: 12, sortBy: "rating" }),
+        searchProperties({ pageSize: 30, sortBy: "rating" }),
       ]);
       setDestinations(dests);
       setAllStays(staysRes.items);
@@ -186,12 +207,46 @@ export default function HomeScreen() {
   }, [loadData]);
 
   const filteredStays = useMemo(() => {
-    if (activeCategory === "all") return allStays;
-    return allStays.filter(
-      (s) =>
-        s.categorySlug === activeCategory ||
-        s.categoryName.toLowerCase().includes(activeCategory.toLowerCase())
-    );
+    const base =
+      activeCategory === "all"
+        ? allStays
+        : allStays.filter(
+            (s) =>
+              s.categorySlug === activeCategory ||
+              s.categoryName.toLowerCase().includes(activeCategory.toLowerCase())
+          );
+
+    // Pick diverse destinations and distinct cover photos so cards do not look repetitive
+    const seenDests = new Set<string>();
+    const pickedIds = new Set<string>();
+    const picked: PropertySummary[] = [];
+
+    for (const s of base) {
+      const destKey = (s.destinationSlug || s.destinationName || "").toLowerCase();
+      if (!seenDests.has(destKey)) {
+        seenDests.add(destKey);
+        pickedIds.add(s.id);
+        picked.push(s);
+      }
+    }
+    for (const s of base) {
+      if (!pickedIds.has(s.id)) {
+        pickedIds.add(s.id);
+        picked.push(s);
+      }
+    }
+
+    const usedImages = new Set<string>();
+    return picked.map((stay, idx) => {
+      const img = stay.primaryImageUrl || "";
+      if (img && !usedImages.has(img)) {
+        usedImages.add(img);
+        return stay;
+      }
+      const alt = DISTINCT_STAY_POOL[idx % DISTINCT_STAY_POOL.length];
+      usedImages.add(alt);
+      return { ...stay, primaryImageUrl: alt };
+    });
   }, [allStays, activeCategory]);
 
   const handleDiscover = () => {
@@ -226,7 +281,7 @@ export default function HomeScreen() {
               <Leaf size={16} color={Theme.colors.mintFresh} />
             </View>
             <View>
-              <Text style={styles.mobileBrandName}>S A H Y O R A</Text>
+              <Text style={styles.mobileBrandName}>K A R A V A L I G O</Text>
               <Text style={styles.mobileBrandSub}>WESTERN GHATS SANCTUARIES</Text>
             </View>
           </View>
@@ -281,14 +336,33 @@ export default function HomeScreen() {
               </Text>
             </View>
 
-            <Text style={[styles.heroLine1, isDesktop && styles.heroLine1Desktop]}>
+            <Text
+              style={[
+                styles.heroLine1,
+                isDesktop && styles.heroLine1Desktop,
+                isKn && (isDesktop ? styles.heroLine1KnDesktop : styles.heroLine1KnMobile),
+              ]}
+            >
               {t.home.heroHeadline1}
             </Text>
-            <Text style={[styles.heroLine2, isDesktop && styles.heroLine2Desktop]}>
+            <Text
+              style={[
+                styles.heroLine2,
+                isDesktop && styles.heroLine2Desktop,
+                isKn && (isDesktop ? styles.heroLine2KnDesktop : styles.heroLine2KnMobile),
+              ]}
+            >
               {t.home.heroHeadline2}
             </Text>
 
-            <Text style={[styles.heroSub, !isTablet && styles.heroSubMobile]} numberOfLines={isTablet ? undefined : 2}>
+            <Text
+              style={[
+                styles.heroSub,
+                !isTablet && styles.heroSubMobile,
+                isKn && (isTablet ? styles.heroSubKnDesktop : styles.heroSubKnMobile),
+              ]}
+              numberOfLines={isTablet ? undefined : 2}
+            >
               {t.home.heroSubtitle}
             </Text>
 
@@ -485,10 +559,10 @@ export default function HomeScreen() {
 
       {/* 3. TOUR CATEGORIES (Centered Editorial Header + Fan Showcase on Desktop / Snap Track on Mobile) */}
       <View style={[containerStyle, styles.tourSection, !isTablet && { marginTop: 24 }]}>
-        <Text style={[styles.tourEyebrow, !isTablet && { fontSize: 14 }]}>
+        <Text style={[styles.tourEyebrow, !isTablet && { fontSize: 13.5 }, isKn && { fontSize: isTablet ? 14 : 12.5 }]}>
           {isKn ? "ನಿಮಗಾಗಿ ವಿಶೇಷ ತಾಣಗಳು" : "Wonderful Place For You"}
         </Text>
-        <Text style={[styles.tourTitle, !isTablet && { fontSize: 25 }]}>
+        <Text style={[styles.tourTitle, !isTablet && { fontSize: 25 }, isKn && { fontFamily: Theme.fonts.kannada, fontSize: isTablet ? 22 : 18, lineHeight: isTablet ? 32 : 27 }]}>
           {isKn ? "ಪ್ರವಾಸ ವಿಭಾಗಗಳು" : "Tour Categories"}
         </Text>
         <View style={[styles.titleRule, !isTablet && { marginBottom: 12 }]} />
@@ -506,19 +580,9 @@ export default function HomeScreen() {
             const img = CURATED_STYLE_IMAGES[idx % CURATED_STYLE_IMAGES.length];
             const diff = idx - centerCatIdx;
             const isCenter = diff === 0;
-            const fanStyle = isDesktop
-              ? {
-                  transform: [
-                    { rotate: `${diff * 2.5}deg` },
-                    { translateY: isCenter ? -10 : Math.abs(diff) * 7 },
-                    { scale: isCenter ? 1.04 : 0.96 },
-                  ],
-                  zIndex: isCenter ? 10 : 5 - Math.abs(diff),
-                }
-              : undefined;
 
             return (
-              <Pressable
+              <AnimatedHoverCard
                 key={cat.title}
                 onPress={() => {
                   setCenterCatIdx(idx);
@@ -527,35 +591,46 @@ export default function HomeScreen() {
                     params: { category: cat.slug || "all" },
                   });
                 }}
-                style={[styles.tourCard, !isTablet && styles.tourCardMobile, fanStyle]}
+                style={[styles.tourCard, !isTablet && styles.tourCardMobile]}
+                hoveredStyle={styles.tourCardHovered}
+                baseRotateDeg={isDesktop ? diff * 2.5 : 0}
+                hoverRotateDeg={0}
+                baseTranslateY={isDesktop ? (isCenter ? -10 : Math.abs(diff) * 7) : 0}
+                hoverTranslateY={isDesktop ? -18 : -6}
+                baseScale={isDesktop ? (isCenter ? 1.04 : 0.96) : 1}
+                hoverScale={isDesktop ? 1.07 : 1.03}
+                baseZIndex={isDesktop ? (isCenter ? 10 : 5 - Math.abs(diff)) : 1}
+                hoverZIndex={30}
               >
-                <Image source={{ uri: img }} style={StyleSheet.absoluteFill} />
-                <LinearGradient
-                  colors={["rgba(0,0,0,0.22)", "rgba(10,27,20,0.35)", "rgba(10,27,20,0.95)"]}
-                  style={StyleSheet.absoluteFill}
-                />
-                <View style={styles.tourTopRow}>
-                  <View style={styles.tourBadge}>
-                    <Text style={[styles.tourBadgeText, !isTablet && { fontSize: 8.5 }]}>{cat.badge}</Text>
+                <View style={styles.tourCardInner}>
+                  <Image source={{ uri: img }} style={StyleSheet.absoluteFill} />
+                  <LinearGradient
+                    colors={["rgba(0,0,0,0.22)", "rgba(10,27,20,0.35)", "rgba(10,27,20,0.95)"]}
+                    style={StyleSheet.absoluteFill}
+                  />
+                  <View style={styles.tourTopRow}>
+                    <View style={styles.tourBadge}>
+                      <Text style={[styles.tourBadgeText, !isTablet && { fontSize: 8.5 }]}>{cat.badge}</Text>
+                    </View>
+                    <View style={styles.tourIconCircle}>
+                      <Icon size={13} color={Theme.colors.white} />
+                    </View>
                   </View>
-                  <View style={styles.tourIconCircle}>
-                    <Icon size={13} color={Theme.colors.white} />
-                  </View>
-                </View>
 
-                <View>
-                  <Text style={[styles.tourCardTitle, !isTablet && { fontSize: 16 }]} numberOfLines={2}>
-                    {cat.title}
-                  </Text>
-                  <Text style={[styles.tourCardSub, !isTablet && { fontSize: 10.5 }]} numberOfLines={2}>
-                    {cat.subtitle}
-                  </Text>
-                  <View style={styles.readMoreRow}>
-                    <Text style={styles.readMoreText}>Read More</Text>
-                    <ArrowRight size={12} color={Theme.colors.mintFresh} />
+                  <View>
+                    <Text style={[styles.tourCardTitle, !isTablet && { fontSize: 16 }]} numberOfLines={2}>
+                      {cat.title}
+                    </Text>
+                    <Text style={[styles.tourCardSub, !isTablet && { fontSize: 10.5 }]} numberOfLines={2}>
+                      {cat.subtitle}
+                    </Text>
+                    <View style={styles.readMoreRow}>
+                      <Text style={styles.readMoreText}>Read More</Text>
+                      <ArrowRight size={12} color={Theme.colors.mintFresh} />
+                    </View>
                   </View>
                 </View>
-              </Pressable>
+              </AnimatedHoverCard>
             );
           })}
         </ScrollView>
@@ -579,15 +654,17 @@ export default function HomeScreen() {
         </View>
 
         <View style={[styles.featuredHeaderRow, isTablet && styles.featuredHeaderRowWide]}>
-          <Text style={[styles.featuredHeading, !isTablet && { fontSize: 22 }]}>
+          <Text
+            style={[
+              styles.featuredHeading,
+              !isTablet && { fontSize: 22 },
+              isKn && { fontFamily: Theme.fonts.kannada, fontSize: isTablet ? 21 : 17.5, lineHeight: isTablet ? 31 : 26 },
+            ]}
+          >
             {t.home.featuredSection.title}
           </Text>
 
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.filterTabsRow}
-          >
+          <View style={styles.filterTabsWrap}>
             {t.home.featuredSection.tabs.map((tab) => {
               const active = activeCategory === tab.id;
               return (
@@ -596,13 +673,19 @@ export default function HomeScreen() {
                   onPress={() => setActiveCategory(tab.id)}
                   style={[styles.filterTab, active && styles.filterTabActive]}
                 >
-                  <Text style={[styles.filterTabText, active && styles.filterTabTextActive]}>
+                  <Text
+                    style={[
+                      styles.filterTabText,
+                      isKn && { fontFamily: Theme.fonts.kannada, fontSize: 11.5, lineHeight: 19 },
+                      active && styles.filterTabTextActive,
+                    ]}
+                  >
                     {tab.label}
                   </Text>
                 </Pressable>
               );
             })}
-          </ScrollView>
+          </View>
         </View>
 
         {loading ? (
@@ -647,7 +730,9 @@ export default function HomeScreen() {
         <View style={styles.destHeaderRow}>
           <View>
             <Text style={styles.tourEyebrowLeft}>{t.home.destinationsSection.badge}</Text>
-            <Text style={styles.featuredHeading}>{t.home.destinationsSection.title}</Text>
+            <Text style={[styles.featuredHeading, isKn && { fontFamily: Theme.fonts.kannada, fontSize: isTablet ? 21 : 17.5, lineHeight: isTablet ? 31 : 26 }]}>
+              {t.home.destinationsSection.title}
+            </Text>
           </View>
           <Pressable onPress={() => router.push("/(tabs)/explore")} style={styles.viewAllLink}>
             <Text style={styles.viewAllLinkText}>View All</Text>
@@ -655,89 +740,200 @@ export default function HomeScreen() {
           </Pressable>
         </View>
 
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.destTrack}
-        >
-          {POPULAR_DEST_VISUALS.map((item) => {
-            const matched = destinations.find((d) => d.slug === item.slug);
-            return (
-              <Pressable
-                key={item.slug}
-                onPress={() =>
-                  router.push({ pathname: "/destination/[slug]", params: { slug: item.slug } })
-                }
-                style={styles.destCard}
-              >
-                <Image source={{ uri: item.image }} style={StyleSheet.absoluteFill} />
-                <LinearGradient
-                  colors={["rgba(0,0,0,0.12)", "rgba(0,0,0,0.25)", "rgba(10,27,20,0.92)"]}
-                  style={StyleSheet.absoluteFill}
-                />
-                <View style={styles.destTopRow}>
-                  <View style={styles.destBadge}>
-                    <Text style={styles.destBadgeText}>{item.badge}</Text>
-                  </View>
-                  {matched && (
-                    <View style={styles.destCount}>
-                      <Text style={styles.destCountText}>{matched.propertiesCount} stays</Text>
+        {isDesktop ? (
+          <View style={styles.destGridDesktop}>
+            {POPULAR_DEST_VISUALS.map((item) => {
+              const matched = destinations.find((d) => d.slug === item.slug);
+              return (
+                <AnimatedHoverCard
+                  key={item.slug}
+                  onPress={() =>
+                    router.push({ pathname: "/destination/[slug]", params: { slug: item.slug } })
+                  }
+                  style={styles.destCardDesktop}
+                  hoveredStyle={styles.destCardHovered}
+                  hoverTranslateY={-5}
+                  hoverScale={1.02}
+                >
+                  <Image source={{ uri: item.image }} style={StyleSheet.absoluteFill} />
+                  <LinearGradient
+                    colors={["rgba(0,0,0,0.12)", "rgba(0,0,0,0.28)", "rgba(10,27,20,0.92)"]}
+                    style={StyleSheet.absoluteFill}
+                  />
+                  <View style={styles.destTopRow}>
+                    <View style={styles.destBadge}>
+                      <Text style={styles.destBadgeText}>{isKn ? item.badgeKn : item.badge}</Text>
                     </View>
-                  )}
-                </View>
-                <View style={styles.destBottom}>
-                  <MapPin size={13} color={Theme.colors.mintFresh} />
-                  <Text style={styles.destName}>{item.name}</Text>
-                </View>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
+                    {matched && (
+                      <View style={styles.destCount}>
+                        <Text style={styles.destCountText}>
+                          {formatNumber(matched.propertiesCount)} {isKn ? "ತಾಣಗಳು" : "stays"}
+                        </Text>
+                      </View>
+                    )}
+                  </View>
+                  <View style={styles.destBottom}>
+                    <MapPin size={13} color={Theme.colors.mintFresh} />
+                    <Text style={styles.destName} numberOfLines={1}>
+                      {isKn ? item.nameKn : item.name}
+                    </Text>
+                  </View>
+                </AnimatedHoverCard>
+              );
+            })}
+          </View>
+        ) : (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.destTrack}
+          >
+            {POPULAR_DEST_VISUALS.map((item) => {
+              const matched = destinations.find((d) => d.slug === item.slug);
+              return (
+                <AnimatedHoverCard
+                  key={item.slug}
+                  onPress={() =>
+                    router.push({ pathname: "/destination/[slug]", params: { slug: item.slug } })
+                  }
+                  style={styles.destCard}
+                  hoveredStyle={styles.destCardHovered}
+                  hoverTranslateY={-4}
+                  hoverScale={1.02}
+                >
+                  <Image source={{ uri: item.image }} style={StyleSheet.absoluteFill} />
+                  <LinearGradient
+                    colors={["rgba(0,0,0,0.12)", "rgba(0,0,0,0.28)", "rgba(10,27,20,0.92)"]}
+                    style={StyleSheet.absoluteFill}
+                  />
+                  <View style={styles.destTopRow}>
+                    <View style={styles.destBadge}>
+                      <Text style={styles.destBadgeText}>{isKn ? item.badgeKn : item.badge}</Text>
+                    </View>
+                    {matched && (
+                      <View style={styles.destCount}>
+                        <Text style={styles.destCountText}>
+                          {formatNumber(matched.propertiesCount)} {isKn ? "ತಾಣಗಳು" : "stays"}
+                        </Text>
+                      </View>
+                    )}
+                  </View>
+                  <View style={styles.destBottom}>
+                    <MapPin size={13} color={Theme.colors.mintFresh} />
+                    <Text style={styles.destName} numberOfLines={1}>
+                      {isKn ? item.nameKn : item.name}
+                    </Text>
+                  </View>
+                </AnimatedHoverCard>
+              );
+            })}
+          </ScrollView>
+        )}
       </View>
 
       {/* 6. UNIQUE LOCAL EXPERIENCES (Dark Emerald Card) */}
       <View style={[containerStyle, styles.sectionPad]}>
         <View style={styles.expCardShell}>
           <Text style={styles.expEyebrow}>{t.home.experiencesSection.badge}</Text>
-          <Text style={styles.expHeading}>{t.home.experiencesSection.title}</Text>
+          <Text
+            style={[
+              styles.expHeading,
+              isKn && { fontFamily: Theme.fonts.kannada, fontSize: 22, lineHeight: 32 },
+            ]}
+          >
+            {t.home.experiencesSection.title}
+          </Text>
           <Text style={styles.expSub}>{t.home.experiencesSection.subtitle}</Text>
 
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.expTrack}
-          >
-            {t.home.experiencesSection.items.map((exp, idx) => (
-              <Pressable
-                key={exp.title}
-                onPress={() => router.push("/experiences")}
-                style={styles.expItemCard}
-              >
-                <View style={styles.expImgBox}>
-                  <Image
-                    source={{ uri: EXPERIENCE_IMAGES[idx % EXPERIENCE_IMAGES.length] }}
-                    style={StyleSheet.absoluteFill}
-                  />
-                  <View style={styles.expBadge}>
-                    <Text style={styles.expBadgeText}>{exp.badge}</Text>
+          {isDesktop ? (
+            <View style={styles.expGridDesktop}>
+              {t.home.experiencesSection.items.map((exp, idx) => (
+                <AnimatedHoverCard
+                  key={exp.title}
+                  onPress={() => router.push("/experiences")}
+                  style={styles.expItemCardDesktop}
+                  hoveredStyle={styles.expItemCardHovered}
+                  hoverTranslateY={-5}
+                  hoverScale={1.015}
+                >
+                  <View style={styles.expImgBox}>
+                    <Image
+                      source={{ uri: EXPERIENCE_IMAGES[idx % EXPERIENCE_IMAGES.length] }}
+                      style={StyleSheet.absoluteFill}
+                    />
+                    <View style={styles.expBadge}>
+                      <Text style={styles.expBadgeText}>{exp.badge}</Text>
+                    </View>
                   </View>
-                </View>
-                <View style={styles.expBody}>
-                  <Text style={styles.expMeta}>
-                    {exp.location} · {exp.duration}
-                  </Text>
-                  <Text style={styles.expItemTitle} numberOfLines={2}>
-                    {exp.title}
-                  </Text>
-                  <Text style={styles.expItemDesc} numberOfLines={2}>
-                    {exp.description}
-                  </Text>
-                </View>
-              </Pressable>
-            ))}
-          </ScrollView>
+                  <View style={styles.expBody}>
+                    <Text style={styles.expMeta}>
+                      {exp.location} · {exp.duration}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.expItemTitle,
+                        isKn && { fontFamily: Theme.fonts.kannada, fontSize: 15, lineHeight: 22 },
+                      ]}
+                      numberOfLines={2}
+                    >
+                      {exp.title}
+                    </Text>
+                    <Text style={styles.expItemDesc} numberOfLines={2}>
+                      {exp.description}
+                    </Text>
+                  </View>
+                </AnimatedHoverCard>
+              ))}
+            </View>
+          ) : (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.expTrack}
+            >
+              {t.home.experiencesSection.items.map((exp, idx) => (
+                <AnimatedHoverCard
+                  key={exp.title}
+                  onPress={() => router.push("/experiences")}
+                  style={styles.expItemCard}
+                  hoveredStyle={styles.expItemCardHovered}
+                  hoverTranslateY={-4}
+                  hoverScale={1.015}
+                >
+                  <View style={styles.expImgBox}>
+                    <Image
+                      source={{ uri: EXPERIENCE_IMAGES[idx % EXPERIENCE_IMAGES.length] }}
+                      style={StyleSheet.absoluteFill}
+                    />
+                    <View style={styles.expBadge}>
+                      <Text style={styles.expBadgeText}>{exp.badge}</Text>
+                    </View>
+                  </View>
+                  <View style={styles.expBody}>
+                    <Text style={styles.expMeta}>
+                      {exp.location} · {exp.duration}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.expItemTitle,
+                        isKn && { fontFamily: Theme.fonts.kannada, fontSize: 15, lineHeight: 22 },
+                      ]}
+                      numberOfLines={2}
+                    >
+                      {exp.title}
+                    </Text>
+                    <Text style={styles.expItemDesc} numberOfLines={2}>
+                      {exp.description}
+                    </Text>
+                  </View>
+                </AnimatedHoverCard>
+              ))}
+            </ScrollView>
+          )}
         </View>
       </View>
+
+      <Footer />
     </ScrollView>
   );
 }
@@ -901,6 +1097,17 @@ const styles = StyleSheet.create({
     lineHeight: 58,
     letterSpacing: -0.6,
   },
+  heroLine1KnDesktop: {
+    fontFamily: Theme.fonts.kannada,
+    fontSize: 32,
+    lineHeight: 46,
+    letterSpacing: 0,
+  },
+  heroLine1KnMobile: {
+    fontFamily: Theme.fonts.kannada,
+    fontSize: 17,
+    lineHeight: 26,
+  },
   heroLine2: {
     fontFamily: Theme.fonts.serif,
     fontStyle: "italic",
@@ -916,6 +1123,20 @@ const styles = StyleSheet.create({
     lineHeight: 56,
     marginBottom: 14,
   },
+  heroLine2KnDesktop: {
+    fontFamily: Theme.fonts.kannada,
+    fontStyle: "normal",
+    fontSize: 30,
+    lineHeight: 44,
+    marginBottom: 12,
+  },
+  heroLine2KnMobile: {
+    fontFamily: Theme.fonts.kannada,
+    fontStyle: "normal",
+    fontSize: 17,
+    lineHeight: 25,
+    marginBottom: 6,
+  },
   heroSub: {
     fontSize: 13,
     lineHeight: 19,
@@ -928,6 +1149,14 @@ const styles = StyleSheet.create({
     fontSize: 11.5,
     lineHeight: 16,
     marginBottom: 12,
+  },
+  heroSubKnDesktop: {
+    fontSize: 12,
+    lineHeight: 20,
+  },
+  heroSubKnMobile: {
+    fontSize: 10.5,
+    lineHeight: 16,
   },
   heroCtas: {
     flexDirection: "row",
@@ -1252,8 +1481,6 @@ const styles = StyleSheet.create({
     height: 278,
     borderRadius: 26,
     overflow: "hidden",
-    padding: 16,
-    justifyContent: "space-between",
     backgroundColor: Theme.colors.forestDark,
     borderWidth: 1,
     borderColor: "rgba(255,255,255,0.2)",
@@ -1261,6 +1488,17 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.18,
     shadowRadius: 14,
     elevation: 5,
+  },
+  tourCardInner: {
+    flex: 1,
+    padding: 16,
+    justifyContent: "space-between",
+  },
+  tourCardHovered: {
+    borderColor: Theme.colors.mintFresh,
+    shadowOpacity: 0.32,
+    shadowRadius: 22,
+    elevation: 10,
   },
   tourCardMobile: {
     width: 170,
@@ -1366,16 +1604,21 @@ const styles = StyleSheet.create({
   },
   featuredHeaderRowWide: {
     flexDirection: "row",
+    flexWrap: "wrap",
     justifyContent: "space-between",
     alignItems: "center",
+    gap: 12,
   },
   featuredHeading: {
     fontFamily: Theme.fonts.serif,
     fontSize: 28,
     fontWeight: "700",
     color: Theme.colors.charcoal,
+    flexShrink: 1,
   },
-  filterTabsRow: {
+  filterTabsWrap: {
+    flexDirection: "row",
+    flexWrap: "wrap",
     gap: 8,
   },
   filterTab: {
@@ -1450,6 +1693,10 @@ const styles = StyleSheet.create({
   destTrack: {
     gap: 14,
   },
+  destGridDesktop: {
+    flexDirection: "row",
+    gap: 14,
+  },
   destCard: {
     width: 230,
     height: 168,
@@ -1458,6 +1705,21 @@ const styles = StyleSheet.create({
     padding: 12,
     justifyContent: "space-between",
     backgroundColor: Theme.colors.forestDark,
+  },
+  destCardDesktop: {
+    flex: 1,
+    height: 184,
+    borderRadius: 22,
+    overflow: "hidden",
+    padding: 13,
+    justifyContent: "space-between",
+    backgroundColor: Theme.colors.forestDark,
+  },
+  destCardHovered: {
+    shadowColor: "#0E241A",
+    shadowOpacity: 0.25,
+    shadowRadius: 18,
+    elevation: 6,
   },
   destTopRow: {
     flexDirection: "row",
@@ -1524,6 +1786,10 @@ const styles = StyleSheet.create({
   expTrack: {
     gap: 14,
   },
+  expGridDesktop: {
+    flexDirection: "row",
+    gap: 14,
+  },
   expItemCard: {
     width: 260,
     backgroundColor: Theme.colors.forestMidnight,
@@ -1531,6 +1797,17 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     borderWidth: 1,
     borderColor: "rgba(255,255,255,0.12)",
+  },
+  expItemCardDesktop: {
+    flex: 1,
+    backgroundColor: Theme.colors.forestMidnight,
+    borderRadius: 20,
+    overflow: "hidden",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.12)",
+  },
+  expItemCardHovered: {
+    borderColor: Theme.colors.mintFresh,
   },
   expImgBox: {
     height: 150,

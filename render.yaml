@@ -26,4 +26,8 @@ services:
         sync: false
       - key: GOOGLE_REDIRECT_URI
         value: https://aavora.onrender.com/api/v1/auth/google/callback
+      - key: Razorpay__KeyId
+        value: rzp_live_Tng3rrjcSfesuW
+      - key: Razorpay__KeySecret
+        sync: false
 

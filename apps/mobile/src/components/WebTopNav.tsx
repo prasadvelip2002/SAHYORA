@@ -28,7 +28,7 @@ export function WebTopNav() {
             <Leaf size={17} color={Theme.colors.mintFresh} />
           </View>
           <View>
-            <Text style={styles.brandName}>S A H Y O R A</Text>
+            <Text style={styles.brandName}>K A R A V A L I G O</Text>
             <Text style={styles.brandTag}>SANCTUARIES OF THE WESTERN GHATS</Text>
           </View>
         </Pressable>
@@ -39,7 +39,7 @@ export function WebTopNav() {
             onPress={() => router.push("/(tabs)/explore")}
             style={[styles.navLink, isExplore && styles.navLinkActive]}
           >
-            <Text style={[styles.navLinkText, isExplore && styles.navLinkTextActive]}>
+            <Text style={[styles.navLinkText, isKn && styles.navLinkTextKn, isExplore && styles.navLinkTextActive]}>
               {isKn ? "ವಾಸ್ತವ್ಯಗಳು" : "Explore Stays"}
             </Text>
           </Pressable>
@@ -47,7 +47,7 @@ export function WebTopNav() {
             onPress={() => router.push("/activities")}
             style={[styles.navLink, isActivities && styles.navLinkActive]}
           >
-            <Text style={[styles.navLinkText, isActivities && styles.navLinkTextActive]}>
+            <Text style={[styles.navLinkText, isKn && styles.navLinkTextKn, isActivities && styles.navLinkTextActive]}>
               {isKn ? "ಚಟುವಟಿಕೆಗಳು" : "Activities"}
             </Text>
           </Pressable>
@@ -55,7 +55,7 @@ export function WebTopNav() {
             onPress={() => router.push("/experiences")}
             style={[styles.navLink, isExperiences && styles.navLinkActive]}
           >
-            <Text style={[styles.navLinkText, isExperiences && styles.navLinkTextActive]}>
+            <Text style={[styles.navLinkText, isKn && styles.navLinkTextKn, isExperiences && styles.navLinkTextActive]}>
               {isKn ? "ಅನುಭವಗಳು" : "Experiences"}
             </Text>
           </Pressable>
@@ -65,7 +65,7 @@ export function WebTopNav() {
             }
             style={[styles.navLink, isDestination && styles.navLinkActive]}
           >
-            <Text style={[styles.navLinkText, isDestination && styles.navLinkTextActive]}>
+            <Text style={[styles.navLinkText, isKn && styles.navLinkTextKn, isDestination && styles.navLinkTextActive]}>
               {isKn ? "ತಾಣಗಳು" : "Destinations"}
             </Text>
           </Pressable>
@@ -73,7 +73,7 @@ export function WebTopNav() {
             onPress={() => router.push("/(tabs)/trips")}
             style={[styles.navLink, isTrips && styles.navLinkActive]}
           >
-            <Text style={[styles.navLinkText, isTrips && styles.navLinkTextActive]}>
+            <Text style={[styles.navLinkText, isKn && styles.navLinkTextKn, isTrips && styles.navLinkTextActive]}>
               {isKn ? "ಪ್ರವಾಸಗಳು" : "My Trips"}
             </Text>
           </Pressable>
@@ -92,7 +92,7 @@ export function WebTopNav() {
               onPress={() => setLanguage("kn")}
               style={[styles.langBtn, isKn && styles.langBtnActive]}
             >
-              <Text style={[styles.langText, isKn && styles.langTextActive]}>ಕನ್ನಡ</Text>
+              <Text style={[styles.langText, styles.langTextKn, isKn && styles.langTextActive]}>ಕನ್ನಡ</Text>
             </Pressable>
           </View>
 
@@ -114,7 +114,7 @@ export function WebTopNav() {
             </Pressable>
           ) : (
             <Pressable onPress={() => router.push("/auth")} style={styles.ctaPill}>
-              <Text style={styles.ctaText}>{isKn ? "ಸೈನ್ ಇನ್" : "Sign In"}</Text>
+              <Text style={[styles.ctaText, isKn && styles.ctaTextKn]}>{isKn ? "ಸೈನ್ ಇನ್" : "Sign In"}</Text>
             </Pressable>
           )}
         </View>
@@ -183,16 +183,24 @@ const styles = StyleSheet.create({
   },
   navLink: {
     paddingHorizontal: 12,
-    paddingVertical: 5,
+    paddingVertical: 7,
     borderRadius: 999,
+    justifyContent: "center",
   },
   navLinkActive: {
     backgroundColor: Theme.colors.forestDeep,
   },
   navLinkText: {
     fontSize: 13,
+    lineHeight: 18,
     fontWeight: "600",
     color: Theme.colors.charcoal,
+  },
+  navLinkTextKn: {
+    fontFamily: Theme.fonts.kannada,
+    fontSize: 12,
+    lineHeight: 20,
+    paddingTop: 1,
   },
   navLinkTextActive: {
     color: Theme.colors.white,
@@ -213,16 +221,23 @@ const styles = StyleSheet.create({
   },
   langBtn: {
     paddingHorizontal: 9,
-    paddingVertical: 4,
+    paddingVertical: 5,
     borderRadius: 999,
+    justifyContent: "center",
   },
   langBtnActive: {
     backgroundColor: Theme.colors.forestDeep,
   },
   langText: {
     fontSize: 11,
+    lineHeight: 16,
     fontWeight: "700",
     color: Theme.colors.charcoal,
+  },
+  langTextKn: {
+    fontFamily: Theme.fonts.kannada,
+    fontSize: 11,
+    lineHeight: 18,
   },
   langTextActive: {
     color: Theme.colors.white,
@@ -245,7 +260,13 @@ const styles = StyleSheet.create({
   },
   ctaText: {
     fontSize: 12.5,
+    lineHeight: 18,
     fontWeight: "700",
     color: Theme.colors.white,
+  },
+  ctaTextKn: {
+    fontFamily: Theme.fonts.kannada,
+    fontSize: 12,
+    lineHeight: 20,
   },
 });

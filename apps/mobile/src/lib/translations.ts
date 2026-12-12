@@ -915,7 +915,7 @@ export const translations: Record<Language, Translations> = {
       },
     },
     auth: {
-      welcomeBack: "Welcome back to SAHYORA",
+      welcomeBack: "Welcome back to KaravaliGo",
       joinAavora: "Sign Up for AAVORA",
       signInSubtitle: "Sign in to track your stays, enquiries, and host portal.",
       joinSubtitle: "Create an account to book and manage stays across Karnataka.",
@@ -938,7 +938,7 @@ export const translations: Record<Language, Translations> = {
       continueWithGoogle: "Continue with Google",
       signingInWithGoogle: "Connecting to Google...",
       googleSubtitle: "Welcome to Karnataka's Western Ghats eco-stay sanctuary",
-      googleHelper: "Use your Google account to sign in or create your SAHYORA traveler profile automatically.",
+      googleHelper: "Use your Google account to sign in or create your KaravaliGo traveler profile automatically.",
     },
     explorePage: {
       badge: "Curated Western Ghats & Karnataka Sanctuaries",
@@ -1546,7 +1546,7 @@ export const translations: Record<Language, Translations> = {
       },
     },
     auth: {
-      welcomeBack: "ಸಹ್ಯೋರಾಗೆ ಮರಳಿ ಸುಸ್ವಾಗತ",
+      welcomeBack: "ಕರಾವಳಿಗೋಗೆ ಮರಳಿ ಸುಸ್ವಾಗತ",
       joinAavora: "ಆವೋರಾಗೆ ಸೇರಿ",
       signInSubtitle: "ನಿಮ್ಮ ವಾಸ್ತವ್ಯಗಳು, ವಿಚಾರಣೆಗಳು ಮತ್ತು ಬುಕಿಂಗ್‌ಗಳನ್ನು ನೋಡಲು ಸೈನ್ ಇನ್ ಮಾಡಿ.",
       joinSubtitle: "ಕರ್ನಾಟಕದಾದ್ಯಂತ ವಾಸ್ತವ್ಯಗಳನ್ನು ಕಾಯ್ದಿರಿಸಲು ಮತ್ತು ನಿರ್ವಹಿಸಲು ಖಾತೆ ರಚಿಸಿ.",
@@ -1569,7 +1569,7 @@ export const translations: Record<Language, Translations> = {
       continueWithGoogle: "Google ಮೂಲಕ ಮುಂದುವರಿಸಿ",
       signingInWithGoogle: "Google ಗೆ ಸಂಪರ್ಕಿಸಲಾಗುತ್ತಿದೆ...",
       googleSubtitle: "ಕರ್ನಾಟಕದ ಪಶ್ಚಿಮ ಘಟ್ಟಗಳ ಇಕೋ-ವಾಸ್ತವ್ಯಕ್ಕೆ ಸುಸ್ವಾಗತ",
-      googleHelper: "ನಿಮ್ಮ SAHYORA ಪ್ರವಾಸಿ ಖಾತೆಗೆ ಸೈನ್ ಇನ್ ಆಗಲು ಅಥವಾ ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಖಾತೆ ತೆರೆಯಲು ನಿಮ್ಮ Google ಖಾತೆಯನ್ನು ಬಳಸಿ.",
+      googleHelper: "ನಿಮ್ಮ KaravaliGo ಪ್ರವಾಸಿ ಖಾತೆಗೆ ಸೈನ್ ಇನ್ ಆಗಲು ಅಥವಾ ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಖಾತೆ ತೆರೆಯಲು ನಿಮ್ಮ Google ಖಾತೆಯನ್ನು ಬಳಸಿ.",
     },
     explorePage: {
       badge: "ಪಶ್ಚಿಮ ಘಟ್ಟಗಳು & ಕರ್ನಾಟಕದ ಆಯ್ದ ತಾಣಗಳು",

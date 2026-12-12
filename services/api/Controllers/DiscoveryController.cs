@@ -143,7 +143,7 @@ public class DiscoveryController : ControllerBase
         };
 
         int page = Math.Max(1, query.Page);
-        int pageSize = Math.Clamp(query.PageSize, 1, 50);
+        int pageSize = Math.Clamp(query.PageSize, 1, 100);
 
         var properties = await baseQuery
             .Skip((page - 1) * pageSize)
@@ -178,7 +178,16 @@ public class DiscoveryController : ControllerBase
                 avgRating,
                 approvedReviews.Count,
                 p.IsInstantBookable,
-                amenities
+                amenities,
+                p.Status,
+                p.IsPublished,
+                p.OfficialWebsiteUrl,
+                p.Latitude,
+                p.Longitude,
+                p.ContactPhone,
+                p.GooglePlaceId,
+                p.GoogleMapsUri,
+                false
             );
         }).ToList();
 
@@ -260,7 +269,12 @@ public class DiscoveryController : ControllerBase
             unitDtos,
             reviewDtos,
             avgRating,
-            approvedReviews.Count
+            approvedReviews.Count,
+            property.OfficialWebsiteUrl,
+            property.ContactPhone,
+            property.GooglePlaceId,
+            property.GoogleMapsUri,
+            property.GoogleAttributionRequired
         ));
     }
 }

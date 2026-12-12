@@ -54,6 +54,10 @@ builder.Services.AddHttpClient();
 builder.Services.AddScoped<IJwtService, JwtService>();
 builder.Services.AddScoped<INotificationService, NotificationService>();
 builder.Services.AddScoped<IPaymentService, DevelopmentPaymentService>();
+builder.Services.AddScoped<IRazorpayService, RazorpayService>();
+builder.Services.AddScoped<IPropertyImportService, PropertyImportService>();
+builder.Services.AddScoped<IIcalSyncService, IcalSyncService>();
+builder.Services.AddHostedService<IcalBackgroundSyncService>();
 builder.Services.AddScoped<IBookingEngine, BookingEngine>();
 
 // 3. JWT Authentication
@@ -153,6 +157,7 @@ using (var scope = app.Services.CreateScope())
     {
         logger.LogInformation("Ensuring AAVORA database schema is created...");
         await db.Database.EnsureCreatedAsync();
+        await EnsureKaravaliGoSchemaAsync(db);
     }
     catch (Exception ex)
     {
@@ -216,6 +221,51 @@ app.Run();
 // Make Program public for xUnit WebApplicationFactory in integration tests
 public partial class Program
 {
+    public static async Task EnsureKaravaliGoSchemaAsync(AavoraDbContext db)
+    {
+        var statements = new[]
+        {
+            @"ALTER TABLE ""Properties"" ADD COLUMN IF NOT EXISTS ""OfficialWebsiteUrl"" text NULL;",
+            @"ALTER TABLE ""Properties"" ADD COLUMN IF NOT EXISTS ""ContactPhone"" text NULL;",
+            @"ALTER TABLE ""Properties"" ADD COLUMN IF NOT EXISTS ""GooglePlaceId"" text NULL;",
+            @"ALTER TABLE ""Properties"" ADD COLUMN IF NOT EXISTS ""GoogleMapsUri"" text NULL;",
+            @"ALTER TABLE ""Properties"" ADD COLUMN IF NOT EXISTS ""GoogleAttributionRequired"" boolean NOT NULL DEFAULT false;",
+            @"ALTER TABLE ""Properties"" ADD COLUMN IF NOT EXISTS ""LastMetadataSyncUtc"" timestamp with time zone NULL;",
+            @"ALTER TABLE ""AvailabilityBlocks"" ADD COLUMN IF NOT EXISTS ""Source"" text NOT NULL DEFAULT 'Manual';",
+            @"ALTER TABLE ""AvailabilityBlocks"" ADD COLUMN IF NOT EXISTS ""SourceFeedId"" uuid NULL;",
+            @"ALTER TABLE ""AvailabilityBlocks"" ADD COLUMN IF NOT EXISTS ""ExternalEventUid"" text NULL;",
+            @"ALTER TABLE ""AvailabilityBlocks"" ADD COLUMN IF NOT EXISTS ""CreatedAtUtc"" timestamp with time zone NOT NULL DEFAULT now();",
+            @"CREATE TABLE IF NOT EXISTS ""ExternalCalendarFeeds"" (
+                ""Id"" uuid PRIMARY KEY,
+                ""AccommodationUnitId"" uuid NOT NULL REFERENCES ""AccommodationUnits""(""Id"") ON DELETE CASCADE,
+                ""ProviderName"" text NOT NULL,
+                ""FeedUrl"" text NOT NULL,
+                ""IsActive"" boolean NOT NULL DEFAULT true,
+                ""Status"" text NOT NULL DEFAULT 'Connected',
+                ""LastSyncedAtUtc"" timestamp with time zone NULL,
+                ""LastSyncError"" text NULL,
+                ""LastConflictNote"" text NULL,
+                ""EventsSyncedCount"" integer NOT NULL DEFAULT 0,
+                ""CreatedAtUtc"" timestamp with time zone NOT NULL DEFAULT now(),
+                ""UpdatedAtUtc"" timestamp with time zone NULL
+            );",
+            @"CREATE INDEX IF NOT EXISTS ""IX_AvailabilityBlocks_SourceFeedId_ExternalEventUid"" ON ""AvailabilityBlocks"" (""SourceFeedId"", ""ExternalEventUid"");",
+            @"CREATE TABLE IF NOT EXISTS ""UploadedMedia"" (
+                ""Id"" uuid PRIMARY KEY,
+                ""UploadedByUserId"" uuid NULL,
+                ""FileName"" text NOT NULL DEFAULT '',
+                ""ContentType"" text NOT NULL DEFAULT 'image/jpeg',
+                ""Data"" bytea NOT NULL,
+                ""CreatedAtUtc"" timestamp with time zone NOT NULL DEFAULT now()
+            );"
+        };
+
+        foreach (var sql in statements)
+        {
+            await db.Database.ExecuteSqlRawAsync(sql);
+        }
+    }
+
     public static string NormalizeConnectionString(string? rawConn)
     {
         if (string.IsNullOrWhiteSpace(rawConn)) return "";

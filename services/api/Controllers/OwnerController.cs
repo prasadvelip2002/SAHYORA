@@ -1,15 +1,18 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Security.Claims;
 using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Aavora.Api.Data;
 using Aavora.Api.Domain;
 using Aavora.Api.DTOs;
+using Aavora.Api.Services;
 
 namespace Aavora.Api.Controllers;
 
@@ -19,10 +22,17 @@ namespace Aavora.Api.Controllers;
 public class OwnerController : ControllerBase
 {
     private readonly AavoraDbContext _db;
+    private readonly IPropertyImportService _importService;
+    private readonly IIcalSyncService _icalSyncService;
 
-    public OwnerController(AavoraDbContext db)
+    public OwnerController(
+        AavoraDbContext db,
+        IPropertyImportService importService,
+        IIcalSyncService icalSyncService)
     {
         _db = db;
+        _importService = importService;
+        _icalSyncService = icalSyncService;
     }
 
     private async Task<List<Guid>> GetUserOrgIdsAsync(Guid userId)
@@ -123,11 +133,145 @@ public class OwnerController : ControllerBase
                 avgRating,
                 approvedReviews.Count,
                 p.IsInstantBookable,
-                amenities
+                amenities,
+                p.Status,
+                p.IsPublished,
+                p.OfficialWebsiteUrl,
+                p.Latitude,
+                p.Longitude,
+                p.ContactPhone,
+                p.GooglePlaceId,
+                p.GoogleMapsUri,
+                p.GoogleAttributionRequired
             );
         }).ToList();
 
         return Ok(dtos);
+    }
+
+    [HttpGet("properties/{id:guid}")]
+    public async Task<ActionResult> GetOwnerPropertyDetail(Guid id)
+    {
+        var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+        if (!Guid.TryParse(userIdStr, out var userId)) return Unauthorized();
+
+        var orgIds = await GetUserOrgIdsAsync(userId);
+        var p = await _db.Properties
+            .Include(x => x.Images)
+            .FirstOrDefaultAsync(x => x.Id == id && orgIds.Contains(x.OrganizationId));
+
+        if (p == null) return NotFound(new { message = "Property not found or unauthorized." });
+
+        var amenities = JsonSerializer.Deserialize<List<string>>(p.AmenitiesJson) ?? new List<string>();
+        var imageUrls = p.Images
+            .OrderByDescending(i => i.IsPrimary)
+            .ThenBy(i => i.DisplayOrder)
+            .Select(i => i.ImageUrl)
+            .ToList();
+
+        return Ok(new
+        {
+            id = p.Id,
+            destinationId = p.DestinationId,
+            categoryId = p.CategoryId,
+            name = p.Name,
+            slug = p.Slug,
+            tagline = p.Tagline ?? string.Empty,
+            description = p.Description,
+            addressLine = p.AddressLine,
+            latitude = p.Latitude,
+            longitude = p.Longitude,
+            checkInTime = p.CheckInTime,
+            checkOutTime = p.CheckOutTime,
+            houseRules = p.HouseRules,
+            cancellationPolicy = p.CancellationPolicy,
+            isInstantBookable = p.IsInstantBookable,
+            amenities,
+            imageUrls,
+            officialWebsiteUrl = p.OfficialWebsiteUrl ?? string.Empty,
+            contactPhone = p.ContactPhone ?? string.Empty,
+            googleMapsUri = p.GoogleMapsUri ?? string.Empty,
+            status = p.Status,
+            isPublished = p.IsPublished
+        });
+    }
+
+    [HttpPost("uploads/image")]
+    [RequestSizeLimit(3_500_000)]
+    public async Task<ActionResult> UploadOwnerImage(IFormFile file)
+    {
+        var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+        if (!Guid.TryParse(userIdStr, out var userId)) return Unauthorized();
+
+        if (file == null || file.Length == 0)
+            return BadRequest(new { message = "Please select an image file to upload." });
+
+        if (file.Length > 3 * 1024 * 1024)
+            return BadRequest(new { message = "Image exceeds 3 MB limit. Please upload a compressed JPG/PNG/WebP image." });
+
+        var allowed = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "image/jpeg",
+            "image/jpg",
+            "image/png",
+            "image/webp"
+        };
+
+        var contentType = (file.ContentType ?? "image/jpeg").Trim();
+        if (!allowed.Contains(contentType))
+            return BadRequest(new { message = "Only JPG, PNG, and WebP photos are supported." });
+
+        using var ms = new MemoryStream();
+        await file.CopyToAsync(ms);
+
+        var media = new UploadedMedia
+        {
+            Id = Guid.NewGuid(),
+            UploadedByUserId = userId,
+            FileName = Path.GetFileName(file.FileName ?? "resort-photo.jpg"),
+            ContentType = contentType == "image/jpg" ? "image/jpeg" : contentType,
+            Data = ms.ToArray(),
+            CreatedAtUtc = DateTime.UtcNow
+        };
+
+        await _db.UploadedMedia.AddAsync(media);
+        await _db.SaveChangesAsync();
+
+        var forwardedProto = Request.Headers["X-Forwarded-Proto"].FirstOrDefault();
+        var scheme = string.Equals(forwardedProto, "https", StringComparison.OrdinalIgnoreCase) || Request.IsHttps
+            ? "https"
+            : Request.Scheme;
+        var imageUrl = $"{scheme}://{Request.Host}/api/v1/media/{media.Id}";
+
+        return Ok(new { id = media.Id, imageUrl });
+    }
+
+    [AllowAnonymous]
+    [HttpGet("/api/v1/media/{id:guid}")]
+    public async Task<IActionResult> GetUploadedMedia(Guid id)
+    {
+        var media = await _db.UploadedMedia.AsNoTracking().FirstOrDefaultAsync(m => m.Id == id);
+        if (media == null || media.Data.Length == 0) return NotFound();
+
+        Response.Headers.CacheControl = "public, max-age=31536000";
+        return File(media.Data, media.ContentType);
+    }
+
+    [HttpPost("properties/import-preview")]
+    public async Task<ActionResult<ImportedPropertyDraftDto>> ImportPropertyPreview([FromBody] ImportPropertyPreviewRequest req)
+    {
+        if (!req.OwnerAuthorized)
+        {
+            return BadRequest(new { message = "Please confirm you are authorized by the property owner to import these details." });
+        }
+
+        if (string.IsNullOrWhiteSpace(req.GoogleMapsUrl) && string.IsNullOrWhiteSpace(req.WebsiteUrl))
+        {
+            return BadRequest(new { message = "Provide a Google Maps link or Official Website URL to import." });
+        }
+
+        var draft = await _importService.ImportPreviewAsync(req);
+        return Ok(draft);
     }
 
     [HttpPost("properties")]
@@ -176,9 +320,17 @@ public class OwnerController : ControllerBase
             HouseRules = req.HouseRules ?? "Respect nature, quiet hours after 10 PM.",
             CancellationPolicy = req.CancellationPolicy ?? "Free cancellation up to 48 hours before check-in.",
             IsInstantBookable = req.IsInstantBookable,
-            Status = "Approved", // Auto-approved for seed orgs, or UnderReview for live
-            IsPublished = true,
+            Status = req.PublishImmediately ? "Approved" : "Draft",
+            IsPublished = req.PublishImmediately,
             AmenitiesJson = JsonSerializer.Serialize(req.Amenities ?? new List<string>()),
+            OfficialWebsiteUrl = string.IsNullOrWhiteSpace(req.OfficialWebsiteUrl) ? null : req.OfficialWebsiteUrl.Trim(),
+            ContactPhone = string.IsNullOrWhiteSpace(req.ContactPhone) ? null : req.ContactPhone.Trim(),
+            GooglePlaceId = string.IsNullOrWhiteSpace(req.GooglePlaceId) ? null : req.GooglePlaceId.Trim(),
+            GoogleMapsUri = string.IsNullOrWhiteSpace(req.GoogleMapsUri) ? null : req.GoogleMapsUri.Trim(),
+            GoogleAttributionRequired = false,
+            LastMetadataSyncUtc = (!string.IsNullOrWhiteSpace(req.GooglePlaceId) || !string.IsNullOrWhiteSpace(req.OfficialWebsiteUrl))
+                ? DateTime.UtcNow
+                : null,
             CreatedAtUtc = DateTime.UtcNow
         };
 
@@ -196,23 +348,99 @@ public class OwnerController : ControllerBase
                 });
             }
         }
-        else
-        {
-            // Default quality placeholder
-            property.Images.Add(new PropertyImage
-            {
-                Id = Guid.NewGuid(),
-                PropertyId = property.Id,
-                ImageUrl = "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1200&q=80",
-                IsPrimary = true,
-                DisplayOrder = 1
-            });
-        }
 
         await _db.Properties.AddAsync(property);
         await _db.SaveChangesAsync();
 
-        return CreatedAtAction("GetOwnerProperties", new { id = property.Id }, new { id = property.Id, slug = property.Slug });
+        return CreatedAtAction("GetOwnerProperties", new { id = property.Id }, new
+        {
+            id = property.Id,
+            slug = property.Slug,
+            status = property.Status,
+            isPublished = property.IsPublished
+        });
+    }
+
+    [HttpPut("properties/{id}")]
+    public async Task<ActionResult> UpdateProperty(Guid id, [FromBody] UpsertPropertyRequest req)
+    {
+        var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+        if (!Guid.TryParse(userIdStr, out var userId)) return Unauthorized();
+
+        var orgIds = await GetUserOrgIdsAsync(userId);
+        var property = await _db.Properties
+            .Include(p => p.Images)
+            .FirstOrDefaultAsync(p => p.Id == id && orgIds.Contains(p.OrganizationId));
+
+        if (property == null)
+        {
+            return NotFound(new { message = "Property not found or unauthorized." });
+        }
+
+        if (req.DestinationId.HasValue && await _db.Destinations.AnyAsync(d => d.Id == req.DestinationId.Value))
+            property.DestinationId = req.DestinationId.Value;
+        if (req.CategoryId.HasValue && await _db.Categories.AnyAsync(c => c.Id == req.CategoryId.Value))
+            property.CategoryId = req.CategoryId.Value;
+
+        property.Name = req.Name.Trim();
+        property.Tagline = req.Tagline?.Trim();
+        property.Description = req.Description.Trim();
+        property.AddressLine = req.AddressLine.Trim();
+        if (req.Latitude != 0) property.Latitude = req.Latitude;
+        if (req.Longitude != 0) property.Longitude = req.Longitude;
+        property.IsInstantBookable = req.IsInstantBookable;
+        property.AmenitiesJson = JsonSerializer.Serialize(req.Amenities ?? new List<string>());
+        property.OfficialWebsiteUrl = string.IsNullOrWhiteSpace(req.OfficialWebsiteUrl) ? null : req.OfficialWebsiteUrl.Trim();
+        property.ContactPhone = string.IsNullOrWhiteSpace(req.ContactPhone) ? null : req.ContactPhone.Trim();
+        if (!string.IsNullOrWhiteSpace(req.CheckInTime)) property.CheckInTime = req.CheckInTime.Trim();
+        if (!string.IsNullOrWhiteSpace(req.CheckOutTime)) property.CheckOutTime = req.CheckOutTime.Trim();
+        if (!string.IsNullOrWhiteSpace(req.HouseRules)) property.HouseRules = req.HouseRules.Trim();
+        if (!string.IsNullOrWhiteSpace(req.CancellationPolicy)) property.CancellationPolicy = req.CancellationPolicy.Trim();
+        property.GooglePlaceId = string.IsNullOrWhiteSpace(req.GooglePlaceId) ? property.GooglePlaceId : req.GooglePlaceId.Trim();
+        property.GoogleMapsUri = string.IsNullOrWhiteSpace(req.GoogleMapsUri) ? property.GoogleMapsUri : req.GoogleMapsUri.Trim();
+        property.GoogleAttributionRequired = false;
+        property.Status = req.PublishImmediately ? "Approved" : "Draft";
+        property.IsPublished = req.PublishImmediately;
+        property.UpdatedAtUtc = DateTime.UtcNow;
+
+        if (req.ImageUrls != null)
+        {
+            _db.PropertyImages.RemoveRange(property.Images);
+            for (int i = 0; i < req.ImageUrls.Count; i++)
+            {
+                await _db.PropertyImages.AddAsync(new PropertyImage
+                {
+                    Id = Guid.NewGuid(),
+                    PropertyId = property.Id,
+                    ImageUrl = req.ImageUrls[i],
+                    IsPrimary = i == 0,
+                    DisplayOrder = i + 1
+                });
+            }
+        }
+
+        await _db.SaveChangesAsync();
+        return Ok(new { id = property.Id, slug = property.Slug, status = property.Status, isPublished = property.IsPublished });
+    }
+
+    [HttpPost("properties/{id}/publish")]
+    public async Task<ActionResult> PublishProperty(Guid id)
+    {
+        var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+        if (!Guid.TryParse(userIdStr, out var userId)) return Unauthorized();
+
+        var orgIds = await GetUserOrgIdsAsync(userId);
+        var property = await _db.Properties
+            .FirstOrDefaultAsync(p => p.Id == id && orgIds.Contains(p.OrganizationId));
+
+        if (property == null) return NotFound(new { message = "Property not found or unauthorized." });
+
+        property.Status = "Approved";
+        property.IsPublished = true;
+        property.UpdatedAtUtc = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+
+        return Ok(new { message = "Property reviewed, approved, and published!", id = property.Id, status = property.Status, isPublished = property.IsPublished });
     }
 
     [HttpPost("properties/{propertyId}/units")]
@@ -325,6 +553,114 @@ public class OwnerController : ControllerBase
         return Ok(dtos);
     }
 
+    [HttpGet("properties/{id:guid}")]
+    public async Task<ActionResult> GetOwnerPropertyDetail(Guid id)
+    {
+        var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+        if (!Guid.TryParse(userIdStr, out var userId)) return Unauthorized();
+
+        var orgIds = await GetUserOrgIdsAsync(userId);
+        var p = await _db.Properties
+            .Include(x => x.Images)
+            .FirstOrDefaultAsync(x => x.Id == id && orgIds.Contains(x.OrganizationId));
+
+        if (p == null) return NotFound(new { message = "Property not found or unauthorized." });
+
+        var amenities = JsonSerializer.Deserialize<List<string>>(p.AmenitiesJson) ?? new List<string>();
+        var imageUrls = p.Images
+            .OrderByDescending(i => i.IsPrimary)
+            .ThenBy(i => i.DisplayOrder)
+            .Select(i => i.ImageUrl)
+            .ToList();
+
+        return Ok(new
+        {
+            id = p.Id,
+            destinationId = p.DestinationId,
+            categoryId = p.CategoryId,
+            name = p.Name,
+            slug = p.Slug,
+            tagline = p.Tagline ?? string.Empty,
+            description = p.Description,
+            addressLine = p.AddressLine,
+            latitude = p.Latitude,
+            longitude = p.Longitude,
+            checkInTime = p.CheckInTime,
+            checkOutTime = p.CheckOutTime,
+            houseRules = p.HouseRules,
+            cancellationPolicy = p.CancellationPolicy,
+            isInstantBookable = p.IsInstantBookable,
+            amenities,
+            imageUrls,
+            officialWebsiteUrl = p.OfficialWebsiteUrl ?? string.Empty,
+            contactPhone = p.ContactPhone ?? string.Empty,
+            googleMapsUri = p.GoogleMapsUri ?? string.Empty,
+            status = p.Status,
+            isPublished = p.IsPublished
+        });
+    }
+
+    [HttpPost("uploads/image")]
+    [RequestSizeLimit(3_500_000)]
+    public async Task<ActionResult> UploadOwnerImage(IFormFile file)
+    {
+        var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+        if (!Guid.TryParse(userIdStr, out var userId)) return Unauthorized();
+
+        if (file == null || file.Length == 0)
+            return BadRequest(new { message = "Please select an image file to upload." });
+
+        if (file.Length > 3 * 1024 * 1024)
+            return BadRequest(new { message = "Image exceeds 3 MB limit. Please upload a compressed JPG/PNG/WebP image." });
+
+        var allowed = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "image/jpeg",
+            "image/jpg",
+            "image/png",
+            "image/webp"
+        };
+
+        var contentType = (file.ContentType ?? "image/jpeg").Trim();
+        if (!allowed.Contains(contentType))
+            return BadRequest(new { message = "Only JPG, PNG, and WebP photos are supported." });
+
+        using var ms = new MemoryStream();
+        await file.CopyToAsync(ms);
+
+        var media = new UploadedMedia
+        {
+            Id = Guid.NewGuid(),
+            UploadedByUserId = userId,
+            FileName = Path.GetFileName(file.FileName ?? "resort-photo.jpg"),
+            ContentType = contentType == "image/jpg" ? "image/jpeg" : contentType,
+            Data = ms.ToArray(),
+            CreatedAtUtc = DateTime.UtcNow
+        };
+
+        await _db.UploadedMedia.AddAsync(media);
+        await _db.SaveChangesAsync();
+
+        var forwardedProto = Request.Headers["X-Forwarded-Proto"].FirstOrDefault();
+        var scheme = string.Equals(forwardedProto, "https", StringComparison.OrdinalIgnoreCase) || Request.IsHttps
+            ? "https"
+            : Request.Scheme;
+        var imageUrl = $"{scheme}://{Request.Host}/api/v1/media/{media.Id}";
+
+        return Ok(new { id = media.Id, imageUrl });
+    }
+
+    [AllowAnonymous]
+    [HttpGet("/api/v1/media/{id:guid}")]
+    public async Task<IActionResult> GetUploadedMedia(Guid id)
+    {
+        var media = await _db.UploadedMedia.AsNoTracking().FirstOrDefaultAsync(m => m.Id == id);
+        if (media == null || media.Data.Length == 0) return NotFound();
+
+        Response.Headers.CacheControl = "public, max-age=31536000";
+        return File(media.Data, media.ContentType);
+    }
+
     [HttpPut("reservations/{id}/status")]
     public async Task<ActionResult> UpdateReservationStatus(Guid id, [FromBody] UpdateEnquiryStatusRequest req)
     {
@@ -386,6 +722,114 @@ public class OwnerController : ControllerBase
         return Ok(dtos);
     }
 
+    [HttpGet("properties/{id:guid}")]
+    public async Task<ActionResult> GetOwnerPropertyDetail(Guid id)
+    {
+        var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+        if (!Guid.TryParse(userIdStr, out var userId)) return Unauthorized();
+
+        var orgIds = await GetUserOrgIdsAsync(userId);
+        var p = await _db.Properties
+            .Include(x => x.Images)
+            .FirstOrDefaultAsync(x => x.Id == id && orgIds.Contains(x.OrganizationId));
+
+        if (p == null) return NotFound(new { message = "Property not found or unauthorized." });
+
+        var amenities = JsonSerializer.Deserialize<List<string>>(p.AmenitiesJson) ?? new List<string>();
+        var imageUrls = p.Images
+            .OrderByDescending(i => i.IsPrimary)
+            .ThenBy(i => i.DisplayOrder)
+            .Select(i => i.ImageUrl)
+            .ToList();
+
+        return Ok(new
+        {
+            id = p.Id,
+            destinationId = p.DestinationId,
+            categoryId = p.CategoryId,
+            name = p.Name,
+            slug = p.Slug,
+            tagline = p.Tagline ?? string.Empty,
+            description = p.Description,
+            addressLine = p.AddressLine,
+            latitude = p.Latitude,
+            longitude = p.Longitude,
+            checkInTime = p.CheckInTime,
+            checkOutTime = p.CheckOutTime,
+            houseRules = p.HouseRules,
+            cancellationPolicy = p.CancellationPolicy,
+            isInstantBookable = p.IsInstantBookable,
+            amenities,
+            imageUrls,
+            officialWebsiteUrl = p.OfficialWebsiteUrl ?? string.Empty,
+            contactPhone = p.ContactPhone ?? string.Empty,
+            googleMapsUri = p.GoogleMapsUri ?? string.Empty,
+            status = p.Status,
+            isPublished = p.IsPublished
+        });
+    }
+
+    [HttpPost("uploads/image")]
+    [RequestSizeLimit(3_500_000)]
+    public async Task<ActionResult> UploadOwnerImage(IFormFile file)
+    {
+        var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+        if (!Guid.TryParse(userIdStr, out var userId)) return Unauthorized();
+
+        if (file == null || file.Length == 0)
+            return BadRequest(new { message = "Please select an image file to upload." });
+
+        if (file.Length > 3 * 1024 * 1024)
+            return BadRequest(new { message = "Image exceeds 3 MB limit. Please upload a compressed JPG/PNG/WebP image." });
+
+        var allowed = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "image/jpeg",
+            "image/jpg",
+            "image/png",
+            "image/webp"
+        };
+
+        var contentType = (file.ContentType ?? "image/jpeg").Trim();
+        if (!allowed.Contains(contentType))
+            return BadRequest(new { message = "Only JPG, PNG, and WebP photos are supported." });
+
+        using var ms = new MemoryStream();
+        await file.CopyToAsync(ms);
+
+        var media = new UploadedMedia
+        {
+            Id = Guid.NewGuid(),
+            UploadedByUserId = userId,
+            FileName = Path.GetFileName(file.FileName ?? "resort-photo.jpg"),
+            ContentType = contentType == "image/jpg" ? "image/jpeg" : contentType,
+            Data = ms.ToArray(),
+            CreatedAtUtc = DateTime.UtcNow
+        };
+
+        await _db.UploadedMedia.AddAsync(media);
+        await _db.SaveChangesAsync();
+
+        var forwardedProto = Request.Headers["X-Forwarded-Proto"].FirstOrDefault();
+        var scheme = string.Equals(forwardedProto, "https", StringComparison.OrdinalIgnoreCase) || Request.IsHttps
+            ? "https"
+            : Request.Scheme;
+        var imageUrl = $"{scheme}://{Request.Host}/api/v1/media/{media.Id}";
+
+        return Ok(new { id = media.Id, imageUrl });
+    }
+
+    [AllowAnonymous]
+    [HttpGet("/api/v1/media/{id:guid}")]
+    public async Task<IActionResult> GetUploadedMedia(Guid id)
+    {
+        var media = await _db.UploadedMedia.AsNoTracking().FirstOrDefaultAsync(m => m.Id == id);
+        if (media == null || media.Data.Length == 0) return NotFound();
+
+        Response.Headers.CacheControl = "public, max-age=31536000";
+        return File(media.Data, media.ContentType);
+    }
+
     [HttpGet("calendar")]
     public async Task<ActionResult<List<PropertyCalendarDto>>> GetCalendar([FromQuery] int? month, [FromQuery] int? year)
     {
@@ -433,7 +877,10 @@ public class OwnerController : ControllerBase
                     var dailyRate = unit.DailyRates.FirstOrDefault(r => r.Date == currentDate);
                     var price = dailyRate?.Price ?? unit.BaseNightlyRate;
 
-                    var block = unit.AvailabilityBlocks.FirstOrDefault(b => currentDate >= b.StartDate && currentDate <= b.EndDate);
+                    var block = unit.AvailabilityBlocks.FirstOrDefault(b =>
+                        b.Source == "iCal"
+                            ? (currentDate >= b.StartDate && currentDate < b.EndDate)
+                            : (currentDate >= b.StartDate && currentDate <= b.EndDate));
                     bool isBlocked = (dailyRate != null && dailyRate.IsClosed) || block != null;
                     string? blockReason = block?.Reason ?? (dailyRate?.IsClosed == true ? "Closed" : null);
 
@@ -512,6 +959,157 @@ public class OwnerController : ControllerBase
         await _db.SaveChangesAsync();
 
         return Ok(new { message = "Block removed successfully." });
+    }
+
+    [HttpGet("calendar/feeds")]
+    public async Task<ActionResult<List<IcalFeedDto>>> GetIcalFeeds()
+    {
+        var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+        if (!Guid.TryParse(userIdStr, out var userId)) return Unauthorized();
+
+        var orgIds = await GetUserOrgIdsAsync(userId);
+        var feeds = await _db.ExternalCalendarFeeds
+            .Include(f => f.AccommodationUnit)
+                .ThenInclude(u => u.Property)
+            .Where(f => orgIds.Contains(f.AccommodationUnit.Property.OrganizationId))
+            .OrderByDescending(f => f.CreatedAtUtc)
+            .Select(f => new IcalFeedDto(
+                f.Id,
+                f.AccommodationUnitId,
+                f.AccommodationUnit.Name,
+                f.AccommodationUnit.Property.Name,
+                f.ProviderName,
+                f.FeedUrl,
+                f.IsActive,
+                f.Status,
+                f.LastSyncedAtUtc,
+                f.LastSyncError,
+                f.LastConflictNote,
+                f.EventsSyncedCount,
+                f.CreatedAtUtc
+            ))
+            .ToListAsync();
+
+        return Ok(feeds);
+    }
+
+    [HttpPost("calendar/feeds")]
+    public async Task<ActionResult<IcalSyncResultDto>> ConnectIcalFeed([FromBody] ConnectIcalFeedRequest req)
+    {
+        var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+        if (!Guid.TryParse(userIdStr, out var userId)) return Unauthorized();
+
+        if (string.IsNullOrWhiteSpace(req.FeedUrl) ||
+            !Uri.TryCreate(req.FeedUrl.Trim(), UriKind.Absolute, out var parsedUri) ||
+            !await PropertyImportService.IsPublicHttpUrlAsync(parsedUri))
+        {
+            return BadRequest(new { message = "Please enter a valid public http/https .ics iCal calendar feed URL." });
+        }
+
+        var orgIds = await GetUserOrgIdsAsync(userId);
+        var unit = await _db.AccommodationUnits
+            .Include(u => u.Property)
+            .FirstOrDefaultAsync(u => u.Id == req.AccommodationUnitId && orgIds.Contains(u.Property.OrganizationId));
+
+        if (unit == null)
+        {
+            return NotFound(new { message = "Accommodation unit not found or unauthorized." });
+        }
+
+        var normalizedUrl = parsedUri.ToString();
+        bool duplicateFeed = await _db.ExternalCalendarFeeds.AnyAsync(f =>
+            f.AccommodationUnitId == unit.Id && f.FeedUrl == normalizedUrl);
+
+        if (duplicateFeed)
+        {
+            return Conflict(new { message = "This iCal calendar feed is already connected to the selected unit." });
+        }
+
+        var feed = new ExternalCalendarFeed
+        {
+            Id = Guid.NewGuid(),
+            AccommodationUnitId = unit.Id,
+            ProviderName = string.IsNullOrWhiteSpace(req.ProviderName) ? "Custom iCal" : req.ProviderName.Trim(),
+            FeedUrl = normalizedUrl,
+            IsActive = true,
+            Status = "Syncing",
+            CreatedAtUtc = DateTime.UtcNow
+        };
+
+        await _db.ExternalCalendarFeeds.AddAsync(feed);
+        await _db.SaveChangesAsync();
+
+        var result = await _icalSyncService.SyncFeedAsync(feed.Id);
+        return Ok(result);
+    }
+
+    [HttpPost("calendar/feeds/{id}/sync")]
+    public async Task<ActionResult<IcalSyncResultDto>> SyncIcalFeedNow(Guid id)
+    {
+        var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+        if (!Guid.TryParse(userIdStr, out var userId)) return Unauthorized();
+
+        var orgIds = await GetUserOrgIdsAsync(userId);
+        var feed = await _db.ExternalCalendarFeeds
+            .Include(f => f.AccommodationUnit)
+                .ThenInclude(u => u.Property)
+            .FirstOrDefaultAsync(f => f.Id == id && orgIds.Contains(f.AccommodationUnit.Property.OrganizationId));
+
+        if (feed == null) return NotFound(new { message = "Calendar feed not found." });
+
+        var result = await _icalSyncService.SyncFeedAsync(feed.Id);
+        return Ok(result);
+    }
+
+    [HttpPut("calendar/feeds/{id}/toggle")]
+    public async Task<ActionResult> ToggleIcalFeed(Guid id)
+    {
+        var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+        if (!Guid.TryParse(userIdStr, out var userId)) return Unauthorized();
+
+        var orgIds = await GetUserOrgIdsAsync(userId);
+        var feed = await _db.ExternalCalendarFeeds
+            .Include(f => f.AccommodationUnit)
+                .ThenInclude(u => u.Property)
+            .FirstOrDefaultAsync(f => f.Id == id && orgIds.Contains(f.AccommodationUnit.Property.OrganizationId));
+
+        if (feed == null) return NotFound(new { message = "Calendar feed not found." });
+
+        feed.IsActive = !feed.IsActive;
+        feed.Status = feed.IsActive ? "Connected" : "Paused";
+        feed.UpdatedAtUtc = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+
+        return Ok(new { id = feed.Id, isActive = feed.IsActive, status = feed.Status });
+    }
+
+    [HttpDelete("calendar/feeds/{id}")]
+    public async Task<ActionResult> DeleteIcalFeed(Guid id)
+    {
+        var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+        if (!Guid.TryParse(userIdStr, out var userId)) return Unauthorized();
+
+        var orgIds = await GetUserOrgIdsAsync(userId);
+        var feed = await _db.ExternalCalendarFeeds
+            .Include(f => f.AccommodationUnit)
+                .ThenInclude(u => u.Property)
+            .FirstOrDefaultAsync(f => f.Id == id && orgIds.Contains(f.AccommodationUnit.Property.OrganizationId));
+
+        if (feed == null) return NotFound(new { message = "Calendar feed not found." });
+
+        var feedBlocks = await _db.AvailabilityBlocks
+            .Where(b => b.SourceFeedId == feed.Id)
+            .ToListAsync();
+
+        if (feedBlocks.Count > 0)
+        {
+            _db.AvailabilityBlocks.RemoveRange(feedBlocks);
+        }
+
+        _db.ExternalCalendarFeeds.Remove(feed);
+        await _db.SaveChangesAsync();
+
+        return Ok(new { message = "iCal feed and its synced blocks removed cleanly." });
     }
 
     [HttpPost("calendar/rates")]

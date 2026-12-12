@@ -1,11 +1,12 @@
 import React from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import { ArrowUpRight, Heart, MapPin, Star, Zap } from "lucide-react-native";
+import { ArrowUpRight, Heart, MapPin, ShieldCheck, Star, Zap } from "lucide-react-native";
 import { PropertySummary } from "../types";
 import { Theme } from "../constants/theme";
 import { useLanguage } from "../context/LanguageContext";
 import { useSaved } from "../context/SavedContext";
+import { AnimatedHoverCard } from "./AnimatedHoverCard";
 
 interface PropertyCardProps {
   property: PropertySummary;
@@ -14,20 +15,20 @@ interface PropertyCardProps {
 }
 
 export function PropertyCard({ property, onPress, compact = false }: PropertyCardProps) {
-  const { formatPrice, formatNumber } = useLanguage();
+  const { language, formatPrice, formatNumber } = useLanguage();
   const { savedIds, toggleSaved } = useSaved();
+  const isKn = language === "kn";
   const isSaved = savedIds.has(property.id);
-  const visibleAmenities = property.amenities.slice(0, 3);
+  const visibleAmenities = property.amenities.slice(0, 2);
   const extraCount = Math.max(0, property.amenities.length - visibleAmenities.length);
 
   return (
-    <Pressable
+    <AnimatedHoverCard
       onPress={onPress}
-      style={({ pressed }) => [
-        styles.card,
-        compact && styles.cardCompact,
-        pressed && { opacity: 0.96, transform: [{ scale: 0.992 }] },
-      ]}
+      style={[styles.card, compact && styles.cardCompact]}
+      hoveredStyle={styles.cardHovered}
+      hoverTranslateY={-6}
+      hoverScale={1.015}
     >
       <View style={[styles.imageWrap, compact && styles.imageWrapCompact]}>
         <Image
@@ -95,25 +96,34 @@ export function PropertyCard({ property, onPress, compact = false }: PropertyCar
       </View>
 
       <View style={styles.body}>
-        <Text style={styles.title} numberOfLines={2}>
+        <Text style={[styles.title, isKn && { fontFamily: Theme.fonts.kannada, fontSize: 15, lineHeight: 23 }]} numberOfLines={2}>
           {property.name}
         </Text>
 
         {!compact && property.tagline ? (
-          <Text style={styles.tagline} numberOfLines={2}>
+          <Text style={styles.tagline} numberOfLines={1}>
             {property.tagline}
           </Text>
         ) : null}
 
-        <View style={styles.ratingRow}>
-          <Star size={13} color={Theme.colors.amberGold} fill={Theme.colors.amberGold} />
-          <Text style={styles.ratingVal}>
-            {formatNumber(property.averageRating.toFixed(1))}
-          </Text>
-          <Text style={styles.ratingReviews}>
-            · ({formatNumber(property.reviewCount)} verified reviews)
-          </Text>
-        </View>
+        {property.averageRating > 0 && property.reviewCount > 0 ? (
+          <View style={styles.ratingRow}>
+            <Star size={13} color={Theme.colors.amberGold} fill={Theme.colors.amberGold} />
+            <Text style={styles.ratingVal}>
+              {formatNumber(property.averageRating.toFixed(1))}
+            </Text>
+            <Text style={styles.ratingReviews}>
+              · ({formatNumber(property.reviewCount)} verified reviews)
+            </Text>
+          </View>
+        ) : (
+          <View style={styles.vettedBadge}>
+            <ShieldCheck size={12} color={Theme.colors.forestDeep} />
+            <Text style={[styles.vettedBadgeText, isKn && { fontFamily: Theme.fonts.kannada }]}>
+              {isKn ? "ನೇರವಾಗಿ ಪರಿಶೀಲಿಸಿದ ತಾಣ" : "In-Person Vetted Sanctuary"}
+            </Text>
+          </View>
+        )}
 
         {!compact && visibleAmenities.length > 0 ? (
           <View style={styles.amenitiesRow}>
@@ -123,8 +133,8 @@ export function PropertyCard({ property, onPress, compact = false }: PropertyCar
               </View>
             ))}
             {extraCount > 0 && (
-              <View style={styles.amenityChip}>
-                <Text style={styles.amenityMoreText}>+{extraCount} more</Text>
+              <View style={styles.amenityMoreChip}>
+                <Text style={styles.amenityMoreText}>+{extraCount}</Text>
               </View>
             )}
           </View>
@@ -134,7 +144,7 @@ export function PropertyCard({ property, onPress, compact = false }: PropertyCar
           <View>
             <Text style={styles.rateLabel}>STARTING RATE</Text>
             <View style={styles.priceGroup}>
-              <Text style={styles.price}>{formatPrice(property.startingPrice)}</Text>
+              <Text style={[styles.price, isKn && styles.priceKn]}>{formatPrice(property.startingPrice)}</Text>
               <Text style={styles.perNight}> / night</Text>
             </View>
           </View>
@@ -145,7 +155,7 @@ export function PropertyCard({ property, onPress, compact = false }: PropertyCar
           </View>
         </View>
       </View>
-    </Pressable>
+    </AnimatedHoverCard>
   );
 }
 
@@ -162,6 +172,12 @@ const styles = StyleSheet.create({
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 4 },
     elevation: 2,
+  },
+  cardHovered: {
+    borderColor: Theme.colors.forestEvergreen,
+    shadowOpacity: 0.18,
+    shadowRadius: 22,
+    elevation: 8,
   },
   cardCompact: {
     width: 268,
@@ -186,8 +202,11 @@ const styles = StyleSheet.create({
     alignItems: "flex-start",
   },
   topLeftStack: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
     gap: 5,
-    maxWidth: "78%",
+    maxWidth: "82%",
   },
   categoryPill: {
     alignSelf: "flex-start",
@@ -278,13 +297,30 @@ const styles = StyleSheet.create({
     lineHeight: 17,
     color: Theme.colors.slateMuted,
     marginBottom: 9,
-    minHeight: 34,
+    minHeight: 18,
   },
   ratingRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
     marginBottom: 10,
+    minHeight: 22,
+  },
+  vettedBadge: {
+    alignSelf: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    backgroundColor: Theme.colors.mutedSage,
+    paddingHorizontal: 9,
+    paddingVertical: 3.5,
+    borderRadius: 999,
+    marginBottom: 10,
+  },
+  vettedBadgeText: {
+    fontSize: 10.5,
+    fontWeight: "700",
+    color: Theme.colors.forestDeep,
   },
   ratingVal: {
     fontSize: 12,
@@ -297,15 +333,23 @@ const styles = StyleSheet.create({
   },
   amenitiesRow: {
     flexDirection: "row",
-    flexWrap: "wrap",
+    flexWrap: "nowrap",
+    alignItems: "center",
     gap: 5,
     marginBottom: 12,
+    overflow: "hidden",
   },
   amenityChip: {
     backgroundColor: Theme.colors.warmIvory,
     borderWidth: 1,
     borderColor: Theme.colors.warmSand,
     paddingHorizontal: 8,
+    paddingVertical: 3.5,
+    borderRadius: 6,
+  },
+  amenityMoreChip: {
+    backgroundColor: Theme.colors.mutedSage,
+    paddingHorizontal: 7,
     paddingVertical: 3.5,
     borderRadius: 6,
   },
@@ -340,11 +384,18 @@ const styles = StyleSheet.create({
   },
   price: {
     fontSize: 17,
+    lineHeight: 23,
     fontWeight: "800",
     color: Theme.colors.forestDeep,
   },
+  priceKn: {
+    fontFamily: Theme.fonts.kannada,
+    fontSize: 15.5,
+    lineHeight: 24,
+  },
   perNight: {
     fontSize: 11.5,
+    lineHeight: 16,
     fontWeight: "500",
     color: Theme.colors.slateMuted,
   },

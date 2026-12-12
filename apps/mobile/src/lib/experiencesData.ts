@@ -2,7 +2,7 @@ export interface ExperienceItem {
   id: string;
   title: string;
   titleKn: string;
-  destination: "joida" | "dandeli" | "gokarna" | "karwar";
+  destination: "joida" | "dandeli" | "gokarna" | "karwar" | "sirsi";
   destinationName: string;
   destinationNameKn: string;
   locationDetail: string;
@@ -31,7 +31,7 @@ export interface TravelerJournal {
   authorNameKn?: string;
   authorCity: string;
   authorCityKn?: string;
-  destination: "joida" | "dandeli" | "gokarna" | "karwar";
+  destination: "joida" | "dandeli" | "gokarna" | "karwar" | "sirsi";
   destinationLabel: string;
   destinationLabelKn?: string;
   stayName: string;
@@ -165,7 +165,7 @@ export const EXPERIENCES_DATA: ExperienceItem[] = [
     guideInfo: "Local water sports steward",
     guideInfoKn: "ಸ್ಥಳೀಯ ಜಲಕ್ರೀಡಾ ಮಾರ್ಗದರ್ಶಿ",
     image:
-      "https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?auto=format&fit=crop&w=1200&q=80",
+      "https://images.unsplash.com/photo-1473448912268-2022ce9509d8?auto=format&fit=crop&w=1200&q=80",
     elevationOrDepth: "Water Depth: 120m",
     elevationOrDepthKn: "ನೀರಿನ ಆಳ: ೧೨೦ ಮೀಟರ್",
     bestTime: "Sunrise 6:30 AM",
@@ -367,7 +367,7 @@ export const INITIAL_JOURNALS: TravelerJournal[] = [
     headline: "Our rafting guide was born by the river; he navigated rapids like a poet.",
     headlineKn: "ನಮ್ಮ ರಾಫ್ಟಿಂಗ್ ಗೈಡ್ ನದಿ ತೀರದಲ್ಲೇ ಬೆಳೆದವರು; ಕವಿಯಂತೆ ಅಲೆಗಳನ್ನು ನಡೆಸಿದರು.",
     story:
-      "Through SAHYORA, our guide Ramesh was a 3rd-generation riverman. When we hit the Grade III drop, the adrenaline was unreal. Later we stopped at a calm whirlpool for body-surfing with zero hidden booking surcharges.",
+      "Through KaravaliGo, our guide Ramesh was a 3rd-generation riverman. When we hit the Grade III drop, the adrenaline was unreal. Later we stopped at a calm whirlpool for body-surfing with zero hidden booking surcharges.",
     storyKn:
       "ನಮಗೆ ಸಿಕ್ಕ ರಮೇಶ್ ೩ನೇ ತಲೆಮಾರಿನ ನದಿ ತಜ್ಞರು. ಗ್ರೇಡ್ ೩ ಅಲೆಗಳಲ್ಲಿ ರಾಫ್ಟಿಂಗ್ ಮಾಡಿದ ರೋಮಾಂಚನ ಅದ್ಭುತವಾಗಿತ್ತು.",
     secretTip: "Book the 9:00 AM rafting slot right at dam discharge and secure your sandals!",
@@ -441,6 +441,37 @@ export const INITIAL_JOURNALS: TravelerJournal[] = [
     passportStamp: "KURUMGAD • 2026",
     passportStampKn: "ಕುರುಮ್‌ಗಡ್ • ೨೦೨೬",
     likesCount: 47,
+    isVerified: true,
+  },
+  {
+    id: "journal-5",
+    authorName: "Karthik & Meghana Bhat",
+    authorNameKn: "ಕಾರ್ತಿಕ್ & ಮೇಘನಾ ಭಟ್",
+    authorCity: "Mysuru, Karnataka",
+    authorCityKn: "ಮೈಸೂರು, ಕರ್ನಾಟಕ",
+    destination: "sirsi",
+    destinationLabel: "Sirsi Waterfalls",
+    destinationLabelKn: "ಶಿರಸಿ ಜಲಪಾತಗಳು",
+    stayName: "Sahyadri Pepper & Cardamom Estate",
+    stayNameKn: "ಸಹ್ಯಾದ್ರಿ ಮೆಣಸು ಮತ್ತು ಏಲಕ್ಕಿ ತೋಟ",
+    visitDate: "November 2026",
+    visitDateKn: "ನವೆಂಬರ್ ೨೦೨೬",
+    rating: 5,
+    headline: "116-meter Unchalli Falls thundered through misty cardamom valleys at sunrise.",
+    headlineKn: "ಸೂರ್ಯೋದಯದ ವೇಳೆ ಏಲಕ್ಕಿ ಕಣಿವೆಯ ಮಂಜಿನ ನಡುವೆ ೧೧೬ ಮೀಟರ್ ಉಂಚಳ್ಳಿ ಜಲಪಾತ ಘರ್ಜಿಸಿತು.",
+    story:
+      "We walked through pepper-wrapped areca groves straight to the Unchalli viewpoint before any tour buses arrived. Back at the estate, our host brewed fresh wild honey ginger kahwa on a woodfire hearth.",
+    storyKn:
+      "ಪ್ರವಾಸಿ ಬಸ್ಸುಗಳು ಬರುವ ಮೊದಲೇ ಅಡಿಕೆ ಮತ್ತು ಮೆಣಸಿನ ತೋಟದ ದಾರಿಯಲ್ಲಿ ಉಂಚಳ್ಳಿ ಜಲಪಾತದ ವೀಕ್ಷಣಾ ಸ್ಥಳವನ್ನು ತಲುಪಿದೆವು.",
+    secretTip: "Visit Unchalli Falls at 7:00 AM for rainbows rising straight out of the gorge!",
+    secretTipKn: "ಬೆಳಿಗ್ಗೆ ೭:೦೦ ಗಂಟೆಗೆ ಜಲಪಾತದ ಕಣಿವೆಯಲ್ಲಿ ಕಾಮನಬಿಲ್ಲು ಕಾಣುತ್ತದೆ!",
+    polaroidImage:
+      "https://images.unsplash.com/photo-1432405972618-c60b0225b8f9?auto=format&fit=crop&w=800&q=80",
+    polaroidCaption: "Unchalli Falls mist & spice trail • Sirsi",
+    polaroidCaptionKn: "ಉಂಚಳ್ಳಿ ಜಲಪಾತ & ಮಸಾಲೆ ಹಾದಿ • ಶಿರಸಿ",
+    passportStamp: "SIRSI FALLS • 2026",
+    passportStampKn: "ಶಿರಸಿ • ೨೦೨೬",
+    likesCount: 59,
     isVerified: true,
   },
 ];

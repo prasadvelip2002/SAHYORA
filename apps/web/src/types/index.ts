@@ -55,6 +55,63 @@ export interface PropertySummary {
   latitude?: number;
   longitude?: number;
   distanceKm?: number;
+  status?: string;
+  isPublished?: boolean;
+  officialWebsiteUrl?: string;
+  contactPhone?: string;
+  googlePlaceId?: string;
+  googleMapsUri?: string;
+  googleAttributionRequired?: boolean;
+}
+
+export interface ImportedPhotoDraft {
+  imageUrl: string;
+  caption?: string;
+  source: string;
+  attribution?: string;
+}
+
+export interface ImportedPropertyDraft {
+  name: string;
+  tagline: string;
+  description: string;
+  addressLine: string;
+  latitude?: number;
+  longitude?: number;
+  contactPhone?: string;
+  officialWebsiteUrl?: string;
+  googlePlaceId?: string;
+  googleMapsUri?: string;
+  googleAttributionRequired: boolean;
+  sourceAttributionText?: string;
+  amenities: string[];
+  photos: ImportedPhotoDraft[];
+  warnings: string[];
+}
+
+export interface IcalFeedItem {
+  id: string;
+  accommodationUnitId: string;
+  unitName: string;
+  propertyName: string;
+  providerName: string;
+  feedUrl: string;
+  isActive: boolean;
+  status: string;
+  lastSyncedAtUtc?: string;
+  lastSyncError?: string;
+  lastConflictNote?: string;
+  eventsSyncedCount: number;
+  createdAtUtc: string;
+}
+
+export interface IcalSyncResult {
+  feedId: string;
+  status: string;
+  eventsSyncedCount: number;
+  conflictNote?: string;
+  errorMessage?: string;
+  syncedAtUtc: string;
 }
 
 export interface PropertyImage {
@@ -109,6 +166,11 @@ export interface PropertyDetail {
   reviews: Review[];
   averageRating: number;
   reviewCount: number;
+  officialWebsiteUrl?: string;
+  contactPhone?: string;
+  googlePlaceId?: string;
+  googleMapsUri?: string;
+  googleAttributionRequired?: boolean;
 }
 
 export interface QuoteResponse {
@@ -146,6 +208,11 @@ export interface Booking {
   status: "PendingPayment" | "Confirmed" | "CheckedIn" | "Completed" | "Cancelled" | "Rejected";
   bookingType: "Instant" | "RequestToBook";
   createdAtUtc: string;
+  propertyLatitude?: number;
+  propertyLongitude?: number;
+  propertyAddress?: string;
+  propertyWebsiteUrl?: string;
+  propertyGoogleMapsUri?: string;
   payment?: {
     paymentReference: string;
     provider: string;

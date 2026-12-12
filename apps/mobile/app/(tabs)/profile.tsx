@@ -29,7 +29,7 @@ export default function ProfileScreen() {
     if (Platform.OS === "web") {
       const confirmed =
         typeof window !== "undefined" && typeof window.confirm === "function"
-          ? window.confirm("Are you sure you want to sign out of SAHYORA?")
+          ? window.confirm("Are you sure you want to sign out of Karavali Go?")
           : true;
       if (confirmed) {
         await logout();
@@ -37,7 +37,7 @@ export default function ProfileScreen() {
       return;
     }
 
-    Alert.alert("Sign Out", "Are you sure you want to sign out of SAHYORA?", [
+    Alert.alert("Sign Out", "Are you sure you want to sign out of Karavali Go?", [
       { text: "Cancel", style: "cancel" },
       { text: "Sign Out", style: "destructive", onPress: () => void logout() },
     ]);
@@ -58,7 +58,7 @@ export default function ProfileScreen() {
             <Text style={styles.name}>{user.fullName}</Text>
             <Text style={styles.email}>{user.email}</Text>
             <View style={styles.rolePill}>
-              <Text style={styles.roleText}>SAHYORA {user.role}</Text>
+              <Text style={styles.roleText}>Karavali Go {user.role}</Text>
             </View>
           </View>
         ) : (
@@ -111,7 +111,7 @@ export default function ProfileScreen() {
         <Pressable onPress={() => router.push("/wallet")} style={styles.menuItem}>
           <View style={styles.rowLeft}>
             <Wallet size={18} color={Theme.colors.forestEvergreen} />
-            <Text style={styles.rowTitle}>SAHYORA Travel Wallet</Text>
+            <Text style={styles.rowTitle}>KaravaliGo Travel Wallet</Text>
           </View>
           <ChevronRight size={18} color={Theme.colors.slateMuted} />
         </Pressable>
@@ -144,7 +144,7 @@ export default function ProfileScreen() {
           <View style={styles.rowLeft}>
             <Shield size={18} color={Theme.colors.forestEvergreen} />
             <View style={{ flex: 1 }}>
-              <Text style={styles.rowTitle}>SAHYORA Direct Host Guarantee</Text>
+              <Text style={styles.rowTitle}>KaravaliGo Direct Host Guarantee</Text>
               <Text style={styles.rowSub}>
                 100% verified eco-stays in Joida, Dandeli, Sirsi, Gokarna & Karwar · Helpline: +91 (08283) 244 890
               </Text>

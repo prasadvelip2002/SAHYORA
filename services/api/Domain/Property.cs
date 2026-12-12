@@ -31,6 +31,12 @@ public class Property
     public bool IsPublished { get; set; } = true;
     public bool IsFeatured { get; set; } = false;
     public string AmenitiesJson { get; set; } = "[]"; // Serialized array of strings
+    public string? OfficialWebsiteUrl { get; set; }
+    public string? ContactPhone { get; set; }
+    public string? GooglePlaceId { get; set; }
+    public string? GoogleMapsUri { get; set; }
+    public bool GoogleAttributionRequired { get; set; } = false;
+    public DateTime? LastMetadataSyncUtc { get; set; }
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
     public DateTime? UpdatedAtUtc { get; set; }
 
@@ -52,4 +58,14 @@ public class PropertyImage
     public string? Caption { get; set; }
     public bool IsPrimary { get; set; } = false;
     public int DisplayOrder { get; set; } = 0;
+}
+
+public class UploadedMedia
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid? UploadedByUserId { get; set; }
+    public string FileName { get; set; } = string.Empty;
+    public string ContentType { get; set; } = "image/jpeg";
+    public byte[] Data { get; set; } = Array.Empty<byte>();
+    public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
 }

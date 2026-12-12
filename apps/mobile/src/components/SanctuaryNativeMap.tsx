@@ -1,10 +1,11 @@
-import React, { useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
-import MapView, { Marker } from "react-native-maps";
-import { Star } from "lucide-react-native";
+import { WebView } from "react-native-webview";
+import { ShieldCheck, Star, TreePine } from "lucide-react-native";
 import { PropertySummary } from "../types";
 import { Theme } from "../constants/theme";
 import { useLanguage } from "../context/LanguageContext";
+import { buildLeafletMapHtml } from "../lib/mapHtml";
 
 interface SanctuaryNativeMapProps {
   properties: PropertySummary[];
@@ -17,54 +18,91 @@ export function SanctuaryNativeMap({
   onSelectStay,
   height = 460,
 }: SanctuaryNativeMapProps) {
-  const { formatPrice } = useLanguage();
-  const validProps = properties.filter((p) => p.latitude && p.longitude);
+  const { language, formatPrice, formatNumber } = useLanguage();
+  const isKn = language === "kn";
+  const validProps = useMemo(
+    () =>
+      properties.filter(
+        (p) =>
+          typeof p.latitude === "number" &&
+          typeof p.longitude === "number" &&
+          p.latitude !== 0 &&
+          p.longitude !== 0
+      ),
+    [properties]
+  );
+
   const [active, setActive] = useState<PropertySummary | null>(validProps[0] || null);
 
-  const initialRegion = {
-    latitude: active?.latitude || 15.05,
-    longitude: active?.longitude || 74.55,
-    latitudeDelta: 1.1,
-    longitudeDelta: 1.1,
-  };
+  useEffect(() => {
+    setActive((prev) => {
+      if (prev && validProps.some((p) => p.slug === prev.slug)) {
+        return validProps.find((p) => p.slug === prev.slug) || validProps[0] || null;
+      }
+      return validProps[0] || null;
+    });
+  }, [validProps]);
+
+  const markerSignature = useMemo(
+    () =>
+      validProps.map((p) => ({
+        slug: p.slug,
+        name: p.name,
+        destination: p.destinationName,
+        lat: p.latitude!,
+        lng: p.longitude!,
+        price: formatPrice(p.startingPrice),
+      })),
+    [validProps, formatPrice]
+  );
+
+  const mapHtml = useMemo(
+    () => buildLeafletMapHtml(markerSignature, validProps[0]?.slug),
+    [markerSignature]
+  );
 
   return (
     <View style={[styles.container, { height }]}>
-      <MapView style={styles.map} initialRegion={initialRegion}>
-        {validProps.map((prop) => {
-          const isSelected = active?.id === prop.id;
-          return (
-            <Marker
-              key={prop.id}
-              coordinate={{
-                latitude: prop.latitude!,
-                longitude: prop.longitude!,
-              }}
-              onPress={() => setActive(prop)}
-            >
-              <View style={[styles.pin, isSelected && styles.pinSelected]}>
-                <Text style={[styles.pinText, isSelected && styles.pinTextSelected]}>
-                  {formatPrice(prop.startingPrice)}
-                </Text>
-              </View>
-            </Marker>
-          );
-        })}
-      </MapView>
+      <WebView
+        originWhitelist={["*"]}
+        source={{ html: mapHtml }}
+        style={styles.map}
+        javaScriptEnabled
+        domStorageEnabled
+        nestedScrollEnabled
+        onMessage={(event) => {
+          try {
+            const payload = JSON.parse(event.nativeEvent.data);
+            if (payload?.type === "KARAVALIGO_OPEN_STAY" && payload.slug) {
+              onSelectStay(payload.slug);
+              return;
+            }
+            if (payload?.type === "SAHYORA_SELECT_PIN" && payload.slug) {
+              const found = validProps.find((p) => p.slug === payload.slug);
+              if (found) setActive(found);
+            }
+          } catch {
+            // Ignore malformed messages
+          }
+        }}
+      />
 
       {active && (
         <Pressable style={styles.previewCard} onPress={() => onSelectStay(active.slug)}>
-          <Image
-            source={{
-              uri:
-                active.primaryImageUrl ||
-                "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=600&q=80",
-            }}
-            style={styles.previewImg}
-          />
+          {active.primaryImageUrl ? (
+            <Image
+              source={{ uri: active.primaryImageUrl }}
+              style={styles.previewImg}
+            />
+          ) : (
+            <View style={[styles.previewImg, { alignItems: "center", justifyContent: "center" }]}>
+              <TreePine size={24} color={Theme.colors.forestDeep} />
+            </View>
+          )}
           <View style={styles.previewBody}>
-            <Text style={styles.previewDest}>
-              {active.destinationName} · {active.categoryName}
+            <Text style={styles.previewDest} numberOfLines={1}>
+              {active.destinationName}
+              {active.pincode ? ` (${active.pincode})` : ""} · {active.categoryName}
             </Text>
             <Text style={styles.previewTitle} numberOfLines={1}>
               {active.name}
@@ -74,10 +112,21 @@ export function SanctuaryNativeMap({
                 {formatPrice(active.startingPrice)}
                 <Text style={{ fontWeight: "400", fontSize: 11 }}> / night</Text>
               </Text>
-              <View style={styles.ratingBadge}>
-                <Star size={12} color={Theme.colors.amberGold} fill={Theme.colors.amberGold} />
-                <Text style={styles.ratingVal}>{active.averageRating.toFixed(1)}</Text>
-              </View>
+              {active.averageRating > 0 ? (
+                <View style={styles.ratingBadge}>
+                  <Star size={12} color={Theme.colors.amberGold} fill={Theme.colors.amberGold} />
+                  <Text style={styles.ratingVal}>
+                    {formatNumber(active.averageRating.toFixed(1))}
+                  </Text>
+                </View>
+              ) : (
+                <View style={styles.ratingBadge}>
+                  <ShieldCheck size={12} color={Theme.colors.forestEvergreen} />
+                  <Text style={styles.vettedVal}>
+                    {isKn ? "ಪರಿಶೀಲಿಸಿದ ತಾಣ" : "Vetted"}
+                  </Text>
+                </View>
+              )}
             </View>
           </View>
         </Pressable>
@@ -93,33 +142,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Theme.colors.sageBorder,
     position: "relative",
+    backgroundColor: Theme.colors.mutedSage,
   },
   map: {
     width: "100%",
     height: "100%",
-  },
-  pin: {
-    backgroundColor: Theme.colors.white,
-    paddingHorizontal: 8,
-    paddingVertical: 5,
-    borderRadius: 999,
-    borderWidth: 1.5,
-    borderColor: Theme.colors.forestDeep,
-    shadowColor: "#000",
-    shadowOpacity: 0.15,
-    shadowRadius: 4,
-    elevation: 3,
-  },
-  pinSelected: {
-    backgroundColor: Theme.colors.forestDeep,
-  },
-  pinText: {
-    fontSize: 11,
-    fontWeight: "800",
-    color: Theme.colors.forestDeep,
-  },
-  pinTextSelected: {
-    color: Theme.colors.mintFresh,
+    backgroundColor: Theme.colors.mutedSage,
   },
   previewCard: {
     position: "absolute",
@@ -138,8 +166,8 @@ const styles = StyleSheet.create({
     elevation: 6,
   },
   previewImg: {
-    width: 74,
-    height: 74,
+    width: 72,
+    height: 72,
     borderRadius: Theme.radius.sm,
     backgroundColor: Theme.colors.mutedSage,
   },
@@ -176,5 +204,10 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: "700",
     color: Theme.colors.charcoal,
+  },
+  vettedVal: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: Theme.colors.forestDeep,
   },
 });

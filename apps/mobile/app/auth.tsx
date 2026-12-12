@@ -1,15 +1,18 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from "react-native";
 import { useRouter } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
-import { CheckCircle2, Leaf, ShieldCheck } from "lucide-react-native";
+import { Check, Eye, EyeOff, Leaf } from "lucide-react-native";
 import Svg, { Path } from "react-native-svg";
 import { Theme } from "../src/constants/theme";
 import { useAuth } from "../src/context/AuthContext";
@@ -42,11 +45,52 @@ function GoogleLogo({ size = 20 }: { size?: number }) {
 
 export default function AuthScreen() {
   const router = useRouter();
-  const { user, loginWithGoogle } = useAuth();
+  const { user, login, register, loginWithGoogle } = useAuth();
   const { language, t } = useLanguage();
+
+  const [mode, setMode] = useState<"login" | "register">("login");
+  const [fullName, setFullName] = useState("");
+  const [phoneNumber, setPhoneNumber] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+
   const [submitting, setSubmitting] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const hasNavigatedRef = useRef(false);
+
+  const isKn = language === "kn";
+
+  const passwordChecks = [
+    {
+      key: "len",
+      label: isKn ? "ಕನಿಷ್ಠ 8 ಅಕ್ಷರಗಳು" : "8+ characters",
+      passed: password.length >= 8,
+    },
+    {
+      key: "upper",
+      label: isKn ? "ದೊಡ್ಡ ಅಕ್ಷರ (A-Z)" : "Uppercase (A-Z)",
+      passed: /[A-Z]/.test(password),
+    },
+    {
+      key: "lower",
+      label: isKn ? "ಸಣ್ಣ ಅಕ್ಷರ (a-z)" : "Lowercase (a-z)",
+      passed: /[a-z]/.test(password),
+    },
+    {
+      key: "num",
+      label: isKn ? "ಸಂಖ್ಯೆ (0-9)" : "Number (0-9)",
+      passed: /[0-9]/.test(password),
+    },
+    {
+      key: "sym",
+      label: isKn ? "ವಿಶೇಷ ಚಿಹ್ನೆ (!@#...)" : "Special (!@#$...)",
+      passed: /[^A-Za-z0-9]/.test(password),
+    },
+  ];
+  const passedCount = passwordChecks.filter((c) => c.passed).length;
+  const isStrongPassword = passedCount === passwordChecks.length;
 
   useEffect(() => {
     if (user && !hasNavigatedRef.current) {
@@ -55,55 +99,244 @@ export default function AuthScreen() {
     }
   }, [user, router]);
 
-  const isKn = language === "kn";
-
-  const handleGoogleSignIn = async () => {
+  const handleSubmit = async () => {
     setErrorMessage(null);
+
+    if (!email.trim() || !password.trim()) {
+      setErrorMessage(
+        isKn ? "ದಯವಿಟ್ಟು ನಿಮ್ಮ ಇಮೇಲ್ ಮತ್ತು ಪಾಸ್‌ವರ್ಡ್ ನಮೂದಿಸಿ." : "Please enter your email and password."
+      );
+      return;
+    }
+
+    if (mode === "register" && !fullName.trim()) {
+      setErrorMessage(
+        isKn ? "ಖಾತೆ ತೆರೆಯಲು ನಿಮ್ಮ ಪೂರ್ಣ ಹೆಸರನ್ನು ನಮೂದಿಸಿ." : "Please enter your full name to sign up."
+      );
+      return;
+    }
+
+    if (mode === "register" && !isStrongPassword) {
+      setErrorMessage(
+        isKn
+          ? "ದಯವಿಟ್ಟು ಬಲವಾದ ಪಾಸ್‌ವರ್ಡ್ ಬಳಸಿ (ಕನಿಷ್ಠ 8 ಅಕ್ಷರಗಳು, ದೊಡ್ಡ ಅಕ್ಷರ, ಸಣ್ಣ ಅಕ್ಷರ, ಸಂಖ್ಯೆ ಮತ್ತು ವಿಶೇಷ ಚಿಹ್ನೆ)."
+          : "Please use a strong password (8+ chars with uppercase, lowercase, number, and special character)."
+      );
+      return;
+    }
+
     setSubmitting(true);
     try {
-      await loginWithGoogle(language);
+      if (mode === "login") {
+        await login(email.trim(), password);
+      } else {
+        await register({
+          email: email.trim(),
+          password,
+          fullName: fullName.trim(),
+          phoneNumber: phoneNumber.trim() || undefined,
+          preferredLanguage: language,
+        });
+      }
     } catch (err: any) {
-      setErrorMessage(err?.message || "Could not sign in with Google. Please try again.");
+      setErrorMessage(err?.message || "Could not sign in. Please check your credentials.");
     } finally {
       setSubmitting(false);
     }
   };
 
-  const highlights = isKn
-    ? [
-        "ನಿಮ್ಮ ಬುಕಿಂಗ್‌ಗಳು ಮತ್ತು ಟ್ರಾವೆಲ್ ವೋಚರ್‌ಗಳನ್ನು ತಕ್ಷಣ ಸಿಂಕ್ ಮಾಡಿ",
-        "ನೆಚ್ಚಿನ ವಾಸ್ತವ್ಯಗಳನ್ನು ಸೇವ್ ಮಾಡಿ ಮತ್ತು ಹೋಸ್ಟ್‌ಗಳೊಂದಿಗೆ ಚಾಟ್ ಮಾಡಿ",
-        "ಪಾಸ್‌ವರ್ಡ್ ಇಲ್ಲದೆ ಸುರಕ್ಷಿತ ಒಂದೇ-ಟ್ಯಾಪ್ Google ಲಾಗಿನ್",
-      ]
-    : [
-        "Sync your bookings and digital travel vouchers",
-        "Save favorite sanctuaries and message hosts directly",
-        "One-tap Google verification with no password to remember",
-      ];
+  const handleGoogleSignIn = async () => {
+    setErrorMessage(null);
+    setGoogleLoading(true);
+    try {
+      await loginWithGoogle(language);
+    } catch (err: any) {
+      setErrorMessage(err?.message || "Could not sign in with Google. Please try again.");
+    } finally {
+      setGoogleLoading(false);
+    }
+  };
+
+  const toggleMode = () => {
+    setErrorMessage(null);
+    setMode((prev) => (prev === "login" ? "register" : "login"));
+  };
+
+  const busy = submitting || googleLoading;
 
   return (
-    <View style={styles.container}>
+    <KeyboardAvoidingView
+      style={styles.container}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
+    >
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         <View style={styles.brandHeader}>
           <View style={styles.logoBadge}>
-            <Leaf size={26} color={Theme.colors.mintFresh} />
+            <Leaf size={22} color={Theme.colors.mintFresh} />
           </View>
-          <Text style={styles.brandTitle}>SAHYORA</Text>
-          <Text style={styles.brandSub}>{t.auth.googleSubtitle}</Text>
+          <View>
+            <Text style={styles.brandTitle}>KaravaliGo</Text>
+            <Text style={styles.brandTag}>WESTERN GHATS SANCTUARIES</Text>
+          </View>
         </View>
 
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>{t.auth.welcomeBack}</Text>
-          <Text style={styles.cardDesc}>{t.auth.googleHelper}</Text>
+          <Text style={styles.heading}>
+            {mode === "login"
+              ? isKn
+                ? "ಈಗಾಗಲೇ ನೋಂದಾಯಿತ ಬಳಕೆದಾರರ ಸೈನ್ ಇನ್"
+                : "Sign In Already Registered User"
+              : isKn
+                ? "ಹೊಸ KaravaliGo ಖಾತೆ ರಚಿಸಿ"
+                : "Create KaravaliGo Account"}
+          </Text>
 
-          <View style={styles.highlights}>
-            {highlights.map((item, idx) => (
-              <View key={idx} style={styles.highlightRow}>
-                <CheckCircle2 size={16} color={Theme.colors.forestEvergreen} />
-                <Text style={styles.highlightText}>{item}</Text>
-              </View>
-            ))}
+          {mode === "register" && (
+            <>
+              <Text style={styles.label}>{isKn ? "ಪೂರ್ಣ ಹೆಸರು *" : "Full Name *"}</Text>
+              <TextInput
+                value={fullName}
+                onChangeText={setFullName}
+                placeholder={isKn ? "ಉದಾ: ಅದಿತಿ ರಾವ್" : "e.g., Aditi Rao"}
+                placeholderTextColor={Theme.colors.slateMuted}
+                style={styles.input}
+                editable={!busy}
+              />
+
+              <Text style={styles.label}>
+                {isKn ? "ಫೋನ್ ಸಂಖ್ಯೆ (ಐಚ್ಛಿಕ)" : "Phone Number (Optional)"}
+              </Text>
+              <TextInput
+                value={phoneNumber}
+                onChangeText={setPhoneNumber}
+                placeholder="+91 98765 43210"
+                keyboardType="phone-pad"
+                placeholderTextColor={Theme.colors.slateMuted}
+                style={styles.input}
+                editable={!busy}
+              />
+            </>
+          )}
+
+          <Text style={styles.label}>{isKn ? "ಇಮೇಲ್ ನಮೂದಿಸಿ *" : "Enter Email *"}</Text>
+          <TextInput
+            value={email}
+            onChangeText={setEmail}
+            placeholder="you@example.com"
+            autoCapitalize="none"
+            autoComplete="email"
+            keyboardType="email-address"
+            placeholderTextColor={Theme.colors.slateMuted}
+            style={styles.input}
+            editable={!busy}
+          />
+
+          <Text style={styles.label}>{isKn ? "ಪಾಸ್‌ವರ್ಡ್ *" : "Password *"}</Text>
+          <View style={styles.passwordWrap}>
+            <TextInput
+              value={password}
+              onChangeText={setPassword}
+              placeholder={isKn ? "ಪಾಸ್‌ವರ್ಡ್ ನಮೂದಿಸಿ" : "Enter password"}
+              secureTextEntry={!showPassword}
+              autoCapitalize="none"
+              placeholderTextColor={Theme.colors.slateMuted}
+              style={styles.passwordInput}
+              editable={!busy}
+            />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={showPassword ? "Hide password" : "Show password"}
+              onPress={() => setShowPassword((prev) => !prev)}
+              style={styles.eyeBtn}
+              hitSlop={8}
+            >
+              {showPassword ? (
+                <Eye size={19} color={Theme.colors.slateMuted} />
+              ) : (
+                <EyeOff size={19} color={Theme.colors.slateMuted} />
+              )}
+            </Pressable>
           </View>
+
+          {mode === "register" && (
+            <View style={styles.strengthWrap}>
+              <View style={styles.strengthHeader}>
+                <Text style={styles.strengthTitle}>
+                  {isKn ? "ಪಾಸ್‌ವರ್ಡ್ ಬಲ:" : "Password Strength:"}
+                </Text>
+                <Text
+                  style={[
+                    styles.strengthLabel,
+                    {
+                      color:
+                        passedCount <= 2
+                          ? Theme.colors.danger
+                          : passedCount < 5
+                            ? Theme.colors.warning
+                            : Theme.colors.success,
+                    },
+                  ]}
+                >
+                  {isStrongPassword
+                    ? isKn
+                      ? "ಬಲವಾಗಿದೆ"
+                      : "Strong"
+                    : passedCount >= 3
+                      ? isKn
+                        ? "ಮಧ್ಯಮ"
+                        : "Medium"
+                      : isKn
+                        ? "ದುರ್ಬಲ"
+                        : "Weak"}
+                </Text>
+              </View>
+              <View style={styles.strengthBars}>
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <View
+                    key={n}
+                    style={[
+                      styles.strengthBar,
+                      passedCount >= n && {
+                        backgroundColor: isStrongPassword
+                          ? Theme.colors.success
+                          : passedCount >= 3
+                            ? Theme.colors.amberGold
+                            : Theme.colors.danger,
+                      },
+                    ]}
+                  />
+                ))}
+              </View>
+              <View style={styles.checksGrid}>
+                {passwordChecks.map((rule) => (
+                  <View key={rule.key} style={styles.checkItem}>
+                    <View
+                      style={[
+                        styles.checkDot,
+                        rule.passed && styles.checkDotPassed,
+                      ]}
+                    >
+                      {rule.passed ? <Check size={10} color={Theme.colors.white} /> : null}
+                    </View>
+                    <Text
+                      style={[
+                        styles.checkText,
+                        rule.passed && styles.checkTextPassed,
+                      ]}
+                    >
+                      {rule.label}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            </View>
+          )}
+
+          <Text style={styles.termsText}>
+            {isKn
+              ? "ಮುಂದುವರಿಯುವ ಮೂಲಕ, ನೀವು KaravaliGo ನಿಯಮಗಳು ಮತ್ತು ಗೌಪ್ಯತಾ ನೀತಿಯನ್ನು ಒಪ್ಪುತ್ತೀರಿ."
+              : "By continuing, you agree to the KaravaliGo Terms & Conditions and Privacy Policy."}
+          </Text>
 
           {errorMessage && (
             <View style={styles.errorBox}>
@@ -113,35 +346,82 @@ export default function AuthScreen() {
 
           <Pressable
             accessibilityRole="button"
-            onPress={handleGoogleSignIn}
-            disabled={submitting}
+            onPress={handleSubmit}
+            disabled={busy}
             style={({ pressed }) => [
-              styles.googleBtn,
-              pressed && !submitting && styles.googleBtnPressed,
-              submitting && { opacity: 0.75 },
+              styles.loginBtn,
+              pressed && !busy && styles.loginBtnPressed,
+              busy && { opacity: 0.75 },
             ]}
           >
             {submitting ? (
-              <View style={styles.btnInner}>
+              <ActivityIndicator color={Theme.colors.white} />
+            ) : (
+              <Text style={styles.loginBtnText}>
+                {mode === "login"
+                  ? isKn
+                    ? "ಲಾಗಿನ್"
+                    : "Login"
+                  : isKn
+                    ? "ಸೈನ್ ಅಪ್"
+                    : "Sign Up"}
+              </Text>
+            )}
+          </Pressable>
+
+          <View style={styles.switchRow}>
+            <Text style={styles.switchPrompt}>
+              {mode === "login"
+                ? isKn
+                  ? "ಸದಸ್ಯರಲ್ಲವೇ? "
+                  : "Not a Member? "
+                : isKn
+                  ? "ಈಗಾಗಲೇ ಸದಸ್ಯರೇ? "
+                  : "Already a Member? "}
+            </Text>
+            <Pressable onPress={toggleMode} disabled={busy}>
+              <Text style={styles.switchLink}>
+                {mode === "login"
+                  ? isKn
+                    ? "ಸೈನ್ ಅಪ್"
+                    : "Sign Up"
+                  : isKn
+                    ? "ಲಾಗಿನ್"
+                    : "Sign In"}
+              </Text>
+            </Pressable>
+          </View>
+
+          <View style={styles.orRow}>
+            <View style={styles.orLine} />
+            <Text style={styles.orText}>{isKn ? "ಅಥವಾ" : "OR"}</Text>
+            <View style={styles.orLine} />
+          </View>
+
+          <Pressable
+            accessibilityRole="button"
+            onPress={handleGoogleSignIn}
+            disabled={busy}
+            style={({ pressed }) => [
+              styles.googleBtn,
+              pressed && !busy && styles.googleBtnPressed,
+              busy && { opacity: 0.75 },
+            ]}
+          >
+            {googleLoading ? (
+              <View style={styles.googleInner}>
                 <ActivityIndicator color={Theme.colors.forestDeep} />
                 <Text style={styles.googleBtnText}>{t.auth.signingInWithGoogle}</Text>
               </View>
             ) : (
-              <View style={styles.btnInner}>
+              <View style={styles.googleInner}>
                 <GoogleLogo size={20} />
-                <Text style={styles.googleBtnText}>{t.auth.continueWithGoogle}</Text>
+                <Text style={styles.googleBtnText}>
+                  {isKn ? "Google ಮೂಲಕ ಸೈನ್ ಇನ್ ಮಾಡಿ" : "Sign in with Google"}
+                </Text>
               </View>
             )}
           </Pressable>
-
-          <View style={styles.securityNote}>
-            <ShieldCheck size={14} color={Theme.colors.slateMuted} />
-            <Text style={styles.securityText}>
-              {isKn
-                ? "Google OAuth 2.0 ಮೂಲಕ ಸುರಕ್ಷಿತವಾಗಿ ದೃಢೀಕರಿಸಲಾಗಿದೆ"
-                : "Secured via Google OAuth 2.0 verification"}
-            </Text>
-          </View>
         </View>
 
         <Pressable
@@ -153,7 +433,7 @@ export default function AuthScreen() {
           </Text>
         </Pressable>
       </ScrollView>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -172,30 +452,32 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   brandHeader: {
+    flexDirection: "row",
     alignItems: "center",
-    marginBottom: 24,
+    justifyContent: "center",
+    gap: 12,
+    marginBottom: 20,
   },
   logoBadge: {
-    width: 56,
-    height: 56,
-    borderRadius: 18,
+    width: 44,
+    height: 44,
+    borderRadius: 13,
     backgroundColor: Theme.colors.forestDeep,
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 12,
   },
   brandTitle: {
-    fontSize: 26,
+    fontFamily: Theme.fonts.serif,
+    fontSize: 22,
     fontWeight: "800",
     color: Theme.colors.forestDeep,
-    letterSpacing: 1.4,
+    letterSpacing: 1.8,
   },
-  brandSub: {
-    fontSize: 13.5,
+  brandTag: {
+    fontSize: 9,
+    fontWeight: "700",
     color: Theme.colors.slateMuted,
-    textAlign: "center",
-    marginTop: 6,
-    lineHeight: 20,
+    letterSpacing: 1.1,
   },
   card: {
     backgroundColor: Theme.colors.white,
@@ -208,40 +490,125 @@ const styles = StyleSheet.create({
     shadowRadius: 12,
     elevation: 2,
   },
-  cardTitle: {
-    fontSize: 19,
-    fontWeight: "800",
+  heading: {
+    fontFamily: Theme.fonts.serif,
+    fontSize: 22,
+    fontWeight: "700",
     color: Theme.colors.forestDeep,
+    marginBottom: 6,
   },
-  cardDesc: {
+  label: {
     fontSize: 13,
-    color: Theme.colors.slateMuted,
-    marginTop: 6,
-    lineHeight: 19,
+    fontWeight: "600",
+    color: Theme.colors.charcoal,
+    marginTop: 14,
+    marginBottom: 6,
   },
-  highlights: {
-    marginTop: 18,
-    gap: 10,
-    backgroundColor: Theme.colors.mutedSage,
-    padding: 14,
-    borderRadius: Theme.radius.md,
+  input: {
+    backgroundColor: Theme.colors.white,
+    borderWidth: 1,
+    borderColor: Theme.colors.sageBorder,
+    borderRadius: Theme.radius.sm,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    fontSize: 15,
+    color: Theme.colors.charcoal,
   },
-  highlightRow: {
+  passwordWrap: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
+    backgroundColor: Theme.colors.white,
+    borderWidth: 1,
+    borderColor: Theme.colors.sageBorder,
+    borderRadius: Theme.radius.sm,
+    paddingRight: 10,
   },
-  highlightText: {
+  passwordInput: {
     flex: 1,
-    fontSize: 12.5,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    fontSize: 15,
+    color: Theme.colors.charcoal,
+  },
+  eyeBtn: {
+    padding: 6,
+  },
+  strengthWrap: {
+    marginTop: 10,
+    backgroundColor: Theme.colors.sandLight,
+    borderRadius: Theme.radius.sm,
+    padding: 10,
+    borderWidth: 1,
+    borderColor: Theme.colors.sageBorder,
+    gap: 8,
+  },
+  strengthHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  strengthTitle: {
+    fontSize: 11.5,
+    fontWeight: "700",
+    color: Theme.colors.charcoal,
+  },
+  strengthLabel: {
+    fontSize: 11.5,
+    fontWeight: "800",
+  },
+  strengthBars: {
+    flexDirection: "row",
+    gap: 4,
+  },
+  strengthBar: {
+    flex: 1,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: Theme.colors.sageBorder,
+  },
+  checksGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+  checkItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    minWidth: "46%",
+  },
+  checkDot: {
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    borderWidth: 1,
+    borderColor: Theme.colors.slateMuted,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  checkDotPassed: {
+    backgroundColor: Theme.colors.success,
+    borderColor: Theme.colors.success,
+  },
+  checkText: {
+    fontSize: 11,
+    color: Theme.colors.slateMuted,
     fontWeight: "600",
+  },
+  checkTextPassed: {
     color: Theme.colors.forestDeep,
-    lineHeight: 18,
+    fontWeight: "700",
+  },
+  termsText: {
+    fontSize: 12,
+    color: Theme.colors.slateMuted,
+    lineHeight: 17,
+    marginTop: 12,
   },
   errorBox: {
-    marginTop: 16,
+    marginTop: 14,
     padding: 12,
-    borderRadius: Theme.radius.md,
+    borderRadius: Theme.radius.sm,
     backgroundColor: Theme.colors.dangerBg,
   },
   errorText: {
@@ -250,46 +617,84 @@ const styles = StyleSheet.create({
     color: Theme.colors.danger,
     lineHeight: 18,
   },
-  googleBtn: {
-    marginTop: 20,
-    backgroundColor: Theme.colors.white,
-    borderWidth: 1.5,
-    borderColor: Theme.colors.forestDeep,
-    borderRadius: Theme.radius.md,
+  loginBtn: {
+    backgroundColor: Theme.colors.forestDeep,
+    borderRadius: Theme.radius.sm,
     paddingVertical: 14,
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 18,
+  },
+  loginBtnPressed: {
+    backgroundColor: Theme.colors.forestEvergreen,
+  },
+  loginBtnText: {
+    fontSize: 15.5,
+    fontWeight: "800",
+    color: Theme.colors.white,
+  },
+  switchRow: {
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    marginTop: 16,
+  },
+  switchPrompt: {
+    fontSize: 13.5,
+    color: Theme.colors.charcoal,
+  },
+  switchLink: {
+    fontSize: 13.5,
+    fontWeight: "800",
+    color: Theme.colors.forestDeep,
+    textDecorationLine: "underline",
+  },
+  orRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginVertical: 18,
+    gap: 10,
+  },
+  orLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: Theme.colors.sageBorder,
+  },
+  orText: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: Theme.colors.forestEvergreen,
+    letterSpacing: 0.8,
+  },
+  googleBtn: {
+    alignSelf: "center",
+    width: "100%",
+    backgroundColor: Theme.colors.white,
+    borderWidth: 1,
+    borderColor: Theme.colors.sageBorder,
+    borderRadius: Theme.radius.sm,
+    paddingVertical: 13,
     paddingHorizontal: 16,
     alignItems: "center",
     justifyContent: "center",
     shadowColor: Theme.colors.forestDark,
-    shadowOpacity: 0.08,
-    shadowRadius: 6,
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
     elevation: 1,
   },
   googleBtnPressed: {
     backgroundColor: Theme.colors.sandLight,
   },
-  btnInner: {
+  googleInner: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 10,
   },
   googleBtnText: {
-    fontSize: 15,
-    fontWeight: "800",
-    color: Theme.colors.forestDeep,
-  },
-  securityNote: {
-    marginTop: 14,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-  },
-  securityText: {
-    fontSize: 11.5,
-    color: Theme.colors.slateMuted,
-    fontWeight: "600",
+    fontSize: 14.5,
+    fontWeight: "700",
+    color: Theme.colors.charcoal,
   },
   guestBtn: {
     marginTop: 18,

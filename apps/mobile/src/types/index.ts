@@ -109,6 +109,11 @@ export interface PropertyDetail {
   reviews: Review[];
   averageRating: number;
   reviewCount: number;
+  officialWebsiteUrl?: string;
+  contactPhone?: string;
+  googlePlaceId?: string;
+  googleMapsUri?: string;
+  googleAttributionRequired?: boolean;
 }
 
 export interface QuoteResponse {
@@ -146,6 +151,11 @@ export interface Booking {
   status: "PendingPayment" | "Confirmed" | "CheckedIn" | "Completed" | "Cancelled" | "Rejected";
   bookingType: "Instant" | "RequestToBook";
   createdAtUtc: string;
+  propertyLatitude?: number;
+  propertyLongitude?: number;
+  propertyAddress?: string;
+  propertyWebsiteUrl?: string;
+  propertyGoogleMapsUri?: string;
   payment?: {
     paymentReference: string;
     provider: string;

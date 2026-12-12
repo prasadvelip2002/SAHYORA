@@ -2,10 +2,15 @@
 
 import React, { useEffect, useState, use } from "react";
 import Link from "next/link";
-import { getBookingByReference } from "@/lib/api";
+import { getBookingByReference, getPropertyBySlug } from "@/lib/api";
 import { Booking } from "@/types";
 import { useLanguage } from "@/context/LanguageContext";
 import RazorpayModal from "@/components/RazorpayModal";
+import {
+  buildGoogleMapsUrl,
+  isValidCoordinates,
+  sanitizeWebsiteUrl,
+} from "@/lib/externalLinks";
 import {
   CheckCircle2,
   Calendar,
@@ -25,7 +30,9 @@ import {
   QrCode,
   CreditCard,
   Sparkles,
-  AlertCircle
+  AlertCircle,
+  ExternalLink,
+  Globe
 } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -37,10 +44,41 @@ export default function BookingVoucherPage({ params }: { params: Promise<{ refer
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
+  const [resolvedLat, setResolvedLat] = useState<number | undefined>(undefined);
+  const [resolvedLng, setResolvedLng] = useState<number | undefined>(undefined);
+  const [resolvedWebsite, setResolvedWebsite] = useState<string | undefined>(undefined);
+  const [resolvedMapsUri, setResolvedMapsUri] = useState<string | undefined>(undefined);
 
   useEffect(() => {
     getBookingByReference(resolvedParams.reference)
-      .then((data) => setBooking(data))
+      .then(async (data) => {
+        setBooking(data);
+        setResolvedLat(data.propertyLatitude);
+        setResolvedLng(data.propertyLongitude);
+        setResolvedWebsite(data.propertyWebsiteUrl);
+        setResolvedMapsUri(data.propertyGoogleMapsUri);
+
+        if (
+          data.propertySlug &&
+          (!isValidCoordinates(data.propertyLatitude, data.propertyLongitude) || !data.propertyWebsiteUrl)
+        ) {
+          try {
+            const prop = await getPropertyBySlug(data.propertySlug);
+            if (!isValidCoordinates(data.propertyLatitude, data.propertyLongitude)) {
+              setResolvedLat(prop.latitude);
+              setResolvedLng(prop.longitude);
+            }
+            if (!data.propertyWebsiteUrl && prop.officialWebsiteUrl) {
+              setResolvedWebsite(prop.officialWebsiteUrl);
+            }
+            if (!data.propertyGoogleMapsUri && prop.googleMapsUri) {
+              setResolvedMapsUri(prop.googleMapsUri);
+            }
+          } catch {
+            // Keep existing booking info if property lookup fails
+          }
+        }
+      })
       .catch((err) => setError(err.message || "Failed to load booking voucher."))
       .finally(() => setLoading(false));
   }, [resolvedParams.reference]);
@@ -154,8 +192,44 @@ export default function BookingVoucherPage({ params }: { params: Promise<{ refer
                 </div>
                 <p className="text-xs text-slate-muted flex items-center gap-1.5 pt-1">
                   <MapPin className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
-                  <span>Joida & Kali River Basin, Uttara Kannada, Karnataka</span>
+                  <span>{booking.propertyAddress || "Uttara Kannada, Karnataka"}</span>
                 </p>
+                {(() => {
+                  const mapsUrl = buildGoogleMapsUrl(resolvedLat, resolvedLng, resolvedMapsUri);
+                  const websiteUrl = sanitizeWebsiteUrl(resolvedWebsite);
+                  return (
+                    <div className="flex flex-wrap items-center gap-2 pt-2 print:hidden">
+                      {mapsUrl ? (
+                        <a
+                          href={mapsUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-forest-green text-white text-[11px] font-bold hover:bg-forest-dark transition"
+                        >
+                          <MapPin className="w-3 h-3 text-emerald-300" />
+                          <span>Open in Google Maps</span>
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                      ) : (
+                        <span className="text-[11px] text-slate-muted">
+                          Location coordinates unavailable
+                        </span>
+                      )}
+                      {websiteUrl && (
+                        <a
+                          href={websiteUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white border border-sage-border text-[11px] font-bold text-forest-green hover:bg-forest-green/5 transition"
+                        >
+                          <Globe className="w-3 h-3 text-emerald-700" />
+                          <span>Official Resort Website</span>
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
 
               <div className="space-y-2 md:text-right md:border-l md:border-sage-border/50 md:pl-6">

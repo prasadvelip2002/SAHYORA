@@ -50,7 +50,8 @@ export default function ExploreScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ destination?: string; category?: string }>();
-  const { formatNumber } = useLanguage();
+  const { language, formatNumber } = useLanguage();
+  const isKn = language === "kn";
   const { columns, containerStyle, isWideWeb } = useResponsiveLayout();
 
   const [queryText, setQueryText] = useState("");
@@ -243,7 +244,7 @@ export default function ExploreScreen() {
 
       {/* Slim Results + List/Map Bar */}
       <View style={[styles.metaBar, containerStyle]}>
-        <Text style={styles.countText}>
+        <Text style={[styles.countText, isKn && styles.countTextKn]}>
           {formatNumber(properties.length)} sanctuaries available
         </Text>
 
@@ -459,8 +460,13 @@ const styles = StyleSheet.create({
   },
   countText: {
     fontSize: 13,
+    lineHeight: 20,
     fontWeight: "700",
     color: Theme.colors.charcoal,
+  },
+  countTextKn: {
+    fontFamily: Theme.fonts.kannada,
+    lineHeight: 23,
   },
   viewToggle: {
     flexDirection: "row",

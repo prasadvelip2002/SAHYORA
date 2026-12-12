@@ -433,7 +433,44 @@ export async function searchProperties(params: SearchParams = {}): Promise<{
     }>(`/properties?${query.toString()}`);
 
     if (res && res.items && res.items.length > 0) {
-      return res;
+      const enriched = res.items.map((item) => {
+        if (typeof item.latitude === "number" && typeof item.longitude === "number" && item.latitude !== 0 && item.longitude !== 0) {
+          return item;
+        }
+        const fbMatch = FALLBACK_SANCTUARIES.find((f) => f.slug === item.slug);
+        if (fbMatch?.latitude && fbMatch?.longitude) {
+          return {
+            ...item,
+            latitude: fbMatch.latitude,
+            longitude: fbMatch.longitude,
+            pincode: item.pincode || fbMatch.pincode,
+          };
+        }
+        const pinMatch = item.addressLine?.match(/\b(58\d{4})\b/);
+        const pinKey = pinMatch?.[1];
+        const pinInfo = pinKey ? KN_PINCODE_DIRECTORY[pinKey] : undefined;
+        const destKey = (item.destinationSlug || item.destinationName || "").toLowerCase();
+        const destEntry = Object.values(KN_PINCODE_DIRECTORY).find((p) =>
+          destKey.includes(p.town.toLowerCase()) || destKey.includes(p.district.toLowerCase())
+        );
+        const anchor = pinInfo || destEntry || KN_PINCODE_DIRECTORY["581186"];
+        let hash = 0;
+        for (let i = 0; i < item.slug.length; i++) {
+          hash = (hash * 31 + item.slug.charCodeAt(i)) | 0;
+        }
+        const latOffset = ((hash % 17) - 8) * 0.0022;
+        const lngOffset = (((hash >> 4) % 17) - 8) * 0.0022;
+        return {
+          ...item,
+          pincode: item.pincode || pinKey || anchor.pincode,
+          latitude: anchor.latitude + latOffset,
+          longitude: anchor.longitude + lngOffset,
+        };
+      });
+      return {
+        ...res,
+        items: enriched,
+      };
     }
     return filterFallbackSanctuaries(params);
   } catch {
@@ -895,6 +932,101 @@ export async function payBooking(id: string, paymentMethod: string = "Card"): Pr
   }
 }
 
+export interface RazorpayOrderResponse {
+  orderId: string;
+  amount: number;
+  currency: string;
+  keyId: string;
+  receipt?: string;
+  bookingId?: string;
+}
+
+export async function createRazorpayOrder(params: {
+  bookingId?: string;
+  amount?: number;
+  receipt?: string;
+  description?: string;
+}): Promise<RazorpayOrderResponse> {
+  const isUuid =
+    typeof params.bookingId === "string" &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(params.bookingId);
+
+  if (isUuid && params.bookingId) {
+    return request<RazorpayOrderResponse>(
+      `/bookings/${encodeURIComponent(params.bookingId)}/razorpay-order`,
+      { method: "POST" }
+    );
+  }
+
+  return request<RazorpayOrderResponse>("/payments/razorpay/order", {
+    method: "POST",
+    body: JSON.stringify({
+      amount: params.amount,
+      currency: "INR",
+      receipt: params.receipt,
+      description: params.description,
+    }),
+  });
+}
+
+export async function verifyRazorpayPayment(params: {
+  bookingId?: string;
+  razorpayOrderId: string;
+  razorpayPaymentId: string;
+  razorpaySignature: string;
+  paymentMethod?: string;
+}): Promise<Booking> {
+  const isUuid =
+    typeof params.bookingId === "string" &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(params.bookingId);
+
+  if (isUuid && params.bookingId) {
+    return request<Booking>(
+      `/bookings/${encodeURIComponent(params.bookingId)}/razorpay-verify`,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          bookingId: params.bookingId,
+          razorpayOrderId: params.razorpayOrderId,
+          razorpayPaymentId: params.razorpayPaymentId,
+          razorpaySignature: params.razorpaySignature,
+          paymentMethod: params.paymentMethod,
+        }),
+      }
+    );
+  }
+
+  await request<{ verified: boolean }>("/payments/razorpay/verify", {
+    method: "POST",
+    body: JSON.stringify({
+      razorpayOrderId: params.razorpayOrderId,
+      razorpayPaymentId: params.razorpayPaymentId,
+      razorpaySignature: params.razorpaySignature,
+      paymentMethod: params.paymentMethod,
+    }),
+  });
+
+  if (typeof window !== "undefined" && params.bookingId) {
+    const all: Booking[] = JSON.parse(localStorage.getItem("aavora_bookings") || "[]");
+    const found = all.find((b) => b.id === params.bookingId);
+    if (found) {
+      found.status = "Confirmed";
+      found.payment = {
+        paymentReference: params.razorpayPaymentId,
+        provider: params.paymentMethod || "Razorpay",
+        amount: found.totalAmount,
+        currency: "INR",
+        status: "Paid",
+        createdAtUtc: new Date().toISOString(),
+      };
+      localStorage.setItem("aavora_bookings", JSON.stringify(all));
+      return found;
+    }
+  }
+
+  return payBooking(params.bookingId || "local", params.paymentMethod || "Razorpay");
+}
+
 export async function cancelBooking(id: string, reason: string): Promise<{ message: string }> {
   return request<{ message: string }>(`/bookings/${id}/cancel`, {
     method: "POST",
@@ -1011,6 +1143,148 @@ export async function getOwnerProperties(): Promise<PropertySummary[]> {
   return FALLBACK_SANCTUARIES.slice(0, 2);
 }
 
+export async function importOwnerPropertyPreview(data: {
+  googleMapsUrl?: string;
+  websiteUrl?: string;
+  ownerAuthorized: boolean;
+}): Promise<import("@/types").ImportedPropertyDraft> {
+  return request<import("@/types").ImportedPropertyDraft>("/owner/properties/import-preview", {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+}
+
+export async function getOwnerPropertyDetail(id: string): Promise<{
+  id: string;
+  destinationId: string;
+  categoryId: string;
+  name: string;
+  slug: string;
+  tagline: string;
+  description: string;
+  addressLine: string;
+  latitude: number;
+  longitude: number;
+  checkInTime: string;
+  checkOutTime: string;
+  houseRules: string;
+  cancellationPolicy: string;
+  isInstantBookable: boolean;
+  amenities: string[];
+  imageUrls: string[];
+  officialWebsiteUrl: string;
+  contactPhone: string;
+  googleMapsUri: string;
+  status: string;
+  isPublished: boolean;
+}> {
+  return request(`/owner/properties/${encodeURIComponent(id)}`);
+}
+
+async function compressImageForUpload(file: File): Promise<File> {
+  if (typeof document === "undefined") return file;
+  if (file.size <= 350 * 1024 && ["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+    return file;
+  }
+
+  return new Promise((resolve) => {
+    const img = new Image();
+    const objectUrl = URL.createObjectURL(file);
+    img.onload = () => {
+      try {
+        const maxDim = 1600;
+        let { width, height } = img;
+        if (width > maxDim || height > maxDim) {
+          const ratio = Math.min(maxDim / width, maxDim / height);
+          width = Math.round(width * ratio);
+          height = Math.round(height * ratio);
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          URL.revokeObjectURL(objectUrl);
+          resolve(file);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, width, height);
+        canvas.toBlob(
+          (blob) => {
+            URL.revokeObjectURL(objectUrl);
+            if (!blob) {
+              resolve(file);
+              return;
+            }
+            const cleanBase = file.name.replace(/\.[^.]+$/, "") || "resort-photo";
+            resolve(new File([blob], `${cleanBase}.jpg`, { type: "image/jpeg" }));
+          },
+          "image/jpeg",
+          0.84
+        );
+      } catch {
+        URL.revokeObjectURL(objectUrl);
+        resolve(file);
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      resolve(file);
+    };
+    img.src = objectUrl;
+  });
+}
+
+export async function uploadOwnerPropertyImage(file: File): Promise<{ id: string; imageUrl: string }> {
+  const prepared = await compressImageForUpload(file);
+  const token = getStoredToken();
+  const form = new FormData();
+  form.append("file", prepared);
+
+  const headers: Record<string, string> = {};
+  if (token) headers["Authorization"] = `Bearer ${token}`;
+
+  const response = await fetch(`${API_BASE_URL}/owner/uploads/image`, {
+    method: "POST",
+    headers,
+    body: form,
+  });
+
+  if (!response.ok) {
+    let errMsg = `Photo upload failed (${response.status})`;
+    try {
+      const json = await response.json();
+      if (json?.message) errMsg = json.message;
+    } catch {}
+    throw new Error(errMsg);
+  }
+
+  return response.json();
+}
+
+export async function updateOwnerProperty(id: string, data: any): Promise<any> {
+  return request<any>(`/owner/properties/${encodeURIComponent(id)}`, {
+    method: "PUT",
+    body: JSON.stringify(data),
+  });
+}
+
+export async function publishOwnerProperty(id: string): Promise<{ message: string }> {
+  if (typeof window !== "undefined") {
+    try {
+      const stored = JSON.parse(localStorage.getItem("aavora_owner_properties") || "[]");
+      const updated = stored.map((p: any) =>
+        p.id === id ? { ...p, status: "Approved", isPublished: true } : p
+      );
+      localStorage.setItem("aavora_owner_properties", JSON.stringify(updated));
+    } catch {}
+  }
+
+  return request<{ message: string }>(`/owner/properties/${encodeURIComponent(id)}/publish`, {
+    method: "POST",
+  });
+}
+
 export async function createOwnerProperty(data: any): Promise<any> {
   if (typeof window !== "undefined") {
     try {
@@ -1021,6 +1295,8 @@ export async function createOwnerProperty(data: any): Promise<any> {
         startingPrice: 3500,
         averageRating: 5.0,
         reviewCount: 1,
+        status: data.publishImmediately === false ? "Draft" : "Approved",
+        isPublished: data.publishImmediately !== false,
         ...data,
       };
       stored.unshift(newProp);
@@ -1269,6 +1545,44 @@ export async function setRateOverride(data: {
     method: "POST",
     body: JSON.stringify(data),
   });
+}
+
+export async function getOwnerIcalFeeds(): Promise<import("@/types").IcalFeedItem[]> {
+  return request<import("@/types").IcalFeedItem[]>("/owner/calendar/feeds");
+}
+
+export async function connectOwnerIcalFeed(data: {
+  accommodationUnitId: string;
+  providerName: string;
+  feedUrl: string;
+}): Promise<import("@/types").IcalSyncResult> {
+  return request<import("@/types").IcalSyncResult>("/owner/calendar/feeds", {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+}
+
+export async function syncOwnerIcalFeedNow(feedId: string): Promise<import("@/types").IcalSyncResult> {
+  return request<import("@/types").IcalSyncResult>(
+    `/owner/calendar/feeds/${encodeURIComponent(feedId)}/sync`,
+    { method: "POST" }
+  );
+}
+
+export async function toggleOwnerIcalFeed(
+  feedId: string
+): Promise<{ id: string; isActive: boolean; status: string }> {
+  return request<{ id: string; isActive: boolean; status: string }>(
+    `/owner/calendar/feeds/${encodeURIComponent(feedId)}/toggle`,
+    { method: "PUT" }
+  );
+}
+
+export async function deleteOwnerIcalFeed(feedId: string): Promise<{ message: string }> {
+  return request<{ message: string }>(
+    `/owner/calendar/feeds/${encodeURIComponent(feedId)}`,
+    { method: "DELETE" }
+  );
 }
 
 // --- Owner Reports & Analytics ---

@@ -36,6 +36,8 @@ import { useLanguage } from "../src/context/LanguageContext";
 import { useAuth } from "../src/context/AuthContext";
 import { useResponsiveLayout } from "../src/components/ResponsiveWrap";
 import { WebTopNav } from "../src/components/WebTopNav";
+import { AnimatedHoverCard } from "../src/components/AnimatedHoverCard";
+import { Footer } from "../src/components/Footer";
 import {
   EXPERIENCES_DATA,
   INITIAL_JOURNALS,
@@ -43,7 +45,7 @@ import {
   type TravelerJournal,
 } from "../src/lib/experiencesData";
 
-type DestFilter = "all" | "joida" | "dandeli" | "gokarna" | "karwar";
+type DestFilter = "all" | "joida" | "dandeli" | "gokarna" | "karwar" | "sirsi";
 type MoodFilter = "all" | "water" | "wildlife" | "coastal" | "island" | "plantation";
 
 const CUSTOM_JOURNALS_KEY = "sahyora_custom_journals";
@@ -54,6 +56,7 @@ const DEST_OPTIONS: { id: DestFilter; label: string; labelKn: string }[] = [
   { id: "dandeli", label: "Dandeli", labelKn: "ದಾಂಡೇಲಿ" },
   { id: "gokarna", label: "Gokarna", labelKn: "ಗೋಕರ್ಣ" },
   { id: "karwar", label: "Karwar", labelKn: "ಕಾರವಾರ" },
+  { id: "sirsi", label: "Sirsi", labelKn: "ಶಿರಸಿ" },
 ];
 
 const MOOD_OPTIONS: { id: MoodFilter; label: string; labelKn: string }[] = [
@@ -175,7 +178,7 @@ export default function ExperiencesScreen() {
       destination: journalDest,
       destinationLabel: meta.en,
       destinationLabelKn: meta.kn,
-      stayName: stayName.trim() || "SAHYORA Partner Sanctuary",
+      stayName: stayName.trim() || "KaravaliGo Partner Sanctuary",
       visitDate: "Just Recorded",
       rating,
       headline: headline.trim(),
@@ -214,7 +217,7 @@ export default function ExperiencesScreen() {
       <StatusBar style="dark" />
       <Stack.Screen
         options={{
-          title: isKn ? "ಅನುಭವಗಳು · SAHYORA" : "Experiences · SAHYORA",
+          title: isKn ? "ಅನುಭವಗಳು · KaravaliGo" : "Experiences · KaravaliGo",
           headerShown: !isWideWeb,
           headerStyle: { backgroundColor: Theme.colors.forestDeep },
           headerTintColor: Theme.colors.white,
@@ -230,13 +233,13 @@ export default function ExperiencesScreen() {
         showsVerticalScrollIndicator={false}
       >
         {/* 1. EDITORIAL HERO SECTION */}
-        <View style={[containerStyle, styles.heroWrap]}>
+        <View style={[containerStyle, styles.heroWrap, isWideWeb && { paddingTop: 28 }]}>
           <View style={styles.heroPill}>
             <Sparkles size={12} color={Theme.colors.amberGold} />
             <Text style={styles.heroPillText}>
               {isKn
-                ? "ಸಹ್ಯೋರಾ ಯಾತ್ರೆಗಳು ಮತ್ತು ಪ್ರವಾಸಿ ದಿನಚರಿ"
-                : "SAHYORA EXPEDITIONS & FIELD JOURNALS"}
+                ? "ಕರಾವಳಿಗೋ ಯಾತ್ರೆಗಳು ಮತ್ತು ಪ್ರವಾಸಿ ದಿನಚರಿ"
+                : "KARAVALIGO EXPEDITIONS & FIELD JOURNALS"}
             </Text>
           </View>
 
@@ -244,8 +247,29 @@ export default function ExperiencesScreen() {
             style={[
               styles.heroTitle,
               {
-                fontSize: isDesktop ? 44 : isTablet ? 34 : 26,
-                lineHeight: isDesktop ? 52 : isTablet ? 40 : 32,
+                fontFamily: isKn ? Theme.fonts.kannada : Theme.fonts.serif,
+                fontSize: isKn
+                  ? isDesktop
+                    ? 30
+                    : isTablet
+                      ? 24
+                      : 20
+                  : isDesktop
+                    ? 44
+                    : isTablet
+                      ? 34
+                      : 26,
+                lineHeight: isKn
+                  ? isDesktop
+                    ? 44
+                    : isTablet
+                      ? 36
+                      : 30
+                  : isDesktop
+                    ? 52
+                    : isTablet
+                      ? 40
+                      : 32,
               },
             ]}
           >
@@ -312,18 +336,25 @@ export default function ExperiencesScreen() {
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.polaroidTrack}
+            contentContainerStyle={[
+              styles.polaroidTrack,
+              isDesktop && { justifyContent: "center", width: "100%" },
+            ]}
           >
             {allJournals.map((j, idx) => (
-              <Pressable
+              <AnimatedHoverCard
                 key={`pol-${j.id}`}
                 onPress={scrollToJournals}
-                style={[
-                  styles.polaroidCard,
-                  isTablet && {
-                    transform: [{ rotate: idx % 2 === 0 ? "-1.2deg" : "1.2deg" }],
-                  },
-                ]}
+                style={styles.polaroidCard}
+                hoveredStyle={styles.polaroidCardHovered}
+                baseRotateDeg={isTablet ? (idx % 2 === 0 ? -1.4 : 1.4) : 0}
+                hoverRotateDeg={0}
+                baseTranslateY={0}
+                hoverTranslateY={-9}
+                baseScale={1}
+                hoverScale={1.04}
+                baseZIndex={2}
+                hoverZIndex={25}
               >
                 <View style={styles.polaroidImgWrap}>
                   <Image
@@ -344,7 +375,7 @@ export default function ExperiencesScreen() {
                   — {isKn && j.authorNameKn ? j.authorNameKn : j.authorName},{" "}
                   {isKn && j.authorCityKn ? j.authorCityKn : j.authorCity}
                 </Text>
-              </Pressable>
+              </AnimatedHoverCard>
             ))}
           </ScrollView>
         </View>
@@ -428,7 +459,17 @@ export default function ExperiencesScreen() {
               <Text style={styles.sectionEyebrow}>
                 {isKn ? "ತಜ್ಞರ ಮಾರ್ಗದರ್ಶನದ ಯಾತ್ರೆಗಳು" : "CURATED SANCTUARY EXPEDITIONS"}
               </Text>
-              <Text style={[styles.sectionTitle, isTablet && { fontSize: 28 }]}>
+              <Text
+                style={[
+                  styles.sectionTitle,
+                  isTablet && { fontSize: 28 },
+                  isKn && {
+                    fontFamily: Theme.fonts.kannada,
+                    fontSize: isTablet ? 21 : 17,
+                    lineHeight: isTablet ? 31 : 26,
+                  },
+                ]}
+              >
                 {isKn
                   ? "ಸ್ಥಳೀಯ ಪ್ರಕೃತಿತಜ್ಞರು ಮತ್ತು ನಾವಿಕರ ಮಾರ್ಗದರ್ಶನ"
                   : "Guided by Local Naturalists & Rivermen"}
@@ -490,7 +531,17 @@ export default function ExperiencesScreen() {
                     </View>
 
                     <View style={styles.expBody}>
-                      <Text style={styles.expTitle} numberOfLines={2}>
+                      <Text
+                        style={[
+                          styles.expTitle,
+                          isKn && {
+                            fontFamily: Theme.fonts.kannada,
+                            fontSize: 16,
+                            lineHeight: 24,
+                          },
+                        ]}
+                        numberOfLines={2}
+                      >
                         {isKn ? exp.titleKn : exp.title}
                       </Text>
 
@@ -655,6 +706,8 @@ export default function ExperiencesScreen() {
             })}
           </View>
         </View>
+
+        <Footer />
       </ScrollView>
 
       {/* RECORD YOUR FIELD JOURNAL MODAL */}
@@ -669,7 +722,7 @@ export default function ExperiencesScreen() {
             <ScrollView showsVerticalScrollIndicator={false}>
               <View style={styles.modalHeader}>
                 <View>
-                  <Text style={styles.modalEyebrow}>SAHYORA GUESTBOOK</Text>
+                  <Text style={styles.modalEyebrow}>KARAVALIGO GUESTBOOK</Text>
                   <Text style={styles.modalTitle}>
                     {isKn ? "ನಿಮ್ಮ ಪ್ರವಾಸಿ ದಿನಚರಿ ಬರೆಯಿರಿ" : "Record Your Field Journal"}
                   </Text>
@@ -813,13 +866,13 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingTop: 18,
+    paddingTop: 22,
     paddingBottom: 56,
     gap: 24,
   },
   heroWrap: {
     alignItems: "center",
-    paddingTop: 8,
+    paddingTop: 14,
     paddingHorizontal: 16,
     gap: 12,
   },
@@ -847,7 +900,6 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   heroTitleItalic: {
-    fontStyle: "italic",
     color: Theme.colors.forestDeep,
   },
   heroSub: {
@@ -959,6 +1011,13 @@ const styles = StyleSheet.create({
     elevation: 2,
     gap: 6,
   },
+  polaroidCardHovered: {
+    borderColor: Theme.colors.forestEvergreen,
+    shadowOpacity: 0.2,
+    shadowRadius: 18,
+    elevation: 8,
+    zIndex: 10,
+  },
   polaroidImgWrap: {
     height: 148,
     borderRadius: 8,
@@ -1020,7 +1079,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 5,
     paddingHorizontal: 13,
-    paddingVertical: 7,
+    paddingVertical: 8,
     borderRadius: 999,
     backgroundColor: Theme.colors.warmIvory,
     borderWidth: 1,
@@ -1032,6 +1091,7 @@ const styles = StyleSheet.create({
   },
   filterPillText: {
     fontSize: 12,
+    lineHeight: 19,
     fontWeight: "600",
     color: Theme.colors.forestDeep,
   },
@@ -1041,7 +1101,7 @@ const styles = StyleSheet.create({
   },
   vibePill: {
     paddingHorizontal: 13,
-    paddingVertical: 7,
+    paddingVertical: 8,
     borderRadius: 999,
     backgroundColor: Theme.colors.mutedSage,
     borderWidth: 1,
@@ -1053,6 +1113,7 @@ const styles = StyleSheet.create({
   },
   vibePillText: {
     fontSize: 12,
+    lineHeight: 19,
     fontWeight: "600",
     color: Theme.colors.charcoal,
   },

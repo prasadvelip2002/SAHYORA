@@ -20,12 +20,18 @@ public class BookingsController : ControllerBase
     private readonly AavoraDbContext _db;
     private readonly IBookingEngine _bookingEngine;
     private readonly IPaymentService _paymentService;
+    private readonly IRazorpayService _razorpayService;
 
-    public BookingsController(AavoraDbContext db, IBookingEngine bookingEngine, IPaymentService paymentService)
+    public BookingsController(
+        AavoraDbContext db,
+        IBookingEngine bookingEngine,
+        IPaymentService paymentService,
+        IRazorpayService razorpayService)
     {
         _db = db;
         _bookingEngine = bookingEngine;
         _paymentService = paymentService;
+        _razorpayService = razorpayService;
     }
 
     [HttpPost("quote")]
@@ -146,6 +152,75 @@ public class BookingsController : ControllerBase
     }
 
     [Authorize]
+    [HttpPost("{id}/razorpay-order")]
+    public async Task<ActionResult> CreateRazorpayOrder(Guid id)
+    {
+        var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+        if (!Guid.TryParse(userIdStr, out var currentUserId)) return Unauthorized();
+
+        try
+        {
+            var order = await _razorpayService.CreateBookingOrderAsync(id, currentUserId);
+            return Ok(new
+            {
+                orderId = order.OrderId,
+                amount = order.AmountPaise,
+                currency = order.Currency,
+                keyId = order.KeyId,
+                receipt = order.Receipt,
+                bookingId = id
+            });
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new { message = ex.Message });
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Forbid();
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
+    [Authorize]
+    [HttpPost("{id}/razorpay-verify")]
+    public async Task<ActionResult<BookingResponseDto>> VerifyRazorpayPayment(
+        Guid id,
+        [FromBody] VerifyRazorpayPaymentRequest req)
+    {
+        var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+        if (!Guid.TryParse(userIdStr, out var currentUserId)) return Unauthorized();
+
+        try
+        {
+            var booking = await _razorpayService.VerifyBookingPaymentAsync(
+                id,
+                currentUserId,
+                req.RazorpayOrderId,
+                req.RazorpayPaymentId,
+                req.RazorpaySignature,
+                req.PaymentMethod);
+
+            return await GetBookingByReference(booking.BookingReference);
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new { message = ex.Message });
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
+    [Authorize]
     [HttpPost("{id}/cancel")]
     public async Task<ActionResult> CancelBooking(Guid id, [FromBody] CancelBookingRequest req)
     {
@@ -210,7 +285,12 @@ public class BookingsController : ControllerBase
             b.Status,
             b.BookingType,
             b.CreatedAtUtc,
-            paymentDto
+            paymentDto,
+            b.Property.Latitude,
+            b.Property.Longitude,
+            b.Property.AddressLine,
+            b.Property.OfficialWebsiteUrl,
+            b.Property.GoogleMapsUri
         );
     }
 }

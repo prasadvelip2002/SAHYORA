@@ -36,6 +36,11 @@ import { useLanguage } from "../src/context/LanguageContext";
 import { useAuth } from "../src/context/AuthContext";
 import { useResponsiveLayout } from "../src/components/ResponsiveWrap";
 import { WebTopNav } from "../src/components/WebTopNav";
+import { AnimatedHoverCard } from "../src/components/AnimatedHoverCard";
+import { CheckoutModal, RazorpayVerifiedResult } from "../src/components/CheckoutModal";
+import { Footer } from "../src/components/Footer";
+import { createActivityBooking } from "../src/lib/api";
+import { showAlert, showConfirm } from "../src/lib/crossAlert";
 import {
   ACTIVITIES_DATA,
   type ActivityItem,
@@ -46,18 +51,18 @@ type RegionFilter = "all" | "dandeli" | "joida" | "gokarna" | "karwar";
 type SortOption = "featured" | "price-asc" | "price-desc" | "rating";
 
 const REGIONS: { id: RegionFilter; label: string; labelKn: string }[] = [
-  { id: "all", label: "All Regions", labelKn: "ಎಲ್ಲಾ ಪ್ರದೇಶಗಳು" },
-  { id: "dandeli", label: "Dandeli Rapids", labelKn: "ದಾಂಡೇಲಿ ಜಲಪಾತಗಳು" },
-  { id: "joida", label: "Joida Canopies", labelKn: "ಜೋಯಿಡಾ ಕಾನನ" },
-  { id: "gokarna", label: "Gokarna Coast", labelKn: "ಗೋಕರ್ಣ ತೀರ" },
-  { id: "karwar", label: "Karwar Bays", labelKn: "ಕಾರವಾರ ಕೊಲ್ಲಿಗಳು" },
+  { id: "all", label: "All Regions", labelKn: "ಎಲ್ಲಾ" },
+  { id: "dandeli", label: "Dandeli", labelKn: "ದಾಂಡೇಲಿ" },
+  { id: "joida", label: "Joida", labelKn: "ಜೋಯಿಡಾ" },
+  { id: "gokarna", label: "Gokarna", labelKn: "ಗೋಕರ್ಣ" },
+  { id: "karwar", label: "Karwar", labelKn: "ಕಾರವಾರ" },
 ];
 
 const SORT_LABELS: Record<SortOption, { en: string; kn: string }> = {
   featured: { en: "Featured", kn: "ವಿಶೇಷ" },
-  "price-asc": { en: "Price: Low-High", kn: "ಬೆಲೆ: ಕಡಿಮೆ-ಹೆಚ್ಚು" },
-  "price-desc": { en: "Price: High-Low", kn: "ಬೆಲೆ: ಹೆಚ್ಚು-ಕಡಿಮೆ" },
-  rating: { en: "Top Rated", kn: "ಅತಿ ಹೆಚ್ಚು ರೇಟಿಂಗ್" },
+  "price-asc": { en: "Price: Low-High", kn: "ಕಡಿಮೆ-ಹೆಚ್ಚು" },
+  "price-desc": { en: "Price: High-Low", kn: "ಹೆಚ್ಚು-ಕಡಿಮೆ" },
+  rating: { en: "Top Rated", kn: "ಟಾಪ್ ರೇಟಿಂಗ್" },
 };
 
 export default function ActivitiesScreen() {
@@ -83,6 +88,9 @@ export default function ActivitiesScreen() {
   const [guestContact, setGuestContact] = useState(user?.email || "");
   const [bookingNotes, setBookingNotes] = useState("");
   const [bookingRef, setBookingRef] = useState<string | null>(null);
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [paidMethod, setPaidMethod] = useState<string | null>(null);
+  const [bookingError, setBookingError] = useState("");
 
   const tribeCounts = useMemo(() => {
     const counts: Record<TravelTribe, number> = {
@@ -102,27 +110,27 @@ export default function ActivitiesScreen() {
     () => [
       {
         id: "all" as TravelTribe,
-        label: isKn ? "ಎಲ್ಲಾ ಸಾಹಸಗಳು" : "All Pursuits",
+        label: isKn ? "ಎಲ್ಲಾ" : "All",
         count: tribeCounts.all,
       },
       {
         id: "single" as TravelTribe,
-        label: isKn ? "ಒಂಟಿ ಸಾಹಸಿ" : "Solo Explorer",
+        label: isKn ? "ಒಂಟಿ" : "Solo",
         count: tribeCounts.single,
       },
       {
         id: "couple" as TravelTribe,
-        label: isKn ? "ಜೋಡಿ ಪ್ರಣಯ" : "Couples Romance",
+        label: isKn ? "ಜೋಡಿ" : "Couples",
         count: tribeCounts.couple,
       },
       {
         id: "group" as TravelTribe,
-        label: isKn ? "ಗೆಳೆಯರ ಬಳಗ" : "Friends Squad",
+        label: isKn ? "ಗುಂಪು" : "Squad",
         count: tribeCounts.group,
       },
       {
         id: "family" as TravelTribe,
-        label: isKn ? "ಕುಟುಂಬ ಮತ್ತು ಮಕ್ಕಳು" : "Family & Kids",
+        label: isKn ? "ಕುಟುಂಬ" : "Family",
         count: tribeCounts.family,
       },
     ],
@@ -178,6 +186,9 @@ export default function ActivitiesScreen() {
     setDetailsActivity(null);
     setBookingActivity(act);
     setBookingRef(null);
+    setPaidMethod(null);
+    setBookingError("");
+    setCheckoutOpen(false);
     setGuestCount(act.tribe === "single" ? 1 : act.tribe === "group" ? 4 : 2);
     if (!guestName && user?.fullName) setGuestName(user.fullName);
     if (!guestContact && user?.email) setGuestContact(user.email);
@@ -185,14 +196,61 @@ export default function ActivitiesScreen() {
 
   const confirmBooking = () => {
     if (!bookingActivity) return;
-    const code = `SAH-ACT-${Math.floor(1000 + Math.random() * 9000)}`;
-    setBookingRef(code);
+    setBookingError("");
+    if (!user) {
+      showConfirm(
+        isKn ? "ಸೈನ್ ಇನ್ ಅಗತ್ಯವಿದೆ" : "Sign In Required",
+        isKn
+          ? "ರೇಜರ್‌ಪೇ ಮೂಲಕ ಪಾವತಿಸಿ ಚಟುವಟಿಕೆ ಕಾಯ್ದಿರಿಸಲು ದಯವಿಟ್ಟು ಸೈನ್ ಇನ್ ಮಾಡಿ."
+          : "Please sign in to pay via Razorpay and reserve this activity.",
+        () => {
+          setBookingActivity(null);
+          router.push("/auth");
+        },
+        isKn ? "ಸೈನ್ ಇನ್" : "Sign In"
+      );
+      return;
+    }
+    if (!guestName.trim() || !guestContact.trim()) {
+      const msg = isKn
+        ? "ದಯವಿಟ್ಟು ಪೂರ್ಣ ಹೆಸರು ಮತ್ತು ಫೋನ್/ಇಮೇಲ್ ನಮೂದಿಸಿ."
+        : "Please enter your full name and phone number or email before proceeding to payment.";
+      setBookingError(msg);
+      showAlert(isKn ? "ವಿವರಗಳು ಅಗತ್ಯವಿದೆ" : "Details Required", msg);
+      return;
+    }
+    setCheckoutOpen(true);
+  };
+
+  const handlePaymentConfirm = async (method: string, paymentReference?: string) => {
+    if (!bookingActivity) return;
+    const saved = await createActivityBooking({
+      activityId: bookingActivity.id,
+      activityTitle: bookingActivity.title,
+      destinationName: bookingActivity.destinationName,
+      imageUrl: bookingActivity.images[0],
+      preferredDate,
+      guests: guestCount,
+      pricePerPerson: bookingActivity.pricePerPerson,
+      guestName: guestName.trim(),
+      guestContact: guestContact.trim(),
+      notes: bookingNotes,
+      paymentProvider: method,
+      paymentReference,
+    });
+    setPaidMethod(method);
+    setBookingRef(saved.bookingReference);
+    setCheckoutOpen(false);
+  };
+
+  const handleActivityRazorpaySuccess = async (result: RazorpayVerifiedResult) => {
+    await handlePaymentConfirm(result.method, result.paymentId);
   };
 
   const gridCols = width >= 1100 ? 3 : width >= 680 ? 2 : 1;
 
   const renderTribeIcon = (id: TravelTribe, active: boolean) => {
-    const color = active ? Theme.colors.mintFresh : "rgba(232, 239, 234, 0.72)";
+    const color = active ? Theme.colors.white : Theme.colors.forestEvergreen;
     if (id === "single") return <User size={13} color={color} />;
     if (id === "couple") return <Heart size={13} color={color} />;
     if (id === "group") return <Users size={13} color={color} />;
@@ -205,9 +263,9 @@ export default function ActivitiesScreen() {
       <StatusBar style="light" />
       <Stack.Screen
         options={{
-          title: isKn ? "ಚಟುವಟಿಕೆಗಳು · SAHYORA" : "Activities · SAHYORA",
+          title: isKn ? "ಚಟುವಟಿಕೆಗಳು · KaravaliGo" : "Activities · KaravaliGo",
           headerShown: !isWideWeb,
-          headerStyle: { backgroundColor: Theme.colors.forestMidnight },
+          headerStyle: { backgroundColor: Theme.colors.forestDeep },
           headerTintColor: Theme.colors.white,
         }}
       />
@@ -216,194 +274,206 @@ export default function ActivitiesScreen() {
 
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, isWideWeb && { paddingTop: 22 }]}
         showsVerticalScrollIndicator={false}
       >
-        {/* 1. HERO BANNER CARD */}
+        {/* 1. COMPACT MOBILE HEADER OR EDITORIAL DESKTOP BANNER */}
         <View style={[containerStyle, styles.sectionWrap]}>
-          <LinearGradient
-            colors={["#0F2F24", "#0C2119"]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={[styles.heroCard, isTablet && styles.heroCardWide]}
-          >
-            <View style={[styles.heroInner, isTablet && styles.heroInnerRow]}>
-              <View style={styles.heroLeft}>
-                <View style={styles.eyebrowPill}>
-                  <Sparkles size={12} color="#FDE047" />
-                  <Text style={styles.eyebrowText}>
-                    {isKn
-                      ? "ಪಶ್ಚಿಮ ಘಟ್ಟದ ಪ್ರಮಾಣೀಕೃತ ಸಾಹಸಗಳು"
-                      : "WESTERN GHATS VETTED SANCTUARY PURSUITS"}
-                  </Text>
-                </View>
-
-                <Text
-                  style={[
-                    styles.heroTitle,
-                    { fontSize: isDesktop ? 40 : isTablet ? 32 : 26, lineHeight: isDesktop ? 48 : isTablet ? 38 : 32 },
-                  ]}
-                >
-                  {isKn ? "ಅರಣ್ಯ ಸಾಹಸಗಳು. " : "The Field Chronicles. "}
-                  <Text style={styles.heroTitleAccent}>
-                    {isKn ? "ನಿಮ್ಮ ಗುಂಪಿಗೆ ತಕ್ಕಂತೆ." : "Crafted by Tribe."}
-                  </Text>
-                </Text>
-
-                <Text style={[styles.heroSub, isTablet && { fontSize: 15, lineHeight: 23 }]}>
-                  {isKn
-                    ? "ಜೋಯಿಡಾದ ಹಾರ್ನ್‌ಬಿಲ್ ವೀಕ್ಷಣೆಯಿಂದ ದಾಂಡೇಲಿಯ ಕಾಳಿ ನದಿ ರಾಫ್ಟಿಂಗ್, ಗೋಕರ್ಣ ಕಡಲತೀರದ ಚಾರಣ ಮತ್ತು ಕಾರವಾರದ ಮ್ಯಾಂಗ್ರೋವ್ ದ್ವೀಪ ಯಾನದವರೆಗೆ."
-                    : "From solitary dawn hornbill hides in Joida to foaming Class-3 Kali river rapids in Dandeli, secluded Gokarna sea cliff trails, and island mangrove sails. Handcrafted, unhurried, and led by generational elders."}
-                </Text>
-              </View>
-
-              <View style={[styles.statsBox, !isTablet && styles.statsBoxMobile]}>
-                <View style={styles.statCol}>
-                  <Text style={styles.statValue}>{ACTIVITIES_DATA.length}</Text>
-                  <Text style={styles.statLabel}>
-                    {isKn ? "ಆಯ್ದ ಸಾಹಸಗಳು" : "CURATED PURSUITS"}
-                  </Text>
-                </View>
-                <View style={styles.statDivider} />
-                <View style={styles.statCol}>
-                  <View style={styles.statRatingRow}>
-                    <Star size={16} color={Theme.colors.mintFresh} fill={Theme.colors.mintFresh} />
-                    <Text style={styles.statValue}>4.9</Text>
+          {isTablet ? (
+            <LinearGradient
+              colors={["#173D32", "#0F2A22"]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.heroCardWide}
+            >
+              <View style={styles.heroInnerRow}>
+                <View style={styles.heroLeft}>
+                  <View style={styles.eyebrowPill}>
+                    <Sparkles size={12} color={Theme.colors.goldWarm} />
+                    <Text style={styles.eyebrowText}>
+                      {isKn
+                        ? "ಪಶ್ಚಿಮ ಘಟ್ಟದ ಪ್ರಮಾಣೀಕೃತ ಸಾಹಸಗಳು"
+                        : "WESTERN GHATS VETTED SANCTUARY PURSUITS"}
+                    </Text>
                   </View>
-                  <Text style={styles.statLabel}>
-                    {isKn ? "ಪ್ರವಾಸಿಗರ ರೇಟಿಂಗ್" : "GUEST RATING"}
+
+                  <Text
+                    style={[
+                      styles.heroTitle,
+                      {
+                        fontFamily: isKn ? Theme.fonts.kannada : Theme.fonts.serif,
+                        fontSize: isKn ? (isDesktop ? 28 : 22) : isDesktop ? 40 : 32,
+                        lineHeight: isKn ? (isDesktop ? 40 : 32) : isDesktop ? 48 : 38,
+                      },
+                    ]}
+                  >
+                    {isKn ? "ಅರಣ್ಯ ಸಾಹಸಗಳು. " : "The Field Chronicles. "}
+                    <Text style={styles.heroTitleAccent}>
+                      {isKn ? "ನಿಮ್ಮ ಗುಂಪಿಗೆ ತಕ್ಕಂತೆ." : "Crafted by Tribe."}
+                    </Text>
+                  </Text>
+
+                  <Text style={styles.heroSub}>
+                    {isKn
+                      ? "ಜೋಯಿಡಾದ ಹಾರ್ನ್‌ಬಿಲ್ ವೀಕ್ಷಣೆಯಿಂದ ದಾಂಡೇಲಿಯ ಕಾಳಿ ನದಿ ರಾಫ್ಟಿಂಗ್, ಗೋಕರ್ಣ ಕಡಲತೀರದ ಚಾರಣ ಮತ್ತು ಕಾರವಾರದ ದ್ವೀಪ ಯಾನದವರೆಗೆ."
+                      : "From dawn hornbill hides in Joida to Class-3 Kali river rapids in Dandeli, Gokarna sea cliff trails, and Karwar mangrove sails."}
                   </Text>
                 </View>
+
+                <View style={styles.statsBox}>
+                  <View style={styles.statCol}>
+                    <Text style={styles.statValue}>{ACTIVITIES_DATA.length}</Text>
+                    <Text style={styles.statLabel}>
+                      {isKn ? "ಸಾಹಸಗಳು" : "CURATED PURSUITS"}
+                    </Text>
+                  </View>
+                  <View style={styles.statDivider} />
+                  <View style={styles.statCol}>
+                    <View style={styles.statRatingRow}>
+                      <Star size={16} color={Theme.colors.mintFresh} fill={Theme.colors.mintFresh} />
+                      <Text style={styles.statValue}>4.9</Text>
+                    </View>
+                    <Text style={styles.statLabel}>
+                      {isKn ? "ರೇಟಿಂಗ್" : "GUEST RATING"}
+                    </Text>
+                  </View>
+                </View>
               </View>
-            </View>
-          </LinearGradient>
-        </View>
-
-        {/* 2. SEARCH + REGION + TRIBE + SORT COMMAND BAR */}
-        <View style={[containerStyle, styles.sectionWrap]}>
-          <View style={styles.filterPanel}>
-            {/* Row 1: Search Input + Region Pills */}
-            <View style={[styles.searchAndRegions, isDesktop && styles.searchAndRegionsRow]}>
-              <View style={[styles.searchBox, isDesktop && { flex: 1 }]}>
-                <Search size={16} color={Theme.colors.mintFresh} />
-                <TextInput
-                  value={searchQuery}
-                  onChangeText={setSearchQuery}
-                  placeholder={
-                    isKn
-                      ? "ಸಾಹಸ, ರಾಫ್ಟಿಂಗ್, ಪಕ್ಷಿ ವೀಕ್ಷಣೆ ಹುಡುಕಿ..."
-                      : "Search by pursuit, rapids, birding, or region..."
-                  }
-                  placeholderTextColor="rgba(232, 239, 234, 0.45)"
-                  style={styles.searchInput}
-                />
-                {searchQuery.length > 0 && (
-                  <Pressable onPress={() => setSearchQuery("")} hitSlop={8}>
-                    <X size={15} color="rgba(232, 239, 234, 0.65)" />
-                  </Pressable>
-                )}
-              </View>
-
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.regionsRow}
-              >
-                {REGIONS.map((reg) => {
-                  const active = selectedRegion === reg.id;
-                  return (
-                    <Pressable
-                      key={reg.id}
-                      onPress={() => setSelectedRegion(reg.id)}
-                      style={[styles.regionPill, active && styles.regionPillActive]}
-                    >
-                      <Text style={[styles.regionText, active && styles.regionTextActive]}>
-                        {isKn ? reg.labelKn : reg.label}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </ScrollView>
-            </View>
-
-            {/* Row 2: Tribe Pills + Sort Toggle */}
-            <View style={[styles.tribeAndSortRow, isTablet && styles.tribeAndSortRowWide]}>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.tribeRow}
-              >
-                {tribeOptions.map((tr) => {
-                  const active = selectedTribe === tr.id;
-                  return (
-                    <Pressable
-                      key={tr.id}
-                      onPress={() => setSelectedTribe(tr.id)}
-                      style={[styles.tribePill, active && styles.tribePillActive]}
-                    >
-                      {renderTribeIcon(tr.id, active)}
-                      <Text style={[styles.tribeText, active && styles.tribeTextActive]}>
-                        {tr.label}
-                      </Text>
-                      <View style={[styles.countBadge, active && styles.countBadgeActive]}>
-                        <Text
-                          style={[
-                            styles.countBadgeText,
-                            active && styles.countBadgeTextActive,
-                          ]}
-                        >
-                          {tr.count}
-                        </Text>
-                      </View>
-                    </Pressable>
-                  );
-                })}
-              </ScrollView>
-
-              <Pressable onPress={cycleSort} style={styles.sortBtn}>
-                <ArrowUpDown size={13} color={Theme.colors.mintFresh} />
-                <Text style={styles.sortLabel}>
-                  {isKn ? "ಕ್ರಮ:" : "Sort:"}{" "}
-                  <Text style={styles.sortValue}>
-                    {isKn ? SORT_LABELS[sortBy].kn : SORT_LABELS[sortBy].en}
-                  </Text>
+            </LinearGradient>
+          ) : (
+            <View style={styles.mobileBanner}>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.mobileBannerTitle, isKn && { fontFamily: Theme.fonts.kannada, fontSize: 15.5, lineHeight: 23 }]}>
+                  {isKn ? "ಅರಣ್ಯ ಸಾಹಸಗಳು & ಚಟುವಟಿಕೆಗಳು" : "Curated Sanctuary Activities"}
                 </Text>
-              </Pressable>
+                <Text style={styles.mobileBannerSub}>
+                  {isKn
+                    ? "ಸ್ಥಳೀಯ ತಜ್ಞರ ಮಾರ್ಗದರ್ಶನದ ಪ್ರವಾಸಗಳು"
+                    : "Guided river rapids, forest trails & coastal escapes"}
+                </Text>
+              </View>
+              <View style={styles.mobileRatingBadge}>
+                <Star size={12} color={Theme.colors.amberGold} fill={Theme.colors.amberGold} />
+                <Text style={styles.mobileRatingText}>4.9</Text>
+              </View>
             </View>
-          </View>
+          )}
         </View>
 
-        {/* 3. RESULTS COUNT & LINK TO EXPERIENCES */}
+        {/* 2. CLEAN, LIGHTWEIGHT SEARCH & FILTERS */}
+        <View style={[containerStyle, styles.sectionWrap, { gap: 10 }]}>
+          <View style={[styles.searchAndRegions, isDesktop && styles.searchAndRegionsRow]}>
+            <View style={[styles.searchBox, isDesktop && { flex: 1 }]}>
+              <Search size={16} color={Theme.colors.forestEvergreen} />
+              <TextInput
+                value={searchQuery}
+                onChangeText={setSearchQuery}
+                placeholder={
+                  isKn
+                    ? "ಸಾಹಸ, ರಾಫ್ಟಿಂಗ್, ಸ್ಥಳ ಹುಡುಕಿ..."
+                    : "Search rafting, treks, birding, or hub..."
+                }
+                placeholderTextColor={Theme.colors.slateMuted}
+                style={styles.searchInput}
+              />
+              {searchQuery.length > 0 && (
+                <Pressable onPress={() => setSearchQuery("")} hitSlop={8}>
+                  <X size={15} color={Theme.colors.slateMuted} />
+                </Pressable>
+              )}
+            </View>
+
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.pillsRow}
+            >
+              {REGIONS.map((reg) => {
+                const active = selectedRegion === reg.id;
+                return (
+                  <Pressable
+                    key={reg.id}
+                    onPress={() => setSelectedRegion(reg.id)}
+                    style={[styles.regionPill, active && styles.regionPillActive]}
+                  >
+                    <Text style={[styles.regionText, active && styles.regionTextActive]}>
+                      {isKn ? reg.labelKn : reg.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </View>
+
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.pillsRow}
+          >
+            {tribeOptions.map((tr) => {
+              const active = selectedTribe === tr.id;
+              return (
+                <Pressable
+                  key={tr.id}
+                  onPress={() => setSelectedTribe(tr.id)}
+                  style={[styles.tribePill, active && styles.tribePillActive]}
+                >
+                  {renderTribeIcon(tr.id, active)}
+                  <Text style={[styles.tribeText, active && styles.tribeTextActive]}>
+                    {tr.label}
+                  </Text>
+                  <View style={[styles.countBadge, active && styles.countBadgeActive]}>
+                    <Text
+                      style={[
+                        styles.countBadgeText,
+                        active && styles.countBadgeTextActive,
+                      ]}
+                    >
+                      {tr.count}
+                    </Text>
+                  </View>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </View>
+
+        {/* 3. COMPACT META BAR */}
         <View style={[containerStyle, styles.resultsMetaRow]}>
           <Text style={styles.resultsCount}>
             {isKn
-              ? `${filteredActivities.length} ಸಾಹಸಗಳು ಲಭ್ಯವಿದೆ`
-              : `Showing ${filteredActivities.length} curated pursuit${filteredActivities.length === 1 ? "" : "s"}`}
+              ? `${filteredActivities.length} ಸಾಹಸಗಳು`
+              : `${filteredActivities.length} pursuit${filteredActivities.length === 1 ? "" : "s"}`}
           </Text>
-          <Pressable
-            onPress={() => router.push("/experiences")}
-            style={styles.crossLinkBtn}
-          >
-            <Compass size={14} color={Theme.colors.mintFresh} />
-            <Text style={styles.crossLinkText}>
-              {isKn ? "ಪ್ರವಾಸಿಗರ ಅನುಭವಗಳು" : "Field Journals & Expeditions"}
-            </Text>
-            <ArrowRight size={13} color={Theme.colors.mintFresh} />
-          </Pressable>
+          <View style={styles.metaActions}>
+            <Pressable onPress={cycleSort} style={styles.sortBtn}>
+              <ArrowUpDown size={12} color={Theme.colors.forestDeep} />
+              <Text style={styles.sortValue}>
+                {isKn ? SORT_LABELS[sortBy].kn : SORT_LABELS[sortBy].en}
+              </Text>
+            </Pressable>
+            <Pressable onPress={() => router.push("/experiences")} style={styles.crossLinkBtn}>
+              <Compass size={13} color={Theme.colors.forestDeep} />
+              <Text style={styles.crossLinkText}>
+                {isKn ? "ಅನುಭವಗಳು" : "Journals"}
+              </Text>
+              <ArrowRight size={12} color={Theme.colors.forestDeep} />
+            </Pressable>
+          </View>
         </View>
 
         {/* 4. RESPONSIVE ACTIVITIES GRID */}
         <View style={[containerStyle, styles.sectionWrap]}>
           {filteredActivities.length === 0 ? (
             <View style={styles.emptyBox}>
-              <Compass size={32} color={Theme.colors.mintFresh} />
+              <Compass size={32} color={Theme.colors.forestDeep} />
               <Text style={styles.emptyTitle}>
                 {isKn ? "ಯಾವುದೇ ಚಟುವಟಿಕೆ ಕಂಡುಬಂದಿಲ್ಲ" : "No pursuits match these filters"}
               </Text>
               <Text style={styles.emptySub}>
                 {isKn
                   ? "ಹುಡುಕಾಟವನ್ನು ತೆರವುಗೊಳಿಸಿ ಅಥವಾ ಬೇರೆ ಪ್ರದೇಶವನ್ನು ಆಯ್ಕೆಮಾಡಿ."
-                  : "Try clearing the search term or switching back to All Regions."}
+                  : "Try clearing your search or switching back to All Regions."}
               </Text>
               <Pressable
                 onPress={() => {
@@ -426,23 +496,25 @@ export default function ActivitiesScreen() {
                 const inclusions = isKn ? act.whatsIncludedKn : act.whatsIncluded;
 
                 return (
-                  <View key={act.id} style={[styles.card, { width: cardWidth }]}>
-                    {/* Image Header */}
-                    <Pressable
-                      onPress={() => openDetails(act)}
-                      style={styles.cardImageWrap}
-                    >
+                  <AnimatedHoverCard
+                    key={act.id}
+                    onPress={() => openDetails(act)}
+                    style={[styles.card, { width: cardWidth }]}
+                    hoveredStyle={styles.cardHovered}
+                    hoverTranslateY={-5}
+                    hoverScale={1.015}
+                  >
+                    <View style={[styles.cardImageWrap, !isTablet && { height: 176 }]}>
                       <Image
                         source={{ uri: act.images[0] }}
                         style={styles.cardImage}
                         resizeMode="cover"
                       />
                       <LinearGradient
-                        colors={["rgba(10,27,20,0.25)", "transparent", "rgba(10,27,20,0.88)"]}
+                        colors={["rgba(10,27,20,0.22)", "transparent", "rgba(10,27,20,0.82)"]}
                         style={StyleSheet.absoluteFill}
                       />
 
-                      {/* Top Badges */}
                       <View style={styles.cardTopBadges}>
                         <View style={styles.badgePill}>
                           <Text style={styles.badgeText} numberOfLines={1}>
@@ -457,7 +529,6 @@ export default function ActivitiesScreen() {
                         </View>
                       </View>
 
-                      {/* Bottom Location & Tribe */}
                       <View style={styles.cardBottomImgMeta}>
                         <View style={styles.locationRow}>
                           <MapPin size={12} color={Theme.colors.mintFresh} />
@@ -471,76 +542,73 @@ export default function ActivitiesScreen() {
                           </Text>
                         </View>
                       </View>
-                    </Pressable>
+                    </View>
 
-                    {/* Card Content */}
                     <View style={styles.cardBody}>
-                      <Pressable onPress={() => openDetails(act)}>
-                        <Text style={styles.cardTitle} numberOfLines={2}>
+                      <View style={{ gap: 6 }}>
+                        <Text
+                          style={[styles.cardTitle, isKn && { fontFamily: Theme.fonts.kannada, fontSize: 15.5, lineHeight: 23 }]}
+                          numberOfLines={2}
+                        >
                           {isKn ? act.titleKn : act.title}
                         </Text>
-                      </Pressable>
 
-                      {act.provider ? (
-                        <Text style={styles.providerText} numberOfLines={1}>
-                          {isKn ? act.providerKn || act.provider : act.provider}
+                        {act.provider ? (
+                          <Text style={styles.providerText} numberOfLines={1}>
+                            {isKn ? act.providerKn || act.provider : act.provider}
+                          </Text>
+                        ) : null}
+
+                        <Text style={styles.cardDesc} numberOfLines={isTablet ? 3 : 2}>
+                          {isKn ? act.descriptionKn : act.description}
                         </Text>
-                      ) : null}
 
-                      <Text style={styles.cardDesc} numberOfLines={3}>
-                        {isKn ? act.descriptionKn : act.description}
-                      </Text>
-
-                      {/* Spec Chips */}
-                      <View style={styles.specRow}>
-                        <View style={styles.specChip}>
-                          <Clock size={11} color={Theme.colors.mintFresh} />
-                          <Text style={styles.specText}>
-                            {isKn ? act.durationKn : act.duration}
-                          </Text>
-                        </View>
-                        <View style={styles.specChip}>
-                          <Users size={11} color={Theme.colors.mintFresh} />
-                          <Text style={styles.specText}>
-                            {isKn ? act.groupSizeKn : act.groupSize}
-                          </Text>
-                        </View>
-                        <View style={styles.specChip}>
-                          <Text style={styles.specText}>
-                            {isKn ? act.ageRecommendationKn : act.ageRecommendation}
-                          </Text>
-                        </View>
-                      </View>
-
-                      {/* What's Included Box */}
-                      <View style={styles.includedBox}>
-                        <Text style={styles.includedHeading}>
-                          ✓ {isKn ? "ಸೇರಿಸಲಾದ ಸೌಲಭ್ಯಗಳು" : "What's Included"}
-                        </Text>
-                        {inclusions.slice(0, 3).map((inc, idx) => (
-                          <View key={idx} style={styles.includedItem}>
-                            <Check size={11} color={Theme.colors.mintFresh} />
-                            <Text style={styles.includedText} numberOfLines={1}>
-                              {inc}
+                        <View style={styles.specRow}>
+                          <View style={styles.specChip}>
+                            <Clock size={11} color={Theme.colors.forestEvergreen} />
+                            <Text style={styles.specText}>
+                              {isKn ? act.durationKn : act.duration}
                             </Text>
                           </View>
-                        ))}
-                        {inclusions.length > 3 && (
-                          <Text style={styles.includedMore}>
-                            +{inclusions.length - 3}{" "}
-                            {isKn ? "ಹೆಚ್ಚಿನ ವಿವರಗಳಿಗೆ" : "more included"}
-                          </Text>
+                          <View style={styles.specChip}>
+                            <Users size={11} color={Theme.colors.forestEvergreen} />
+                            <Text style={styles.specText}>
+                              {isKn ? act.groupSizeKn : act.groupSize}
+                            </Text>
+                          </View>
+                          {isTablet && (
+                            <View style={styles.specChip}>
+                              <Text style={styles.specText}>
+                                {isKn ? act.ageRecommendationKn : act.ageRecommendation}
+                              </Text>
+                            </View>
+                          )}
+                        </View>
+
+                        {isTablet && (
+                          <View style={styles.includedBox}>
+                            <Text style={styles.includedHeading}>
+                              ✓ {isKn ? "ಸೇರಿಸಲಾದ ಸೌಲಭ್ಯಗಳು" : "What's Included"}
+                            </Text>
+                            {inclusions.slice(0, 2).map((inc, idx) => (
+                              <View key={idx} style={styles.includedItem}>
+                                <Check size={11} color={Theme.colors.forestEvergreen} />
+                                <Text style={styles.includedText} numberOfLines={1}>
+                                  {inc}
+                                </Text>
+                              </View>
+                            ))}
+                          </View>
                         )}
                       </View>
 
-                      {/* Price & Action Footer */}
                       <View style={styles.cardFooter}>
                         <View>
                           <Text style={styles.rateLabel}>
-                            {isKn ? "ನೇರ ಆತಿಥೇಯ ದರ" : "DIRECT HOST RATE"}
+                            {isKn ? "ಪ್ರತಿ ವ್ಯಕ್ತಿಗೆ" : "DIRECT HOST RATE"}
                           </Text>
                           <View style={styles.priceRow}>
-                            <Text style={styles.priceValue}>
+                            <Text style={[styles.priceValue, isKn && { fontFamily: Theme.fonts.kannada, fontSize: 16.5, lineHeight: 24 }]}>
                               ₹{formatNumber(act.pricePerPerson)}
                             </Text>
                             <Text style={styles.priceUnit}>
@@ -564,18 +632,20 @@ export default function ActivitiesScreen() {
                             style={styles.reserveBtn}
                           >
                             <Text style={styles.reserveBtnText}>
-                              {isKn ? "ಬುಕ್ ಮಾಡಿ" : "Reserve"}
+                              {isKn ? "ಬುಕ್" : "Reserve"}
                             </Text>
                           </Pressable>
                         </View>
                       </View>
                     </View>
-                  </View>
+                  </AnimatedHoverCard>
                 );
               })}
             </View>
           )}
         </View>
+
+        <Footer />
       </ScrollView>
 
       {/* QUICK DETAILS MODAL */}
@@ -590,8 +660,8 @@ export default function ActivitiesScreen() {
             {detailsActivity && (
               <ScrollView showsVerticalScrollIndicator={false}>
                 <View style={styles.modalHeaderRow}>
-                  <View style={styles.badgePill}>
-                    <Text style={styles.badgeText}>
+                  <View style={styles.modalBadgePill}>
+                    <Text style={styles.modalBadgeText}>
                       {isKn ? detailsActivity.badgeKn : detailsActivity.badge}
                     </Text>
                   </View>
@@ -599,7 +669,7 @@ export default function ActivitiesScreen() {
                     onPress={() => setDetailsActivity(null)}
                     style={styles.modalCloseBtn}
                   >
-                    <X size={18} color={Theme.colors.white} />
+                    <X size={18} color={Theme.colors.charcoal} />
                   </Pressable>
                 </View>
 
@@ -639,14 +709,14 @@ export default function ActivitiesScreen() {
                 </Text>
 
                 <View style={styles.modalMetaRow}>
-                  <MapPin size={13} color={Theme.colors.mintFresh} />
+                  <MapPin size={13} color={Theme.colors.forestEvergreen} />
                   <Text style={styles.modalMetaText}>
                     {isKn
                       ? detailsActivity.destinationNameKn
                       : detailsActivity.destinationName}
                   </Text>
                   <Text style={styles.modalMetaDot}>•</Text>
-                  <Clock size={13} color={Theme.colors.mintFresh} />
+                  <Clock size={13} color={Theme.colors.forestEvergreen} />
                   <Text style={styles.modalMetaText}>
                     {isKn ? detailsActivity.durationKn : detailsActivity.duration}
                   </Text>
@@ -684,7 +754,7 @@ export default function ActivitiesScreen() {
                     : detailsActivity.whatsIncluded
                   ).map((item, idx) => (
                     <View key={idx} style={styles.includedItem}>
-                      <Check size={12} color={Theme.colors.mintFresh} />
+                      <Check size={12} color={Theme.colors.forestEvergreen} />
                       <Text style={styles.includedText}>{item}</Text>
                     </View>
                   ))}
@@ -719,7 +789,7 @@ export default function ActivitiesScreen() {
 
       {/* RESERVE PURSUIT MODAL */}
       <Modal
-        visible={!!bookingActivity}
+        visible={!!bookingActivity && !checkoutOpen}
         transparent
         animationType="fade"
         onRequestClose={() => setBookingActivity(null)}
@@ -730,38 +800,62 @@ export default function ActivitiesScreen() {
               <ScrollView showsVerticalScrollIndicator={false}>
                 <View style={styles.modalHeaderRow}>
                   <Text style={styles.bookingHeader}>
-                    {isKn ? "ಸಾಹಸ ಕಾಯ್ದಿರಿಸುವಿಕೆ" : "Reserve Field Pursuit"}
+                    {isKn ? "ಸಾಹಸ ಕಾಯ್ದಿರಿಸುವಿಕೆ" : "Reserve & Pay for Pursuit"}
                   </Text>
                   <Pressable
                     onPress={() => setBookingActivity(null)}
                     style={styles.modalCloseBtn}
                   >
-                    <X size={18} color={Theme.colors.white} />
+                    <X size={18} color={Theme.colors.charcoal} />
                   </Pressable>
                 </View>
 
                 {bookingRef ? (
                   <View style={styles.confirmedBox}>
-                    <CheckCircle2 size={44} color={Theme.colors.mintFresh} />
+                    <CheckCircle2 size={44} color={Theme.colors.success} />
                     <Text style={styles.confirmedTitle}>
-                      {isKn
-                        ? "ವಿನಂತಿ ದೃಢೀಕರಿಸಲಾಗಿದೆ!"
-                        : "Pursuit Slot Reserved!"}
+                      {isKn ? "ಪಾವತಿ ಮತ್ತು ಕಾಯ್ದಿರಿಸುವಿಕೆ ಯಶಸ್ವಿ!" : "Pursuit Paid & Confirmed!"}
                     </Text>
                     <Text style={styles.confirmedRef}>Ref: {bookingRef}</Text>
+                    {paidMethod && (
+                      <Text style={styles.paidChip}>
+                        {isKn
+                          ? `ಪಾವತಿಸಿದ ಮೊತ್ತ: ₹${formatNumber(bookingActivity.pricePerPerson * guestCount)} · ${paidMethod}`
+                          : `Paid ₹${formatNumber(bookingActivity.pricePerPerson * guestCount)} via ${paidMethod}`}
+                      </Text>
+                    )}
                     <Text style={styles.confirmedSub}>
                       {isKn
-                        ? `${bookingActivity.titleKn} (${guestCount} ಅತಿಥಿಗಳು • ${preferredDate}) ಗಾಗಿ ಆತಿಥೇಯ ಮಾರ್ಗದರ್ಶಕರು ಶೀಘ್ರದಲ್ಲೇ ಸಂಪರ್ಕಿಸುತ್ತಾರೆ.`
-                        : `Your local naturalist guide for ${bookingActivity.title} (${guestCount} guests • ${preferredDate}) will confirm meeting coordinates shortly.`}
+                        ? `${bookingActivity.titleKn} (${guestCount} ಅತಿಥಿಗಳು • ${preferredDate}) ದೃಢೀಕರಿಸಲಾಗಿದೆ. ನಿಮ್ಮ ಟ್ರಿಪ್ಸ್ ವಿಭಾಗದಲ್ಲಿ ವೋಚರ್ ಲಭ್ಯವಿದೆ.`
+                        : `Your confirmed booking for ${bookingActivity.title} (${guestCount} guests • ${preferredDate}) has been saved to My Trips.`}
                     </Text>
-                    <Pressable
-                      onPress={() => setBookingActivity(null)}
-                      style={styles.modalPrimaryBtn}
-                    >
-                      <Text style={styles.modalPrimaryBtnText}>
-                        {isKn ? "ಮುಕ್ತಾಯಗೊಳಿಸಿ" : "Done Exploring"}
-                      </Text>
-                    </Pressable>
+                    <View style={styles.confirmedBtnRow}>
+                      <Pressable
+                        onPress={() => {
+                          const ref = bookingRef;
+                          setBookingActivity(null);
+                          if (ref) {
+                            router.push({
+                              pathname: "/booking/[reference]",
+                              params: { reference: ref },
+                            });
+                          }
+                        }}
+                        style={styles.modalPrimaryBtn}
+                      >
+                        <Text style={styles.modalPrimaryBtnText}>
+                          {isKn ? "ವೋಚರ್ ನೋಡಿ" : "View Voucher"}
+                        </Text>
+                      </Pressable>
+                      <Pressable
+                        onPress={() => setBookingActivity(null)}
+                        style={styles.modalSecondaryBtn}
+                      >
+                        <Text style={styles.modalSecondaryBtnText}>
+                          {isKn ? "ಮುಕ್ತಾಯಗೊಳಿಸಿ" : "Done Exploring"}
+                        </Text>
+                      </Pressable>
+                    </View>
                   </View>
                 ) : (
                   <>
@@ -793,8 +887,8 @@ export default function ActivitiesScreen() {
                             size={11}
                             color={
                               preferredDate === d
-                                ? Theme.colors.forestMidnight
-                                : Theme.colors.mintFresh
+                                ? Theme.colors.white
+                                : Theme.colors.forestDeep
                             }
                           />
                           <Text
@@ -812,7 +906,7 @@ export default function ActivitiesScreen() {
                       value={preferredDate}
                       onChangeText={setPreferredDate}
                       placeholder="YYYY-MM-DD or date window"
-                      placeholderTextColor="rgba(232,239,234,0.45)"
+                      placeholderTextColor={Theme.colors.slateMuted}
                       style={styles.inputField}
                     />
 
@@ -842,7 +936,7 @@ export default function ActivitiesScreen() {
                       value={guestName}
                       onChangeText={setGuestName}
                       placeholder={isKn ? "ಹೆಸರು ನಮೂದಿಸಿ" : "Enter full name"}
-                      placeholderTextColor="rgba(232,239,234,0.45)"
+                      placeholderTextColor={Theme.colors.slateMuted}
                       style={styles.inputField}
                     />
 
@@ -853,7 +947,7 @@ export default function ActivitiesScreen() {
                       value={guestContact}
                       onChangeText={setGuestContact}
                       placeholder="+91 98... or you@example.com"
-                      placeholderTextColor="rgba(232,239,234,0.45)"
+                      placeholderTextColor={Theme.colors.slateMuted}
                       style={styles.inputField}
                     />
 
@@ -864,15 +958,19 @@ export default function ActivitiesScreen() {
                       value={bookingNotes}
                       onChangeText={setBookingNotes}
                       placeholder="Pickup request, dietary preference, camera gear..."
-                      placeholderTextColor="rgba(232,239,234,0.45)"
+                      placeholderTextColor={Theme.colors.slateMuted}
                       style={[styles.inputField, { minHeight: 62 }]}
                       multiline
                     />
 
+                    {bookingError ? (
+                      <Text style={styles.errorBanner}>{bookingError}</Text>
+                    ) : null}
+
                     <View style={styles.totalBar}>
                       <View>
                         <Text style={styles.rateLabel}>
-                          {isKn ? "ಅಂದಾಜು ಮೊತ್ತ" : "TOTAL ESTIMATE"}
+                          {isKn ? "ಪಾವತಿಸಬೇಕಾದ ಮೊತ್ತ" : "TOTAL PAYABLE"}
                         </Text>
                         <Text style={styles.priceValue}>
                           ₹{formatNumber(bookingActivity.pricePerPerson * guestCount)}
@@ -880,7 +978,7 @@ export default function ActivitiesScreen() {
                       </View>
                       <Pressable onPress={confirmBooking} style={styles.modalPrimaryBtn}>
                         <Text style={styles.modalPrimaryBtnText}>
-                          {isKn ? "ಕಾಯ್ದಿರಿಸಿ" : "Confirm Slot"}
+                          {isKn ? "ಪಾವತಿಗೆ ಮುಂದುವರಿಯಿರಿ" : "Proceed to Payment"}
                         </Text>
                       </Pressable>
                     </View>
@@ -891,6 +989,23 @@ export default function ActivitiesScreen() {
           </View>
         </View>
       </Modal>
+
+      {bookingActivity && (
+        <CheckoutModal
+          visible={checkoutOpen}
+          amount={bookingActivity.pricePerPerson * guestCount}
+          propertyName={
+            isKn ? bookingActivity.titleKn : bookingActivity.title
+          }
+          receipt={`ACT-${bookingActivity.id.slice(0, 12)}-${Date.now().toString().slice(-6)}`}
+          customerName={guestName.trim()}
+          customerEmail={guestContact.includes("@") ? guestContact.trim() : user?.email}
+          customerPhone={!guestContact.includes("@") ? guestContact.trim() : user?.phoneNumber}
+          onClose={() => setCheckoutOpen(false)}
+          onConfirmPayment={handlePaymentConfirm}
+          onRazorpaySuccess={handleActivityRazorpaySuccess}
+        />
+      )}
     </View>
   );
 }
@@ -898,32 +1013,58 @@ export default function ActivitiesScreen() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: Theme.colors.forestMidnight,
+    backgroundColor: Theme.colors.warmIvory,
   },
   scroll: {
     flex: 1,
   },
   scrollContent: {
-    paddingTop: 14,
-    paddingBottom: 48,
-    gap: 16,
+    paddingTop: 12,
+    paddingBottom: 44,
+    gap: 12,
   },
   sectionWrap: {
     width: "100%",
-    paddingHorizontal: 16,
+    paddingHorizontal: 14,
   },
-  heroCard: {
-    borderRadius: 22,
-    borderWidth: 1,
-    borderColor: "rgba(101, 230, 181, 0.2)",
-    padding: 20,
+  mobileBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    backgroundColor: Theme.colors.forestDeep,
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    gap: 10,
+  },
+  mobileBannerTitle: {
+    fontFamily: Theme.fonts.serif,
+    fontSize: 18,
+    fontWeight: "700",
+    color: Theme.colors.white,
+  },
+  mobileBannerSub: {
+    fontSize: 11.5,
+    color: Theme.colors.mintMuted,
+    marginTop: 2,
+  },
+  mobileRatingBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: Theme.colors.white,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  mobileRatingText: {
+    fontSize: 12,
+    fontWeight: "800",
+    color: Theme.colors.forestDeep,
   },
   heroCardWide: {
-    padding: 28,
-    borderRadius: 26,
-  },
-  heroInner: {
-    gap: 18,
+    padding: 26,
+    borderRadius: 24,
   },
   heroInnerRow: {
     flexDirection: "row",
@@ -940,15 +1081,13 @@ const styles = StyleSheet.create({
     alignItems: "center",
     alignSelf: "flex-start",
     gap: 6,
-    backgroundColor: "rgba(101, 230, 181, 0.1)",
-    borderWidth: 1,
-    borderColor: "rgba(101, 230, 181, 0.28)",
+    backgroundColor: "rgba(255, 255, 255, 0.12)",
     paddingHorizontal: 11,
     paddingVertical: 5,
     borderRadius: 999,
   },
   eyebrowText: {
-    color: "#E8EFEA",
+    color: Theme.colors.mintMuted,
     fontSize: 10.5,
     fontWeight: "700",
     letterSpacing: 0.9,
@@ -959,28 +1098,24 @@ const styles = StyleSheet.create({
     color: Theme.colors.white,
   },
   heroTitleAccent: {
-    fontStyle: "italic",
     color: Theme.colors.mintFresh,
   },
   heroSub: {
-    fontSize: 13.5,
-    lineHeight: 20,
-    color: "rgba(232, 239, 234, 0.78)",
-    maxWidth: 680,
+    fontSize: 14,
+    lineHeight: 21,
+    color: "rgba(248, 246, 240, 0.85)",
+    maxWidth: 660,
   },
   statsBox: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "rgba(10, 27, 20, 0.7)",
+    backgroundColor: "rgba(10, 27, 20, 0.55)",
     borderWidth: 1,
-    borderColor: "rgba(101, 230, 181, 0.18)",
+    borderColor: "rgba(101, 230, 181, 0.25)",
     borderRadius: 18,
     paddingHorizontal: 20,
     paddingVertical: 14,
     gap: 18,
-  },
-  statsBoxMobile: {
-    alignSelf: "flex-start",
   },
   statCol: {
     gap: 2,
@@ -999,24 +1134,16 @@ const styles = StyleSheet.create({
   statLabel: {
     fontSize: 9.5,
     fontWeight: "700",
-    color: "rgba(232, 239, 234, 0.65)",
+    color: Theme.colors.mintMuted,
     letterSpacing: 0.8,
   },
   statDivider: {
     width: 1,
     height: 32,
-    backgroundColor: "rgba(101, 230, 181, 0.2)",
-  },
-  filterPanel: {
-    backgroundColor: "#0D241B",
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: "rgba(101, 230, 181, 0.16)",
-    padding: 12,
-    gap: 12,
+    backgroundColor: "rgba(101, 230, 181, 0.25)",
   },
   searchAndRegions: {
-    gap: 10,
+    gap: 8,
   },
   searchAndRegionsRow: {
     flexDirection: "row",
@@ -1027,85 +1154,75 @@ const styles = StyleSheet.create({
   searchBox: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "rgba(10, 27, 20, 0.75)",
+    backgroundColor: Theme.colors.white,
     borderWidth: 1,
-    borderColor: "rgba(101, 230, 181, 0.2)",
+    borderColor: Theme.colors.sageBorder,
     borderRadius: 12,
     paddingHorizontal: 12,
-    height: 42,
+    height: 40,
     gap: 8,
   },
   searchInput: {
     flex: 1,
-    color: Theme.colors.white,
+    color: Theme.colors.charcoal,
     fontSize: 13.5,
     ...(Platform.OS === "web" ? ({ outlineStyle: "none" } as object) : {}),
   },
-  regionsRow: {
+  pillsRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
+    gap: 7,
+    paddingVertical: 1,
   },
   regionPill: {
-    paddingHorizontal: 13,
+    paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: "rgba(101, 230, 181, 0.2)",
-    backgroundColor: "rgba(10, 27, 20, 0.55)",
+    borderColor: Theme.colors.sageBorder,
+    backgroundColor: Theme.colors.white,
   },
   regionPillActive: {
-    backgroundColor: Theme.colors.mintFresh,
-    borderColor: Theme.colors.mintFresh,
+    backgroundColor: Theme.colors.forestDeep,
+    borderColor: Theme.colors.forestDeep,
   },
   regionText: {
     fontSize: 12,
+    lineHeight: 19,
     fontWeight: "600",
-    color: "rgba(232, 239, 234, 0.85)",
+    color: Theme.colors.charcoal,
   },
   regionTextActive: {
-    color: Theme.colors.forestMidnight,
+    color: Theme.colors.white,
     fontWeight: "700",
-  },
-  tribeAndSortRow: {
-    gap: 10,
-  },
-  tribeAndSortRowWide: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  tribeRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
   },
   tribePill: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 12,
+    gap: 5,
+    paddingHorizontal: 11,
     paddingVertical: 7,
     borderRadius: 999,
-    backgroundColor: "rgba(23, 61, 50, 0.55)",
+    backgroundColor: Theme.colors.mutedSage,
     borderWidth: 1,
-    borderColor: "rgba(101, 230, 181, 0.16)",
+    borderColor: Theme.colors.sageBorder,
   },
   tribePillActive: {
-    backgroundColor: "rgba(101, 230, 181, 0.16)",
-    borderColor: Theme.colors.mintFresh,
+    backgroundColor: Theme.colors.forestEvergreen,
+    borderColor: Theme.colors.forestEvergreen,
   },
   tribeText: {
     fontSize: 12,
+    lineHeight: 19,
     fontWeight: "600",
-    color: "rgba(232, 239, 234, 0.82)",
+    color: Theme.colors.forestDeep,
   },
   tribeTextActive: {
     color: Theme.colors.white,
     fontWeight: "700",
   },
   countBadge: {
-    backgroundColor: "rgba(10, 27, 20, 0.7)",
+    backgroundColor: Theme.colors.white,
     borderRadius: 999,
     paddingHorizontal: 6,
     paddingVertical: 1,
@@ -1116,62 +1233,62 @@ const styles = StyleSheet.create({
   countBadgeText: {
     fontSize: 10,
     fontWeight: "700",
-    color: "rgba(232, 239, 234, 0.75)",
+    color: Theme.colors.forestDeep,
   },
   countBadgeTextActive: {
     color: Theme.colors.forestMidnight,
   },
+  resultsMetaRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 14,
+    gap: 8,
+  },
+  resultsCount: {
+    fontSize: 12.5,
+    fontWeight: "700",
+    color: Theme.colors.slateMuted,
+  },
+  metaActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
   sortBtn: {
     flexDirection: "row",
     alignItems: "center",
-    alignSelf: "flex-start",
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 10,
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
     borderWidth: 1,
-    borderColor: "rgba(101, 230, 181, 0.22)",
-    backgroundColor: "rgba(10, 27, 20, 0.65)",
-  },
-  sortLabel: {
-    fontSize: 12,
-    color: "rgba(232, 239, 234, 0.65)",
+    borderColor: Theme.colors.sageBorder,
+    backgroundColor: Theme.colors.white,
   },
   sortValue: {
-    color: Theme.colors.white,
+    fontSize: 11.5,
     fontWeight: "700",
-  },
-  resultsMetaRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 10,
-    paddingHorizontal: 16,
-  },
-  resultsCount: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: "rgba(232, 239, 234, 0.78)",
+    color: Theme.colors.forestDeep,
   },
   crossLinkBtn: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
     borderRadius: 999,
+    backgroundColor: Theme.colors.mutedSage,
     borderWidth: 1,
-    borderColor: "rgba(101, 230, 181, 0.28)",
-    backgroundColor: "rgba(23, 61, 50, 0.55)",
+    borderColor: Theme.colors.sageBorder,
   },
   crossLinkText: {
-    fontSize: 12,
+    fontSize: 11.5,
     fontWeight: "700",
-    color: Theme.colors.mintFresh,
+    color: Theme.colors.forestDeep,
   },
   grid: {
-    gap: 16,
+    gap: 14,
   },
   gridMulti: {
     flexDirection: "row",
@@ -1180,16 +1297,26 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   card: {
-    backgroundColor: "#0F271E",
-    borderRadius: 20,
+    backgroundColor: Theme.colors.white,
+    borderRadius: 18,
     borderWidth: 1,
-    borderColor: "rgba(101, 230, 181, 0.18)",
+    borderColor: Theme.colors.sageBorder,
     overflow: "hidden",
+    shadowColor: Theme.colors.forestDark,
+    shadowOpacity: 0.06,
+    shadowRadius: 10,
+    elevation: 2,
+  },
+  cardHovered: {
+    borderColor: Theme.colors.forestEvergreen,
+    shadowOpacity: 0.16,
+    shadowRadius: 18,
+    elevation: 6,
   },
   cardImageWrap: {
-    height: 200,
+    height: 196,
     position: "relative",
-    backgroundColor: "#0A1B14",
+    backgroundColor: Theme.colors.mutedSage,
   },
   cardImage: {
     width: "100%",
@@ -1197,18 +1324,16 @@ const styles = StyleSheet.create({
   },
   cardTopBadges: {
     position: "absolute",
-    top: 12,
-    left: 12,
-    right: 12,
+    top: 10,
+    left: 10,
+    right: 10,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     gap: 8,
   },
   badgePill: {
-    backgroundColor: "rgba(10, 27, 20, 0.86)",
-    borderWidth: 1,
-    borderColor: "rgba(101, 230, 181, 0.35)",
+    backgroundColor: "rgba(23, 61, 50, 0.9)",
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 999,
@@ -1216,15 +1341,15 @@ const styles = StyleSheet.create({
   },
   badgeText: {
     color: Theme.colors.mintFresh,
-    fontSize: 10.5,
+    fontSize: 10,
     fontWeight: "700",
   },
   ratingPill: {
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    backgroundColor: "rgba(10, 27, 20, 0.86)",
-    paddingHorizontal: 9,
+    backgroundColor: "rgba(10, 27, 20, 0.85)",
+    paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 999,
   },
@@ -1236,8 +1361,8 @@ const styles = StyleSheet.create({
   cardBottomImgMeta: {
     position: "absolute",
     bottom: 10,
-    left: 12,
-    right: 12,
+    left: 10,
+    right: 10,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
@@ -1252,77 +1377,77 @@ const styles = StyleSheet.create({
   locationText: {
     color: Theme.colors.white,
     fontSize: 11.5,
-    fontWeight: "600",
+    fontWeight: "700",
   },
   tribeTagPill: {
-    backgroundColor: "rgba(101, 230, 181, 0.18)",
+    backgroundColor: "rgba(255, 255, 255, 0.92)",
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 999,
   },
   tribeTagText: {
-    color: Theme.colors.mintMuted,
+    color: Theme.colors.forestDeep,
     fontSize: 10,
-    fontWeight: "700",
+    fontWeight: "800",
   },
   cardBody: {
-    padding: 16,
+    padding: 14,
     gap: 10,
     flex: 1,
     justifyContent: "space-between",
   },
   cardTitle: {
     fontFamily: Theme.fonts.serif,
-    fontSize: 17.5,
+    fontSize: 17,
     fontWeight: "700",
-    color: Theme.colors.white,
-    lineHeight: 23,
+    color: Theme.colors.charcoal,
+    lineHeight: 22,
   },
   providerText: {
     fontSize: 11.5,
     fontWeight: "600",
-    color: Theme.colors.mintFresh,
-    marginTop: -4,
+    color: Theme.colors.forestEvergreen,
   },
   cardDesc: {
     fontSize: 12.5,
-    lineHeight: 18.5,
-    color: "rgba(232, 239, 234, 0.76)",
+    lineHeight: 18,
+    color: Theme.colors.slateMuted,
   },
   specRow: {
     flexDirection: "row",
     flexWrap: "wrap",
     gap: 6,
+    marginTop: 2,
   },
   specChip: {
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    backgroundColor: "rgba(10, 27, 20, 0.65)",
+    backgroundColor: Theme.colors.sandLight,
     borderWidth: 1,
-    borderColor: "rgba(101, 230, 181, 0.14)",
+    borderColor: Theme.colors.sageBorder,
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 8,
   },
   specText: {
-    color: "#D8EAE0",
+    color: Theme.colors.charcoal,
     fontSize: 11,
     fontWeight: "600",
   },
   includedBox: {
-    backgroundColor: "rgba(10, 27, 20, 0.55)",
+    backgroundColor: Theme.colors.mutedSage,
     borderWidth: 1,
-    borderColor: "rgba(101, 230, 181, 0.12)",
+    borderColor: Theme.colors.sageBorder,
     borderRadius: 12,
     padding: 10,
     gap: 5,
+    marginTop: 4,
   },
   includedHeading: {
-    color: Theme.colors.mintFresh,
+    color: Theme.colors.forestDeep,
     fontSize: 11,
-    fontWeight: "700",
-    letterSpacing: 0.4,
+    fontWeight: "800",
     marginBottom: 2,
   },
   includedItem: {
@@ -1331,31 +1456,24 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   includedText: {
-    color: "rgba(232, 239, 234, 0.84)",
+    color: Theme.colors.charcoal,
     fontSize: 11.5,
     flex: 1,
-  },
-  includedMore: {
-    color: Theme.colors.mintMuted,
-    fontSize: 10.5,
-    fontWeight: "600",
-    marginTop: 2,
   },
   cardFooter: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     borderTopWidth: 1,
-    borderTopColor: "rgba(101, 230, 181, 0.12)",
-    paddingTop: 12,
-    marginTop: 2,
+    borderTopColor: Theme.colors.sandLight,
+    paddingTop: 10,
     gap: 8,
   },
   rateLabel: {
     fontSize: 9.5,
     fontWeight: "700",
-    color: "rgba(163, 243, 211, 0.72)",
-    letterSpacing: 0.8,
+    color: Theme.colors.slateMuted,
+    letterSpacing: 0.7,
   },
   priceRow: {
     flexDirection: "row",
@@ -1364,12 +1482,13 @@ const styles = StyleSheet.create({
   priceValue: {
     fontFamily: Theme.fonts.serif,
     fontSize: 19,
-    fontWeight: "700",
-    color: Theme.colors.white,
+    lineHeight: 25,
+    fontWeight: "800",
+    color: Theme.colors.forestDeep,
   },
   priceUnit: {
     fontSize: 11,
-    color: "rgba(232, 239, 234, 0.65)",
+    color: Theme.colors.slateMuted,
   },
   cardActions: {
     flexDirection: "row",
@@ -1381,59 +1500,60 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: "rgba(101, 230, 181, 0.25)",
+    borderColor: Theme.colors.sageBorder,
+    backgroundColor: Theme.colors.warmIvory,
   },
   detailsBtnText: {
-    color: "#E8EFEA",
+    color: Theme.colors.forestDeep,
     fontSize: 12,
     fontWeight: "700",
   },
   reserveBtn: {
-    backgroundColor: Theme.colors.mintFresh,
+    backgroundColor: Theme.colors.forestDeep,
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 10,
   },
   reserveBtnText: {
-    color: Theme.colors.forestMidnight,
+    color: Theme.colors.white,
     fontSize: 12,
     fontWeight: "800",
   },
   emptyBox: {
-    backgroundColor: "#0F271E",
-    borderRadius: 20,
+    backgroundColor: Theme.colors.white,
+    borderRadius: 18,
     borderWidth: 1,
-    borderColor: "rgba(101, 230, 181, 0.18)",
-    padding: 36,
+    borderColor: Theme.colors.sageBorder,
+    padding: 30,
     alignItems: "center",
     gap: 10,
   },
   emptyTitle: {
     fontFamily: Theme.fonts.serif,
-    fontSize: 20,
+    fontSize: 19,
     fontWeight: "700",
-    color: Theme.colors.white,
+    color: Theme.colors.charcoal,
   },
   emptySub: {
     fontSize: 13,
-    color: "rgba(232, 239, 234, 0.72)",
+    color: Theme.colors.slateMuted,
     textAlign: "center",
   },
   resetBtn: {
-    marginTop: 6,
-    backgroundColor: Theme.colors.mintFresh,
+    marginTop: 4,
+    backgroundColor: Theme.colors.forestDeep,
     paddingHorizontal: 18,
     paddingVertical: 10,
     borderRadius: 999,
   },
   resetBtnText: {
-    color: Theme.colors.forestMidnight,
+    color: Theme.colors.white,
     fontWeight: "800",
     fontSize: 12.5,
   },
   modalBackdrop: {
     flex: 1,
-    backgroundColor: "rgba(4, 12, 9, 0.82)",
+    backgroundColor: "rgba(10, 27, 20, 0.68)",
     justifyContent: "center",
     alignItems: "center",
     padding: 16,
@@ -1441,10 +1561,10 @@ const styles = StyleSheet.create({
   modalCard: {
     width: "100%",
     maxHeight: "90%",
-    backgroundColor: "#0F271E",
-    borderRadius: 22,
+    backgroundColor: Theme.colors.white,
+    borderRadius: 20,
     borderWidth: 1,
-    borderColor: "rgba(101, 230, 181, 0.25)",
+    borderColor: Theme.colors.sageBorder,
     padding: 18,
   },
   modalHeaderRow: {
@@ -1453,17 +1573,28 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     marginBottom: 12,
   },
+  modalBadgePill: {
+    backgroundColor: Theme.colors.mutedSage,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  modalBadgeText: {
+    color: Theme.colors.forestDeep,
+    fontSize: 11,
+    fontWeight: "800",
+  },
   modalCloseBtn: {
     width: 34,
     height: 34,
     borderRadius: 17,
-    backgroundColor: "rgba(10, 27, 20, 0.7)",
+    backgroundColor: Theme.colors.sandLight,
     alignItems: "center",
     justifyContent: "center",
   },
   modalHeroImg: {
     width: "100%",
-    height: 210,
+    height: 200,
     borderRadius: 14,
     marginBottom: 10,
   },
@@ -1478,7 +1609,7 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   thumbWrapActive: {
-    borderColor: Theme.colors.mintFresh,
+    borderColor: Theme.colors.forestDeep,
   },
   thumbImg: {
     width: 58,
@@ -1486,9 +1617,9 @@ const styles = StyleSheet.create({
   },
   modalTitle: {
     fontFamily: Theme.fonts.serif,
-    fontSize: 22,
+    fontSize: 21,
     fontWeight: "700",
-    color: Theme.colors.white,
+    color: Theme.colors.charcoal,
     marginBottom: 6,
   },
   modalMetaRow: {
@@ -1499,15 +1630,15 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   modalMetaText: {
-    color: Theme.colors.mintMuted,
+    color: Theme.colors.forestEvergreen,
     fontSize: 12,
     fontWeight: "600",
   },
   modalMetaDot: {
-    color: "rgba(232, 239, 234, 0.45)",
+    color: Theme.colors.slateMuted,
   },
   modalDesc: {
-    color: "rgba(232, 239, 234, 0.85)",
+    color: Theme.colors.charcoal,
     fontSize: 13.5,
     lineHeight: 20,
     marginBottom: 14,
@@ -1515,27 +1646,27 @@ const styles = StyleSheet.create({
   modalDetailGrid: {
     flexDirection: "row",
     gap: 10,
-    marginBottom: 14,
+    marginBottom: 12,
   },
   modalDetailCell: {
     flex: 1,
-    backgroundColor: "rgba(10, 27, 20, 0.65)",
+    backgroundColor: Theme.colors.sandLight,
     borderRadius: 12,
     padding: 10,
     borderWidth: 1,
-    borderColor: "rgba(101, 230, 181, 0.14)",
+    borderColor: Theme.colors.sageBorder,
     gap: 3,
   },
   modalCellLabel: {
-    color: Theme.colors.mintFresh,
+    color: Theme.colors.forestEvergreen,
     fontSize: 9.5,
-    fontWeight: "700",
+    fontWeight: "800",
     letterSpacing: 0.7,
   },
   modalCellVal: {
-    color: Theme.colors.white,
+    color: Theme.colors.charcoal,
     fontSize: 12,
-    fontWeight: "600",
+    fontWeight: "700",
   },
   modalFooter: {
     flexDirection: "row",
@@ -1544,16 +1675,16 @@ const styles = StyleSheet.create({
     marginTop: 16,
     paddingTop: 14,
     borderTopWidth: 1,
-    borderTopColor: "rgba(101, 230, 181, 0.14)",
+    borderTopColor: Theme.colors.sandLight,
   },
   modalPrimaryBtn: {
-    backgroundColor: Theme.colors.mintFresh,
+    backgroundColor: Theme.colors.forestDeep,
     paddingHorizontal: 18,
     paddingVertical: 11,
     borderRadius: 12,
   },
   modalPrimaryBtnText: {
-    color: Theme.colors.forestMidnight,
+    color: Theme.colors.white,
     fontSize: 13,
     fontWeight: "800",
   },
@@ -1561,23 +1692,23 @@ const styles = StyleSheet.create({
     fontFamily: Theme.fonts.serif,
     fontSize: 20,
     fontWeight: "700",
-    color: Theme.colors.white,
+    color: Theme.colors.forestDeep,
   },
   bookingActivityTitle: {
     fontSize: 16,
     fontWeight: "700",
-    color: Theme.colors.mintFresh,
+    color: Theme.colors.forestDeep,
     marginBottom: 2,
   },
   bookingSub: {
     fontSize: 12.5,
-    color: "rgba(232, 239, 234, 0.72)",
+    color: Theme.colors.slateMuted,
     marginBottom: 14,
   },
   fieldLabel: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: "700",
-    color: "#E8EFEA",
+    color: Theme.colors.charcoal,
     marginBottom: 6,
     marginTop: 8,
   },
@@ -1595,30 +1726,30 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: "rgba(101, 230, 181, 0.28)",
-    backgroundColor: "rgba(10, 27, 20, 0.65)",
+    borderColor: Theme.colors.sageBorder,
+    backgroundColor: Theme.colors.warmIvory,
   },
   quickDatePillActive: {
-    backgroundColor: Theme.colors.mintFresh,
-    borderColor: Theme.colors.mintFresh,
+    backgroundColor: Theme.colors.forestDeep,
+    borderColor: Theme.colors.forestDeep,
   },
   quickDateText: {
     fontSize: 11.5,
     fontWeight: "600",
-    color: "#E8EFEA",
+    color: Theme.colors.forestDeep,
   },
   quickDateTextActive: {
-    color: Theme.colors.forestMidnight,
+    color: Theme.colors.white,
     fontWeight: "700",
   },
   inputField: {
-    backgroundColor: "rgba(10, 27, 20, 0.78)",
+    backgroundColor: Theme.colors.warmIvory,
     borderWidth: 1,
-    borderColor: "rgba(101, 230, 181, 0.22)",
-    borderRadius: 11,
+    borderColor: Theme.colors.sageBorder,
+    borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 10,
-    color: Theme.colors.white,
+    color: Theme.colors.charcoal,
     fontSize: 13.5,
   },
   stepperRow: {
@@ -1630,14 +1761,14 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 10,
-    backgroundColor: "rgba(101, 230, 181, 0.16)",
+    backgroundColor: Theme.colors.mutedSage,
     borderWidth: 1,
-    borderColor: "rgba(101, 230, 181, 0.3)",
+    borderColor: Theme.colors.sageBorder,
     alignItems: "center",
     justifyContent: "center",
   },
   stepperBtnText: {
-    color: Theme.colors.white,
+    color: Theme.colors.forestDeep,
     fontSize: 18,
     fontWeight: "700",
   },
@@ -1645,7 +1776,7 @@ const styles = StyleSheet.create({
     fontFamily: Theme.fonts.serif,
     fontSize: 18,
     fontWeight: "700",
-    color: Theme.colors.white,
+    color: Theme.colors.charcoal,
     minWidth: 24,
     textAlign: "center",
   },
@@ -1656,7 +1787,7 @@ const styles = StyleSheet.create({
     marginTop: 18,
     paddingTop: 14,
     borderTopWidth: 1,
-    borderTopColor: "rgba(101, 230, 181, 0.16)",
+    borderTopColor: Theme.colors.sandLight,
   },
   confirmedBox: {
     alignItems: "center",
@@ -1667,12 +1798,12 @@ const styles = StyleSheet.create({
     fontFamily: Theme.fonts.serif,
     fontSize: 22,
     fontWeight: "700",
-    color: Theme.colors.white,
+    color: Theme.colors.forestDeep,
     textAlign: "center",
   },
   confirmedRef: {
-    backgroundColor: "rgba(101, 230, 181, 0.16)",
-    color: Theme.colors.mintFresh,
+    backgroundColor: Theme.colors.mutedSage,
+    color: Theme.colors.forestDeep,
     paddingHorizontal: 12,
     paddingVertical: 5,
     borderRadius: 999,
@@ -1682,8 +1813,48 @@ const styles = StyleSheet.create({
   confirmedSub: {
     fontSize: 13,
     lineHeight: 20,
-    color: "rgba(232, 239, 234, 0.8)",
+    color: Theme.colors.slateMuted,
     textAlign: "center",
     marginBottom: 8,
+  },
+  paidChip: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: Theme.colors.success,
+    backgroundColor: Theme.colors.successBg,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  confirmedBtnRow: {
+    flexDirection: "row",
+    gap: 10,
+    marginTop: 6,
+    flexWrap: "wrap",
+    justifyContent: "center",
+  },
+  modalSecondaryBtn: {
+    borderWidth: 1,
+    borderColor: Theme.colors.sageBorder,
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  modalSecondaryBtnText: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: Theme.colors.forestDeep,
+  },
+  errorBanner: {
+    backgroundColor: Theme.colors.dangerBg,
+    color: Theme.colors.danger,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 8,
+    fontSize: 12.5,
+    fontWeight: "600",
+    marginTop: 10,
   },
 });

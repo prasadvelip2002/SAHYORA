@@ -895,9 +895,9 @@ public static class DbSeeder
             await db.Properties.AddAsync(p);
 
             await db.PropertyImages.AddRangeAsync(
-                new PropertyImage { Id = Guid.NewGuid(), PropertyId = p.Id, ImageUrl = "https://images.unsplash.com/photo-1512917774080-9991f1c4c750?auto=format&fit=crop&w=1200&q=80", Caption = "Farmstead verandah shaded by soaring betel nut trees", IsPrimary = true, DisplayOrder = 1 },
-                new PropertyImage { Id = Guid.NewGuid(), PropertyId = p.Id, ImageUrl = "https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=1200&q=80", Caption = "Simple, spotless traditional room with natural breeze", IsPrimary = false, DisplayOrder = 2 },
-                new PropertyImage { Id = Guid.NewGuid(), PropertyId = p.Id, ImageUrl = "https://images.unsplash.com/photo-1544644181-1484b3fdfc62?auto=format&fit=crop&w=1200&q=80", Caption = "Organic areca nut plantation and fresh water stream", IsPrimary = false, DisplayOrder = 3 }
+                new PropertyImage { Id = Guid.NewGuid(), PropertyId = p.Id, ImageUrl = "https://images.unsplash.com/photo-1544644181-1484b3fdfc62?auto=format&fit=crop&w=1200&q=80", Caption = "Verdant areca palm & spice plantation estate in Joida", IsPrimary = true, DisplayOrder = 1 },
+                new PropertyImage { Id = Guid.NewGuid(), PropertyId = p.Id, ImageUrl = "https://images.unsplash.com/photo-1587061949409-02df41d5e562?auto=format&fit=crop&w=1200&q=80", Caption = "Traditional timber Malnad verandah surrounded by greenery", IsPrimary = false, DisplayOrder = 2 },
+                new PropertyImage { Id = Guid.NewGuid(), PropertyId = p.Id, ImageUrl = "https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=1200&q=80", Caption = "Simple, spotless traditional room with natural breeze", IsPrimary = false, DisplayOrder = 3 }
             );
 
             await db.AccommodationUnits.AddRangeAsync(
@@ -918,14 +918,14 @@ public static class DbSeeder
         }
 
         // Update images for existing seeded properties
-        var kurumgadProp = await db.Properties.Include(p => p.Images).FirstOrDefaultAsync(p => p.Slug == "kurumgad-island-ocean-villa-karwar");
-        if (kurumgadProp != null)
+        var kurumgadProp2289 = await db.Properties.Include(p => p.Images).FirstOrDefaultAsync(p => p.Slug == "kurumgad-island-ocean-villa-karwar");
+        if (kurumgadProp2289 != null)
         {
-            var primaryImg = kurumgadProp.Images.FirstOrDefault(i => i.IsPrimary);
+            var primaryImg = kurumgadProp2289.Images.FirstOrDefault(i => i.IsPrimary);
             if (primaryImg != null)
             {
-                primaryImg.ImageUrl = "https://images.unsplash.com/photo-1437622368342-7a3d73a34c8f?auto=format&fit=crop&w=1200&q=80";
-                primaryImg.Caption = "Majestic sea turtle gliding in crystal azure waters of Kurumgad Tortoise Island";
+                primaryImg.ImageUrl = "https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?auto=format&fit=crop&w=1200&q=80";
+                primaryImg.Caption = "Oceanfront island sanctuary terrace amidst coastal palms";
             }
         }
 
@@ -1351,9 +1351,9 @@ public static class DbSeeder
             await db.Properties.AddAsync(p);
 
             await db.PropertyImages.AddRangeAsync(
-                new PropertyImage { Id = Guid.NewGuid(), PropertyId = p.Id, ImageUrl = "https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?auto=format&fit=crop&w=1200&q=80", Caption = "Adventure safari camp on the banks of the Kali River", IsPrimary = true, DisplayOrder = 1 },
-                new PropertyImage { Id = Guid.NewGuid(), PropertyId = p.Id, ImageUrl = "https://images.unsplash.com/photo-1523987355523-c7b5b0dd90a7?auto=format&fit=crop&w=1200&q=80", Caption = "Night campfire by the water with acoustic music", IsPrimary = false, DisplayOrder = 2 },
-                new PropertyImage { Id = Guid.NewGuid(), PropertyId = p.Id, ImageUrl = "https://images.unsplash.com/photo-1510312305653-8ed496efae75?auto=format&fit=crop&w=1200&q=80", Caption = "Glamping bell tent interior with comfortable bedding", IsPrimary = false, DisplayOrder = 3 }
+                new PropertyImage { Id = Guid.NewGuid(), PropertyId = p.Id, ImageUrl = "https://images.unsplash.com/photo-1510312305653-8ed496efae75?auto=format&fit=crop&w=1200&q=80", Caption = "Adventure riverside glamping camp on the banks of the Kali River", IsPrimary = true, DisplayOrder = 1 },
+                new PropertyImage { Id = Guid.NewGuid(), PropertyId = p.Id, ImageUrl = "https://images.unsplash.com/photo-1530866495561-507c9faab2ed?auto=format&fit=crop&w=1200&q=80", Caption = "White-water rapids adventure near Dandeli camp", IsPrimary = false, DisplayOrder = 2 },
+                new PropertyImage { Id = Guid.NewGuid(), PropertyId = p.Id, ImageUrl = "https://images.unsplash.com/photo-1523987355523-c7b5b0dd90a7?auto=format&fit=crop&w=1200&q=80", Caption = "Night campfire and illuminated tents in the forest", IsPrimary = false, DisplayOrder = 3 }
             );
 
             await db.AccommodationUnits.AddRangeAsync(
@@ -1374,14 +1374,14 @@ public static class DbSeeder
         }
 
         // Update images for existing seeded properties
-        var kurumgadProp = await db.Properties.Include(p => p.Images).FirstOrDefaultAsync(p => p.Slug == "kurumgad-island-ocean-villa-karwar");
-        if (kurumgadProp != null)
+        var kurumgadProp2289 = await db.Properties.Include(p => p.Images).FirstOrDefaultAsync(p => p.Slug == "kurumgad-island-ocean-villa-karwar");
+        if (kurumgadProp2289 != null)
         {
-            var primaryImg = kurumgadProp.Images.FirstOrDefault(i => i.IsPrimary);
+            var primaryImg = kurumgadProp2289.Images.FirstOrDefault(i => i.IsPrimary);
             if (primaryImg != null)
             {
-                primaryImg.ImageUrl = "https://images.unsplash.com/photo-1437622368342-7a3d73a34c8f?auto=format&fit=crop&w=1200&q=80";
-                primaryImg.Caption = "Majestic sea turtle gliding in crystal azure waters of Kurumgad Tortoise Island";
+                primaryImg.ImageUrl = "https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?auto=format&fit=crop&w=1200&q=80";
+                primaryImg.Caption = "Oceanfront island sanctuary terrace amidst coastal palms";
             }
         }
 
@@ -1807,8 +1807,8 @@ public static class DbSeeder
             await db.Properties.AddAsync(p);
 
             await db.PropertyImages.AddRangeAsync(
-                new PropertyImage { Id = Guid.NewGuid(), PropertyId = p.Id, ImageUrl = "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1200&q=80", Caption = "Cliffside yoga deck overlooking sparkling sea waves", IsPrimary = true, DisplayOrder = 1 },
-                new PropertyImage { Id = Guid.NewGuid(), PropertyId = p.Id, ImageUrl = "https://images.unsplash.com/photo-1510798831971-661eb04b3739?auto=format&fit=crop&w=1200&q=80", Caption = "Serene wooden wellness chalet with ocean view", IsPrimary = false, DisplayOrder = 2 },
+                new PropertyImage { Id = Guid.NewGuid(), PropertyId = p.Id, ImageUrl = "https://images.unsplash.com/photo-1540541338287-41700207dee6?auto=format&fit=crop&w=1200&q=80", Caption = "Open-air coastal wellness lounge overlooking sunset waters", IsPrimary = true, DisplayOrder = 1 },
+                new PropertyImage { Id = Guid.NewGuid(), PropertyId = p.Id, ImageUrl = "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1200&q=80", Caption = "Cliffside trail above sparkling Arabian Sea coves", IsPrimary = false, DisplayOrder = 2 },
                 new PropertyImage { Id = Guid.NewGuid(), PropertyId = p.Id, ImageUrl = "https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=1200&q=80", Caption = "Peaceful minimalist room with natural linen fabrics", IsPrimary = false, DisplayOrder = 3 }
             );
 
@@ -1830,14 +1830,14 @@ public static class DbSeeder
         }
 
         // Update images for existing seeded properties
-        var kurumgadProp = await db.Properties.Include(p => p.Images).FirstOrDefaultAsync(p => p.Slug == "kurumgad-island-ocean-villa-karwar");
-        if (kurumgadProp != null)
+        var kurumgadProp2289 = await db.Properties.Include(p => p.Images).FirstOrDefaultAsync(p => p.Slug == "kurumgad-island-ocean-villa-karwar");
+        if (kurumgadProp2289 != null)
         {
-            var primaryImg = kurumgadProp.Images.FirstOrDefault(i => i.IsPrimary);
+            var primaryImg = kurumgadProp2289.Images.FirstOrDefault(i => i.IsPrimary);
             if (primaryImg != null)
             {
-                primaryImg.ImageUrl = "https://images.unsplash.com/photo-1437622368342-7a3d73a34c8f?auto=format&fit=crop&w=1200&q=80";
-                primaryImg.Caption = "Majestic sea turtle gliding in crystal azure waters of Kurumgad Tortoise Island";
+                primaryImg.ImageUrl = "https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?auto=format&fit=crop&w=1200&q=80";
+                primaryImg.Caption = "Oceanfront island sanctuary terrace amidst coastal palms";
             }
         }
 
@@ -1983,8 +1983,8 @@ public static class DbSeeder
             await db.Properties.AddAsync(p);
 
             await db.PropertyImages.AddRangeAsync(
-                new PropertyImage { Id = Guid.NewGuid(), PropertyId = p.Id, ImageUrl = "https://images.unsplash.com/photo-1437622368342-7a3d73a34c8f?auto=format&fit=crop&w=1200&q=80", Caption = "Majestic sea turtle gliding in crystal azure waters of Kurumgad Tortoise Island", IsPrimary = true, DisplayOrder = 1 },
-                new PropertyImage { Id = Guid.NewGuid(), PropertyId = p.Id, ImageUrl = "https://images.unsplash.com/photo-1512917774080-9991f1c4c750?auto=format&fit=crop&w=1200&q=80", Caption = "Cliffside ocean villa overlooking offshore rocks", IsPrimary = false, DisplayOrder = 2 },
+                new PropertyImage { Id = Guid.NewGuid(), PropertyId = p.Id, ImageUrl = "https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?auto=format&fit=crop&w=1200&q=80", Caption = "Oceanfront island sanctuary terrace amidst coastal palms", IsPrimary = true, DisplayOrder = 1 },
+                new PropertyImage { Id = Guid.NewGuid(), PropertyId = p.Id, ImageUrl = "https://images.unsplash.com/photo-1540541338287-41700207dee6?auto=format&fit=crop&w=1200&q=80", Caption = "Cliffside ocean villa overlooking offshore rocks", IsPrimary = false, DisplayOrder = 2 },
                 new PropertyImage { Id = Guid.NewGuid(), PropertyId = p.Id, ImageUrl = "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1200&q=80", Caption = "Private island snorkeling bay and boat jetty", IsPrimary = false, DisplayOrder = 3 }
             );
 
@@ -2286,14 +2286,14 @@ public static class DbSeeder
         }
 
         // Update images for existing seeded properties
-        var kurumgadProp = await db.Properties.Include(p => p.Images).FirstOrDefaultAsync(p => p.Slug == "kurumgad-island-ocean-villa-karwar");
-        if (kurumgadProp != null)
+        var kurumgadProp2289 = await db.Properties.Include(p => p.Images).FirstOrDefaultAsync(p => p.Slug == "kurumgad-island-ocean-villa-karwar");
+        if (kurumgadProp2289 != null)
         {
-            var primaryImg = kurumgadProp.Images.FirstOrDefault(i => i.IsPrimary);
+            var primaryImg = kurumgadProp2289.Images.FirstOrDefault(i => i.IsPrimary);
             if (primaryImg != null)
             {
-                primaryImg.ImageUrl = "https://images.unsplash.com/photo-1437622368342-7a3d73a34c8f?auto=format&fit=crop&w=1200&q=80";
-                primaryImg.Caption = "Majestic sea turtle gliding in crystal azure waters of Kurumgad Tortoise Island";
+                primaryImg.ImageUrl = "https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?auto=format&fit=crop&w=1200&q=80";
+                primaryImg.Caption = "Oceanfront island sanctuary terrace amidst coastal palms";
             }
         }
 

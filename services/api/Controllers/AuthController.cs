@@ -59,6 +59,11 @@ public class AuthController : ControllerBase
             return BadRequest(new { message = "Email and password are required." });
         }
 
+        if (!IsStrongPassword(req.Password))
+        {
+            return BadRequest(new { message = "Password must be at least 8 characters and include uppercase, lowercase, number, and special character." });
+        }
+
         string emailLower = req.Email.Trim().ToLowerInvariant();
         if (await _db.Users.AnyAsync(u => u.Email == emailLower))
         {
@@ -425,6 +430,20 @@ public class AuthController : ControllerBase
         {
             return BadRequest(new { message = ex.Message });
         }
+    }
+
+    private static bool IsStrongPassword(string password)
+    {
+        if (string.IsNullOrEmpty(password) || password.Length < 8) return false;
+        bool hasUpper = false, hasLower = false, hasDigit = false, hasSpecial = false;
+        foreach (var ch in password)
+        {
+            if (char.IsUpper(ch)) hasUpper = true;
+            else if (char.IsLower(ch)) hasLower = true;
+            else if (char.IsDigit(ch)) hasDigit = true;
+            else hasSpecial = true;
+        }
+        return hasUpper && hasLower && hasDigit && hasSpecial;
     }
 
     private static string FirstNonEmpty(params string?[] values)

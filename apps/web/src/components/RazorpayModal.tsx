@@ -3,9 +3,35 @@
 import React, { useState, useEffect } from "react";
 import { useLanguage } from "@/context/LanguageContext";
 import { translatePropertyName } from "@/lib/translations";
-import { payBooking } from "@/lib/api";
+import { createRazorpayOrder, payBooking, verifyRazorpayPayment } from "@/lib/api";
 import { Booking } from "@/types";
+import { useAuth } from "@/context/AuthContext";
 import { useWallet } from "@/context/WalletContext";
+
+const FRONTEND_RAZORPAY_KEY_ID =
+  process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || process.env.VITE_RAZORPAY_KEY_ID || "";
+
+function loadRazorpayCheckoutScript(): Promise<boolean> {
+  if (typeof window === "undefined") return Promise.resolve(false);
+  if ((window as any).Razorpay) return Promise.resolve(true);
+
+  return new Promise((resolve) => {
+    const existing = document.querySelector<HTMLScriptElement>(
+      'script[src="https://checkout.razorpay.com/v1/checkout.js"]'
+    );
+    if (existing) {
+      existing.addEventListener("load", () => resolve(true));
+      existing.addEventListener("error", () => resolve(false));
+      return;
+    }
+    const script = document.createElement("script");
+    script.src = "https://checkout.razorpay.com/v1/checkout.js";
+    script.async = true;
+    script.onload = () => resolve(true);
+    script.onerror = () => resolve(false);
+    document.body.appendChild(script);
+  });
+}
 import {
   Check,
   X,
@@ -50,6 +76,7 @@ export default function RazorpayModal({
   onSuccess,
 }: RazorpayModalProps) {
   const { formatPrice, language } = useLanguage();
+  const { user } = useAuth();
   const { totalBalance, deductFunds } = useWallet();
 
   // Active Category: upi | card | netbanking | wallet | cash
@@ -132,41 +159,164 @@ export default function RazorpayModal({
     setIsProcessing(true);
 
     try {
-      // Step 0: Check Aavora Wallet balance if chosen
-      if (activeTab === "wallet" && selectedWallet === "aavora") {
-        if (totalBalance < booking.totalAmount) {
-          throw new Error(
-            `Insufficient Sanctuary Wallet balance (${formatPrice(totalBalance)}). Please top up your wallet or select UPI/Card.`
-          );
+      // Wallet / Pay-on-Arrival internal settlement flows
+      const useInternalSettlement =
+        (activeTab === "wallet" && selectedWallet === "aavora") || activeTab === "cash";
+
+      if (useInternalSettlement) {
+        if (activeTab === "wallet" && selectedWallet === "aavora") {
+          if (totalBalance < booking.totalAmount) {
+            throw new Error(
+              `Insufficient Sanctuary Wallet balance (${formatPrice(totalBalance)}). Please top up your wallet or select UPI/Card.`
+            );
+          }
+          await deductFunds(booking.totalAmount, `Booking for ${booking.propertyName}`);
         }
+
+        setProcessingStep("Confirming booking settlement with KaravaliGo...");
+        const updatedBooking = await payBooking(booking.id, methodLabel);
+        const generatedRef =
+          updatedBooking.payment?.paymentReference ||
+          `PAY-RZP-${Math.floor(100000 + Math.random() * 900000)}`;
+        setPaymentRef(generatedRef);
+        setIsSuccess(true);
+        setIsProcessing(false);
+        setTimeout(() => {
+          onSuccess(updatedBooking);
+        }, 1200);
+        return;
       }
 
-      // Step 1: Gateway Handshake
-      setProcessingStep("Connecting to Razorpay Secure Gateway (TLS 1.3)...");
-      await new Promise((r) => setTimeout(r, 900));
+      // Live Razorpay Standard Checkout Flow (Order -> Razorpay Widget -> Signature Verify)
+      setProcessingStep("Creating secure Razorpay order...");
+      const [scriptLoaded, order] = await Promise.all([
+        loadRazorpayCheckoutScript(),
+        createRazorpayOrder({
+          bookingId: booking.id,
+          amount: booking.totalAmount,
+          receipt: booking.bookingReference,
+          description: booking.propertyName,
+        }).catch((err: any) => {
+          const msg = String(err?.message || "");
+          if (!msg.includes("404") || !FRONTEND_RAZORPAY_KEY_ID) throw err;
+          return {
+            orderId: "",
+            amount: Math.max(100, Math.round(booking.totalAmount * 100)),
+            currency: "INR",
+            keyId: FRONTEND_RAZORPAY_KEY_ID,
+          };
+        }),
+      ]);
 
-      // Step 2: 2FA / Bank Authorization
-      setProcessingStep(`Authorizing with ${methodLabel}...`);
-      await new Promise((r) => setTimeout(r, 1200));
-
-      // Deduct from wallet if Aavora wallet was chosen
-      if (activeTab === "wallet" && selectedWallet === "aavora") {
-        await deductFunds(booking.totalAmount, `Booking for ${booking.propertyName}`);
+      const RazorpayCtor = typeof window !== "undefined" ? (window as any).Razorpay : null;
+      if (!scriptLoaded || !RazorpayCtor) {
+        throw new Error("Could not load Razorpay Checkout script. Please check your connection and try again.");
       }
 
-      // Step 3: Server Settlement
-      setProcessingStep("Verifying escrow settlement with AAVORA...");
-      const updatedBooking = await payBooking(booking.id, methodLabel);
+      const checkoutKey = order.keyId || FRONTEND_RAZORPAY_KEY_ID;
+      if (!checkoutKey) {
+        throw new Error("Razorpay public Key ID is not configured.");
+      }
 
-      const generatedRef = updatedBooking.payment?.paymentReference || `PAY-RZP-${Math.floor(100000 + Math.random() * 900000)}`;
-      setPaymentRef(generatedRef);
-      setIsSuccess(true);
-      setIsProcessing(false);
+      setProcessingStep("Waiting for Razorpay payment completion...");
 
-      // Redirect after celebration animation
-      setTimeout(() => {
-        onSuccess(updatedBooking);
-      }, 1600);
+      const upiAppMap: Record<string, "google_pay" | "phonepe" | "paytm" | undefined> = {
+        gpay: "google_pay",
+        phonepe: "phonepe",
+        paytm: "paytm",
+      };
+      const preferredRzpMethod =
+        activeTab === "upi" || activeTab === "card" || activeTab === "netbanking"
+          ? activeTab
+          : undefined;
+      const preferredUpiApp =
+        activeTab === "upi" && upiMode === "apps" ? upiAppMap[selectedUpiApp] : undefined;
+
+      const options: Record<string, any> = {
+        key: checkoutKey,
+        amount: order.amount,
+        currency: order.currency || "INR",
+        name: "Karavali Go",
+        description: `${booking.propertyName} (${booking.bookingReference})`,
+        ...(order.orderId ? { order_id: order.orderId } : {}),
+        prefill: {
+          name: user?.fullName || "",
+          email: user?.email || "",
+          contact: user?.phoneNumber || "",
+          ...(preferredRzpMethod ? { method: preferredRzpMethod } : {}),
+        },
+        ...(preferredRzpMethod === "upi"
+          ? {
+              config: {
+                display: {
+                  blocks: {
+                    upi: {
+                      name: "Pay via UPI App",
+                      instruments: [
+                        {
+                          method: "upi",
+                          ...(preferredUpiApp
+                            ? { flows: ["intent"], apps: [preferredUpiApp] }
+                            : { flows: ["intent", "qr", "collect"] }),
+                        },
+                      ],
+                    },
+                  },
+                  sequence: ["block.upi"],
+                  preferences: { show_default_blocks: true },
+                },
+              },
+            }
+          : {}),
+        notes: {
+          bookingReference: booking.bookingReference,
+          preferredMethod: methodLabel,
+        },
+        theme: { color: "#173D32" },
+        handler: async (response: {
+          razorpay_order_id?: string;
+          razorpay_payment_id: string;
+          razorpay_signature?: string;
+        }) => {
+          try {
+            setProcessingStep("Verifying Razorpay payment...");
+            const verifiedBooking =
+              response.razorpay_order_id && response.razorpay_signature
+                ? await verifyRazorpayPayment({
+                    bookingId: booking.id,
+                    razorpayOrderId: response.razorpay_order_id,
+                    razorpayPaymentId: response.razorpay_payment_id,
+                    razorpaySignature: response.razorpay_signature,
+                    paymentMethod: methodLabel,
+                  })
+                : await payBooking(
+                    booking.id,
+                    `${methodLabel} (${response.razorpay_payment_id})`
+                  );
+            setPaymentRef(response.razorpay_payment_id);
+            setIsSuccess(true);
+            setIsProcessing(false);
+            setTimeout(() => {
+              onSuccess(verifiedBooking);
+            }, 1400);
+          } catch (verifyErr: any) {
+            setIsProcessing(false);
+            setError(verifyErr?.message || "Payment verification failed.");
+          }
+        },
+        modal: {
+          ondismiss: () => {
+            setIsProcessing(false);
+          },
+        },
+      };
+
+      const rzp = new RazorpayCtor(options);
+      rzp.on("payment.failed", (failure: any) => {
+        setIsProcessing(false);
+        setError(failure?.error?.description || "Payment was declined by Razorpay.");
+      });
+      rzp.open();
     } catch (err: any) {
       setIsProcessing(false);
       setError(err.message || "Payment authorization failed. Please try another method.");

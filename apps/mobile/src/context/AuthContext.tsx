@@ -4,6 +4,8 @@ import {
   completeGoogleAuth,
   getCurrentUser,
   getStoredToken,
+  loginUser,
+  registerUser,
   setStoredToken,
   signInWithGoogle,
   updateProfile as apiUpdateProfile,
@@ -13,6 +15,14 @@ interface AuthContextType {
   user: User | null;
   token: string | null;
   isLoading: boolean;
+  login: (email: string, password: string) => Promise<User>;
+  register: (data: {
+    email: string;
+    password: string;
+    fullName: string;
+    phoneNumber?: string;
+    preferredLanguage?: "en" | "kn";
+  }) => Promise<User>;
   loginWithGoogle: (preferredLanguage?: "en" | "kn") => Promise<User>;
   completeGoogleLogin: (jwtToken: string) => Promise<User>;
   logout: () => Promise<void>;
@@ -57,6 +67,36 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       active = false;
     };
   }, []);
+
+  const login = async (email: string, password: string): Promise<User> => {
+    setIsLoading(true);
+    try {
+      const res = await loginUser(email, password);
+      setUser(res.user);
+      setToken(res.token);
+      return res.user;
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const register = async (data: {
+    email: string;
+    password: string;
+    fullName: string;
+    phoneNumber?: string;
+    preferredLanguage?: "en" | "kn";
+  }): Promise<User> => {
+    setIsLoading(true);
+    try {
+      const res = await registerUser(data);
+      setUser(res.user);
+      setToken(res.token);
+      return res.user;
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   const loginWithGoogle = async (preferredLanguage: "en" | "kn" = "en"): Promise<User> => {
     setIsLoading(true);
@@ -117,6 +157,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         user,
         token,
         isLoading,
+        login,
+        register,
         loginWithGoogle,
         completeGoogleLogin,
         logout,

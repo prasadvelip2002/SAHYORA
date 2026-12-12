@@ -14,7 +14,8 @@ import {
   TreePine,
   X,
   MapPin,
-  Compass
+  Compass,
+  Search
 } from "lucide-react";
 
 interface SanctuaryMapProps {
@@ -59,6 +60,18 @@ export default function SanctuaryMap({
   const [activePopupProp, setActivePopupProp] = useState<PropertySummary | null>(null);
   const [isLocating, setIsLocating] = useState(false);
   const [isReady, setIsReady] = useState(false);
+  const [mapSearch, setMapSearch] = useState("");
+
+  const visibleProperties = React.useMemo(() => {
+    const q = mapSearch.trim().toLowerCase();
+    if (!q) return properties;
+    return properties.filter(
+      (p) =>
+        p.name.toLowerCase().includes(q) ||
+        (p.destinationName && p.destinationName.toLowerCase().includes(q)) ||
+        (p.pincode && p.pincode.includes(q))
+    );
+  }, [properties, mapSearch]);
 
   // 1. Ensure Leaflet CSS is dynamically attached in document.head
   useEffect(() => {
@@ -102,12 +115,13 @@ export default function SanctuaryMap({
         center: [initialLat, initialLng],
         zoom: zoom,
         zoomControl: false,
-        attributionControl: false,
+        attributionControl: true,
       });
 
       // Standard OpenStreetMap Eco/Street tiles
       const tileUrl = "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png";
       const tileLayer = L.tileLayer(tileUrl, {
+        attribution: "&copy; OpenStreetMap contributors",
         maxZoom: 19,
         subdomains: ["a", "b", "c"],
       }).addTo(map);
@@ -175,6 +189,10 @@ export default function SanctuaryMap({
           : "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png";
 
       tileLayerRef.current = L.tileLayer(tileUrl, {
+        attribution:
+          mapType === "satellite"
+            ? "&copy; Esri"
+            : "&copy; OpenStreetMap contributors",
         maxZoom: 19,
         subdomains: ["a", "b", "c"],
       }).addTo(mapInstanceRef.current);
@@ -198,7 +216,14 @@ export default function SanctuaryMap({
       markersRef.current = {};
 
       // Add pins
-      properties.forEach((prop) => {
+      const escapeHtml = (str: string) =>
+        str
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+
+      visibleProperties.forEach((prop) => {
         if (!prop.latitude || !prop.longitude) return;
 
         const isSelected = selectedPropertyId === prop.id;
@@ -232,6 +257,18 @@ export default function SanctuaryMap({
           title: prop.name,
         }).addTo(map);
 
+        marker.bindPopup(
+          `<div style="min-width:170px;font-family:sans-serif;">
+            <div style="font-size:10px;font-weight:700;color:#2E6F5B;text-transform:uppercase;">${escapeHtml(prop.destinationName || "")}</div>
+            <div style="font-size:13px;font-weight:800;color:#173D32;margin:3px 0 6px;">${escapeHtml(prop.name)}</div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+              <span style="font-size:13px;font-weight:800;color:#173D32;">₹${prop.startingPrice.toLocaleString("en-IN")}<small style="font-weight:500;color:#596A61;"> /night</small></span>
+              <a href="/stays/${encodeURIComponent(prop.slug)}" style="background:#173D32;color:#fff;font-size:11px;font-weight:700;padding:4px 10px;border-radius:999px;text-decoration:none;">View &rarr;</a>
+            </div>
+          </div>`,
+          { offset: [0, -14] }
+        );
+
         marker.on("click", () => {
           setActivePopupProp(prop);
           if (onSelectProperty) onSelectProperty(prop);
@@ -244,17 +281,19 @@ export default function SanctuaryMap({
       });
 
       // Fit bounds if appropriate
-      const validProps = properties.filter((p) => p.latitude && p.longitude);
+      const validProps = visibleProperties.filter((p) => p.latitude && p.longitude);
       if (validProps.length > 0 && !selectedPropertyId) {
         const points: [number, number][] = validProps.map((p) => [p.latitude!, p.longitude!]);
         if (userCoords) points.push([userCoords.lat, userCoords.lng]);
         if (points.length > 1) {
           const bounds = L.latLngBounds(points);
           map.fitBounds(bounds, { padding: [40, 40], maxZoom: 13 });
+        } else if (points.length === 1) {
+          map.setView(points[0], 13);
         }
       }
     });
-  }, [properties, selectedPropertyId, hoveredPropertyId, userCoords]);
+  }, [visibleProperties, selectedPropertyId, hoveredPropertyId, userCoords]);
 
   // 5. Update User Location / PIN Pin
   useEffect(() => {
@@ -365,6 +404,33 @@ export default function SanctuaryMap({
       {/* Underlying Map Div */}
       <div ref={mapContainerRef} className="w-full h-full min-h-[380px] z-0" />
 
+      {/* Top-Left In-Map Search & Marker Count */}
+      {showControls && properties.length > 1 && (
+        <div className="absolute top-4 left-4 right-16 max-w-xs z-20 flex items-center gap-2 bg-white/95 backdrop-blur-md px-3 py-2 rounded-full shadow-lg border border-[#DCE4DF]">
+          <Search className="w-3.5 h-3.5 text-[#173D32] shrink-0" />
+          <input
+            type="text"
+            value={mapSearch}
+            onChange={(e) => setMapSearch(e.target.value)}
+            placeholder="Search stays or town on map..."
+            className="w-full bg-transparent text-xs font-medium text-[#173D32] placeholder:text-[#596A61] focus:outline-none"
+          />
+          {mapSearch && (
+            <button
+              type="button"
+              onClick={() => setMapSearch("")}
+              className="p-0.5 rounded-full hover:bg-slate-100 text-slate-500"
+              aria-label="Clear map search"
+            >
+              <X className="w-3 h-3" />
+            </button>
+          )}
+          <span className="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-[#173D32] border border-emerald-200">
+            {visibleProperties.filter((p) => p.latitude && p.longitude).length} pins
+          </span>
+        </div>
+      )}
+
       {/* Floating Controls: Sleek and Uncongested */}
       {showControls && (
         <>
@@ -436,15 +502,16 @@ export default function SanctuaryMap({
             </button>
 
             <div className="flex gap-3">
-              <div className="w-20 h-20 rounded-xl overflow-hidden bg-slate-100 shrink-0 relative">
-                <img
-                  src={
-                    activePopupProp.primaryImageUrl ||
-                    "https://images.unsplash.com/photo-1544644181-1484b3fdfc62?auto=format&fit=crop&w=400&q=80"
-                  }
-                  alt={activePopupProp.name}
-                  className="w-full h-full object-cover"
-                />
+              <div className="w-20 h-20 rounded-xl overflow-hidden bg-emerald-50 shrink-0 relative flex items-center justify-center">
+                {activePopupProp.primaryImageUrl ? (
+                  <img
+                    src={activePopupProp.primaryImageUrl}
+                    alt={activePopupProp.name}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <TreePine className="w-7 h-7 text-[#173D32]/60" />
+                )}
                 {activePopupProp.isInstantBookable && (
                   <span className="absolute top-1 left-1 bg-[#173D32] text-[#65E6B5] text-[9px] font-bold px-1.5 py-0.5 rounded-full">
                     Instant

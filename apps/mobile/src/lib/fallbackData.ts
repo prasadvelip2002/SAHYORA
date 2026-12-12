@@ -429,7 +429,7 @@ export function getFallbackPropertyDetail(slug: string): PropertyDetail | null {
   return {
     ...summary,
     organizationId: "org-1",
-    organizationName: "SAHYORA Certified Sanctuaries",
+    organizationName: "KaravaliGo Certified Sanctuaries",
     description: `${summary.name} is nestled in the serene western Ghats of ${summary.destinationName}, Karnataka. Designed for authentic nature lovers seeking calm waters, dense forest immersion, and local hospitality. Featuring direct access to wilderness paths, locally sourced cuisine, and eco-conscious timber construction.`,
     houseRules: "Respect the pristine forest ecosystem. Quiet hours from 10:00 PM to 6:00 AM. No single-use plastic permitted inside the sanctuary perimeter. Smoking permitted in designated campfire zone only.",
     cancellationPolicy: "Full refund up to 48 hours before check-in. Within 48 hours, 50% refund minus the first night charge.",

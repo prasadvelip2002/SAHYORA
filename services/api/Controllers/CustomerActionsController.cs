@@ -137,9 +137,9 @@ public class CustomerActionsController : ControllerBase
             return Conflict(new { message = "A review has already been submitted for this stay." });
         }
 
-        if (booking.Status != "Completed")
+        if (booking.Status != "Completed" && booking.Status != "Confirmed" && booking.Status != "CheckedIn")
         {
-            return BadRequest(new { message = "Reviews can only be submitted after completing your stay." });
+            return BadRequest(new { message = "Reviews can only be submitted for confirmed or completed bookings." });
         }
 
         var review = new Review
