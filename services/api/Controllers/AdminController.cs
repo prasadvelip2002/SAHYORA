@@ -276,25 +276,43 @@ public class AdminController : ControllerBase
         return Ok(new { id = property.Id, slug = property.Slug, status = property.Status, isPublished = property.IsPublished });
     }
 
+    private async Task<(bool Ok, string? Error)> RemoveUnbookedPropertiesAsync(List<Property> props)
+    {
+        if (props.Count == 0) return (true, null);
+        var propIds = props.Select(p => p.Id).ToList();
+
+        bool hasBookings = await _db.Bookings.AnyAsync(b => propIds.Contains(b.PropertyId));
+        if (hasBookings)
+        {
+            return (false, "Cannot delete resort(s) with existing bookings. Suspend or reassign them first.");
+        }
+
+        var reviews = await _db.Reviews.Where(r => propIds.Contains(r.PropertyId)).ToListAsync();
+        var enquiries = await _db.Enquiries.Where(e => propIds.Contains(e.PropertyId)).ToListAsync();
+        var saved = await _db.SavedProperties.Where(s => propIds.Contains(s.PropertyId)).ToListAsync();
+        var images = await _db.PropertyImages.Where(i => propIds.Contains(i.PropertyId)).ToListAsync();
+        var units = await _db.AccommodationUnits.Where(u => propIds.Contains(u.PropertyId)).ToListAsync();
+
+        if (reviews.Count > 0) _db.Reviews.RemoveRange(reviews);
+        if (enquiries.Count > 0) _db.Enquiries.RemoveRange(enquiries);
+        if (saved.Count > 0) _db.SavedProperties.RemoveRange(saved);
+        if (images.Count > 0) _db.PropertyImages.RemoveRange(images);
+        if (units.Count > 0) _db.AccommodationUnits.RemoveRange(units);
+        _db.Properties.RemoveRange(props);
+
+        return (true, null);
+    }
+
     [HttpDelete("properties/{id:guid}")]
     public async Task<ActionResult> DeleteAdminProperty(Guid id)
     {
-        var property = await _db.Properties
-            .Include(p => p.Images)
-            .Include(p => p.Units)
-            .FirstOrDefaultAsync(p => p.Id == id);
-
+        var property = await _db.Properties.FirstOrDefaultAsync(p => p.Id == id);
         if (property == null) return NotFound(new { message = "Property not found." });
 
-        bool hasBookings = await _db.Bookings.AnyAsync(b => b.PropertyId == id);
-        if (hasBookings)
-            return BadRequest(new { message = "Cannot delete a resort with existing bookings. Suspend it instead." });
+        var (ok, err) = await RemoveUnbookedPropertiesAsync(new List<Property> { property });
+        if (!ok) return BadRequest(new { message = err });
 
-        _db.PropertyImages.RemoveRange(property.Images);
-        _db.AccommodationUnits.RemoveRange(property.Units);
-        _db.Properties.Remove(property);
         await _db.SaveChangesAsync();
-
         return Ok(new { message = $"Resort '{property.Name}' deleted." });
     }
 
@@ -373,7 +391,7 @@ public class AdminController : ControllerBase
     }
 
     [HttpDelete("destinations/{idOrSlug}")]
-    public async Task<ActionResult> DeleteDestination(string idOrSlug)
+    public async Task<ActionResult> DeleteDestination(string idOrSlug, [FromQuery] bool force = false)
     {
         Destination? dest = null;
         if (Guid.TryParse(idOrSlug, out Guid guid))
@@ -388,6 +406,24 @@ public class AdminController : ControllerBase
         if (dest == null)
         {
             return NotFound(new { message = "Destination not found." });
+        }
+
+        var linkedProps = await _db.Properties
+            .Where(p => p.DestinationId == dest.Id)
+            .ToListAsync();
+
+        if (linkedProps.Count > 0)
+        {
+            if (!force)
+            {
+                return BadRequest(new
+                {
+                    message = $"'{dest.Name}' still has {linkedProps.Count} resort(s). Delete those resorts first or use force delete to remove unbooked resorts along with the hub."
+                });
+            }
+
+            var (ok, err) = await RemoveUnbookedPropertiesAsync(linkedProps);
+            if (!ok) return BadRequest(new { message = err });
         }
 
         _db.Destinations.Remove(dest);

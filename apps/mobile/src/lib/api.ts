@@ -1861,6 +1861,14 @@ export async function updateAdminProperty(id: string, data: any): Promise<any> {
   );
 }
 
+export async function deleteAdminProperty(id: string): Promise<{ message: string }> {
+  return request<{ message: string }>(
+    `/admin/properties/${encodeURIComponent(id)}`,
+    { method: "DELETE" },
+    15000
+  );
+}
+
 export async function addAdminDestination(data: {
   name: string;
   slug?: string;
@@ -1876,11 +1884,15 @@ export async function addAdminDestination(data: {
   );
 }
 
-export async function deleteAdminDestination(idOrSlug: string): Promise<{ message: string }> {
+export async function deleteAdminDestination(
+  idOrSlug: string,
+  force = false
+): Promise<{ message: string }> {
+  const qs = force ? "?force=true" : "";
   return request<{ message: string }>(
-    `/admin/destinations/${encodeURIComponent(idOrSlug)}`,
+    `/admin/destinations/${encodeURIComponent(idOrSlug)}${qs}`,
     { method: "DELETE" },
-    12000
+    15000
   );
 }
 

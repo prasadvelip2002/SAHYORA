@@ -38,7 +38,7 @@ import { useLanguage } from "../src/context/LanguageContext";
 import { useResponsiveLayout } from "../src/components/ResponsiveWrap";
 import { BreakdownBarList, ChartBucket, RevenueTrendChart } from "../src/components/PortalCharts";
 import { ResortEditorModal } from "../src/components/ResortEditorModal";
-import { showAlert } from "../src/lib/crossAlert";
+import { showAlert, showConfirm } from "../src/lib/crossAlert";
 import { Category, Destination } from "../src/types";
 import {
   AdminAuditLogItem,
@@ -50,6 +50,7 @@ import {
   AdminUserItem,
   addAdminDestination,
   deleteAdminDestination,
+  deleteAdminProperty,
   getAdminAuditLogs,
   getAdminBookings,
   getAdminDashboard,
@@ -587,6 +588,22 @@ export default function SuperAdminScreen() {
                           <ExternalLink size={13} color={Theme.colors.forestDeep} />
                           <Text style={styles.outlineBtnText}>View</Text>
                         </Pressable>
+
+                        <Pressable
+                          disabled={busyId === p.id}
+                          onPress={() =>
+                            showConfirm(
+                              "Delete Resort",
+                              `Delete "${p.name}"? Resorts with existing bookings cannot be deleted.`,
+                              () => void runAction(p.id, () => deleteAdminProperty(p.id)),
+                              "Delete"
+                            )
+                          }
+                          style={styles.dangerBtn}
+                        >
+                          <Trash2 size={13} color={Theme.colors.danger} />
+                          <Text style={styles.dangerBtnText}>Delete</Text>
+                        </Pressable>
                       </View>
                     </View>
                   ))}
@@ -669,7 +686,17 @@ export default function SuperAdminScreen() {
                         </View>
                         <Pressable
                           disabled={busyId === d.id}
-                          onPress={() => void runAction(d.id, () => deleteAdminDestination(d.id))}
+                          onPress={() => {
+                            const hasProps = d.propertiesCount > 0;
+                            showConfirm(
+                              "Remove Destination Hub",
+                              hasProps
+                                ? `"${d.name}" has ${d.propertiesCount} resort(s). Remove "${d.name}" AND its unbooked resorts?`
+                                : `Remove destination hub "${d.name}"?`,
+                              () => void runAction(d.id, () => deleteAdminDestination(d.id, hasProps)),
+                              "Remove"
+                            );
+                          }}
                           style={styles.dangerBtn}
                         >
                           <Trash2 size={13} color={Theme.colors.danger} />
