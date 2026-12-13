@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { ActivityIndicator, Image, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { MapPin } from "lucide-react-native";
@@ -15,13 +15,16 @@ export default function DestinationDetailScreen() {
   const router = useRouter();
   const { columns, containerStyle, isWideWeb } = useResponsiveLayout();
   const [destination, setDestination] = useState<Destination | null>(null);
+  const [allDestinations, setAllDestinations] = useState<Destination[]>([]);
   const [stays, setStays] = useState<PropertySummary[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     if (!slug) return;
-    Promise.all([getDestinations(), searchProperties({ destination: slug, pageSize: 40 })])
+    setLoading(true);
+    Promise.all([getDestinations(), searchProperties({ destination: slug, pageSize: 60 })])
       .then(([dests, staysRes]) => {
+        setAllDestinations(dests);
         const matched = dests.find((d) => d.slug === slug) || null;
         setDestination(matched);
         setStays(staysRes.items);
@@ -48,6 +51,29 @@ export default function DestinationDetailScreen() {
       {isWideWeb && <WebTopNav />}
 
       <ScrollView contentContainerStyle={{ paddingBottom: 36 }}>
+        {allDestinations.length > 0 && (
+          <View style={[containerStyle, { paddingHorizontal: 16, paddingTop: 14 }]}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hubRow}>
+              {allDestinations.map((d) => {
+                const active = d.slug === slug;
+                return (
+                  <Pressable
+                    key={d.id}
+                    onPress={() =>
+                      router.replace({ pathname: "/destination/[slug]", params: { slug: d.slug } })
+                    }
+                    style={[styles.hubPill, active && styles.hubPillActive]}
+                  >
+                    <Text style={[styles.hubPillText, active && styles.hubPillTextActive]}>
+                      {d.name} ({d.propertiesCount})
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </View>
+        )}
+
         {destination && (
           <View style={[containerStyle, isWideWeb && styles.heroOuterWeb]}>
             <View style={[styles.hero, isWideWeb && styles.heroWeb]}>
@@ -122,4 +148,19 @@ const styles = StyleSheet.create({
   gridItem2: { width: "48.5%" },
   gridItem3: { width: "32%" },
   gridItem4: { width: "23.8%" },
+  hubRow: { gap: 8, paddingVertical: 4 },
+  hubPill: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 999,
+    backgroundColor: Theme.colors.white,
+    borderWidth: 1,
+    borderColor: Theme.colors.sageBorder,
+  },
+  hubPillActive: {
+    backgroundColor: Theme.colors.forestDeep,
+    borderColor: Theme.colors.forestDeep,
+  },
+  hubPillText: { fontSize: 13, fontWeight: "700", color: Theme.colors.forestDeep },
+  hubPillTextActive: { color: Theme.colors.white },
 });

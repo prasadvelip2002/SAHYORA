@@ -184,7 +184,7 @@ export default function HomeScreen() {
     try {
       const [dests, staysRes] = await Promise.all([
         getDestinations(),
-        searchProperties({ pageSize: 30, sortBy: "rating" }),
+        searchProperties({ pageSize: 80, sortBy: "rating" }),
       ]);
       setDestinations(dests);
       setAllStays(staysRes.items);
@@ -230,6 +230,42 @@ export default function HomeScreen() {
 
     return picked;
   }, [allStays, activeCategory]);
+
+  const regionalDestCards = useMemo(() => {
+    const curatedMap = new Map(POPULAR_DEST_VISUALS.map((v) => [v.slug.toLowerCase(), v]));
+    const cards = POPULAR_DEST_VISUALS.map((item) => {
+      const matched = destinations.find((d) => d.slug.toLowerCase() === item.slug.toLowerCase());
+      return {
+        ...item,
+        count: matched?.propertiesCount,
+      };
+    });
+
+    for (const d of destinations) {
+      const key = d.slug.toLowerCase();
+      if (curatedMap.has(key)) continue;
+      const sampleStay = allStays.find(
+        (s) =>
+          (s.destinationSlug || "").toLowerCase() === key ||
+          (s.destinationName || "").toLowerCase() === d.name.toLowerCase()
+      );
+      const cover =
+        sampleStay?.primaryImageUrl ||
+        sampleStay?.imageUrls?.[0] ||
+        d.imageUrl ||
+        POPULAR_DEST_VISUALS[0].image;
+      cards.unshift({
+        slug: d.slug,
+        name: `${d.name}, ${d.state || "Karnataka"}`,
+        nameKn: d.name,
+        badge: d.district || "New Hub",
+        badgeKn: d.district || "ಹೊಸ ತಾಣ",
+        image: cover,
+        count: d.propertiesCount,
+      });
+    }
+    return cards;
+  }, [destinations, allStays]);
 
   const handleDiscover = () => {
     router.push({
@@ -724,8 +760,7 @@ export default function HomeScreen() {
 
         {isDesktop ? (
           <View style={styles.destGridDesktop}>
-            {POPULAR_DEST_VISUALS.map((item) => {
-              const matched = destinations.find((d) => d.slug === item.slug);
+            {regionalDestCards.map((item) => {
               return (
                 <AnimatedHoverCard
                   key={item.slug}
@@ -746,10 +781,10 @@ export default function HomeScreen() {
                     <View style={styles.destBadge}>
                       <Text style={styles.destBadgeText}>{isKn ? item.badgeKn : item.badge}</Text>
                     </View>
-                    {matched && (
+                    {typeof item.count === "number" && (
                       <View style={styles.destCount}>
                         <Text style={styles.destCountText}>
-                          {formatNumber(matched.propertiesCount)} {isKn ? "ತಾಣಗಳು" : "stays"}
+                          {formatNumber(item.count)} {isKn ? "ತಾಣಗಳು" : "stays"}
                         </Text>
                       </View>
                     )}
@@ -770,8 +805,7 @@ export default function HomeScreen() {
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.destTrack}
           >
-            {POPULAR_DEST_VISUALS.map((item) => {
-              const matched = destinations.find((d) => d.slug === item.slug);
+            {regionalDestCards.map((item) => {
               return (
                 <AnimatedHoverCard
                   key={item.slug}
@@ -792,10 +826,10 @@ export default function HomeScreen() {
                     <View style={styles.destBadge}>
                       <Text style={styles.destBadgeText}>{isKn ? item.badgeKn : item.badge}</Text>
                     </View>
-                    {matched && (
+                    {typeof item.count === "number" && (
                       <View style={styles.destCount}>
                         <Text style={styles.destCountText}>
-                          {formatNumber(matched.propertiesCount)} {isKn ? "ತಾಣಗಳು" : "stays"}
+                          {formatNumber(item.count)} {isKn ? "ತಾಣಗಳು" : "stays"}
                         </Text>
                       </View>
                     )}

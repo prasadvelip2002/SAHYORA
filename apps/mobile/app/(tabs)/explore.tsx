@@ -15,14 +15,14 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { List, Map as MapIcon, Navigation, Search, SlidersHorizontal, X } from "lucide-react-native";
 import { Theme } from "../../src/constants/theme";
-import { searchProperties } from "../../src/lib/api";
-import { PropertySummary } from "../../src/types";
+import { getDestinations, searchProperties } from "../../src/lib/api";
+import { Destination, PropertySummary } from "../../src/types";
 import { PropertyCard } from "../../src/components/PropertyCard";
 import { SanctuaryNativeMap } from "../../src/components/SanctuaryNativeMap";
 import { useLanguage } from "../../src/context/LanguageContext";
 import { useResponsiveLayout } from "../../src/components/ResponsiveWrap";
 
-const DESTINATIONS = [
+const DEFAULT_DESTINATIONS = [
   { slug: "all", label: "All Hubs" },
   { slug: "joida", label: "Joida" },
   { slug: "dandeli", label: "Dandeli" },
@@ -41,6 +41,7 @@ const CATEGORIES = [
 
 const SORTS = [
   { key: "rating", label: "Top Rated" },
+  { key: "newest", label: "Newest" },
   { key: "price_asc", label: "Price ↑" },
   { key: "price_desc", label: "Price ↓" },
   { key: "distance", label: "Nearest" },
@@ -64,7 +65,18 @@ export default function ExploreScreen() {
   const [locating, setLocating] = useState(false);
 
   const [properties, setProperties] = useState<PropertySummary[]>([]);
+  const [hubOptions, setHubOptions] = useState(DEFAULT_DESTINATIONS);
   const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    getDestinations()
+      .then((list: Destination[]) => {
+        if (!list || list.length === 0) return;
+        const dynamic = list.map((d) => ({ slug: d.slug, label: d.name }));
+        setHubOptions([{ slug: "all", label: "All Hubs" }, ...dynamic]);
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     setDestination(params.destination || "all");
@@ -173,7 +185,7 @@ export default function ExploreScreen() {
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.chipRow}
         >
-          {DESTINATIONS.map((d) => {
+          {hubOptions.map((d) => {
             const active = destination === d.slug;
             return (
               <Pressable

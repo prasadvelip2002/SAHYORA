@@ -281,8 +281,8 @@ function enrichStayCoordinates<
   };
 }
 
-function filterFallbackSanctuaries(params: SearchParams = {}) {
-  let list = FALLBACK_SANCTUARIES.map(enrichStayCoordinates);
+function applySearchFilters(sourceList: PropertySummary[], params: SearchParams = {}) {
+  let list = sourceList.map(enrichStayCoordinates);
 
   let userLat = params.userLat;
   let userLng = params.userLng;
@@ -399,6 +399,8 @@ function filterFallbackSanctuaries(params: SearchParams = {}) {
     list.sort((a, b) => b.startingPrice - a.startingPrice);
   } else if (params.sortBy === "rating") {
     list.sort((a, b) => b.averageRating - a.averageRating);
+  } else if (params.sortBy === "newest") {
+    // Keep server/recency ordering when available
   }
 
   return {
@@ -408,6 +410,10 @@ function filterFallbackSanctuaries(params: SearchParams = {}) {
     totalPages: 1,
     items: list,
   };
+}
+
+function filterFallbackSanctuaries(params: SearchParams = {}) {
+  return applySearchFilters(FALLBACK_SANCTUARIES, params);
 }
 
 // --- Public Discovery ---
@@ -456,6 +462,16 @@ export async function searchProperties(params: SearchParams = {}): Promise<{
 
   try {
     if (params.queryText?.trim()) {
+      const liveRes = await request<{
+        total: number;
+        page: number;
+        pageSize: number;
+        totalPages: number;
+        items: PropertySummary[];
+      }>("/properties?pageSize=100");
+      if (liveRes && Array.isArray(liveRes.items) && liveRes.items.length > 0) {
+        return applySearchFilters(liveRes.items, params);
+      }
       return filterFallbackSanctuaries(params);
     }
     const res = await request<{
@@ -471,6 +487,9 @@ export async function searchProperties(params: SearchParams = {}): Promise<{
         ...res,
         items: res.items.map(enrichStayCoordinates),
       };
+    }
+    if (params.destination && params.destination !== "all") {
+      return { total: 0, page: 1, pageSize: params.pageSize || 60, totalPages: 1, items: [] };
     }
     return filterFallbackSanctuaries(params);
   } catch {
