@@ -181,14 +181,20 @@ export default function SuperAdminScreen() {
   }, [bookings]);
 
   const destinationShare = useMemo(() => {
+    const palette = ["#173D32", "#0D9488", "#10B981", "#D97706", "#2563EB", "#7C3AED"];
     const counts = new Map<string, number>();
     for (const p of properties) {
       const dest = p.destinationName || "Other";
       counts.set(dest, (counts.get(dest) || 0) + 1);
     }
     return Array.from(counts.entries())
-      .map(([label, value]) => ({ label, value, subtitle: "resorts" }))
-      .sort((a, b) => b.value - a.value);
+      .sort((a, b) => b[1] - a[1])
+      .map(([label, value], idx) => ({
+        label,
+        value,
+        subtitle: "resorts",
+        color: palette[idx % palette.length],
+      }));
   }, [properties]);
 
   const bookingStatusBreakdown = useMemo(() => {
@@ -285,6 +291,55 @@ export default function SuperAdminScreen() {
       setBusyId(null);
     }
   };
+
+  const renderReviewCard = (r: AdminReviewItem) => (
+    <View key={r.id} style={styles.itemCard}>
+      <View style={styles.itemTop}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.itemTitle}>
+            {r.propertyName} · {r.rating}/5 ★
+          </Text>
+          <Text style={styles.itemSub}>
+            By {r.customerName} · {new Date(r.createdAtUtc).toLocaleDateString()}: &ldquo;{r.comment}&rdquo;
+          </Text>
+        </View>
+        <View style={[styles.statusBadge, r.status === "Approved" ? styles.badgeGreen : styles.badgeAmber]}>
+          <Text style={styles.statusText}>{r.status}</Text>
+        </View>
+      </View>
+      <View style={styles.actionRow}>
+        <Pressable
+          disabled={busyId === r.id}
+          onPress={() => void runAction(r.id, () => moderateAdminReview(r.id, "Approved"))}
+          style={styles.approveBtn}
+        >
+          <Text style={styles.approveBtnText}>Approve</Text>
+        </Pressable>
+        <Pressable
+          disabled={busyId === r.id}
+          onPress={() => void runAction(r.id, () => moderateAdminReview(r.id, "Hidden"))}
+          style={styles.outlineBtn}
+        >
+          <Text style={styles.outlineBtnText}>Hide</Text>
+        </Pressable>
+        <Pressable
+          disabled={busyId === r.id}
+          onPress={() =>
+            showConfirm(
+              "Delete Review",
+              `Permanently delete ${r.customerName}'s review for "${r.propertyName}"?`,
+              () => void runAction(r.id, () => deleteAdminReview(r.id)),
+              "Delete"
+            )
+          }
+          style={styles.dangerBtn}
+        >
+          <Trash2 size={13} color={Theme.colors.danger} />
+          <Text style={styles.dangerBtnText}>Delete</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
 
   if (authLoading) {
     return (
@@ -497,6 +552,20 @@ export default function SuperAdminScreen() {
                     title="Resorts by Destination Hub"
                     items={destinationShare}
                   />
+
+                  <View style={[styles.itemCard, { gap: 10 }]}>
+                    <View style={styles.toolbarRow}>
+                      <Text style={styles.lockTitle}>Recent Guest Reviews ({reviews.length})</Text>
+                      <Pressable onPress={() => setTab("reviews")} style={styles.outlineBtn}>
+                        <Text style={styles.outlineBtnText}>View All Reviews</Text>
+                      </Pressable>
+                    </View>
+                    {reviews.length === 0 ? (
+                      <Text style={styles.itemSub}>No guest reviews submitted yet.</Text>
+                    ) : (
+                      reviews.slice(0, 5).map(renderReviewCard)
+                    )}
+                  </View>
                 </>
               )}
 
@@ -827,54 +896,7 @@ export default function SuperAdminScreen() {
                     </Text>
                   </View>
                 ) : (
-                  filteredReviews.map((r) => (
-                    <View key={r.id} style={styles.itemCard}>
-                      <View style={styles.itemTop}>
-                        <View style={{ flex: 1 }}>
-                          <Text style={styles.itemTitle}>
-                            {r.propertyName} · {r.rating}/5 ★
-                          </Text>
-                          <Text style={styles.itemSub}>
-                            By {r.customerName} · {new Date(r.createdAtUtc).toLocaleDateString()}: &ldquo;{r.comment}&rdquo;
-                          </Text>
-                        </View>
-                        <View style={[styles.statusBadge, r.status === "Approved" ? styles.badgeGreen : styles.badgeAmber]}>
-                          <Text style={styles.statusText}>{r.status}</Text>
-                        </View>
-                      </View>
-                      <View style={styles.actionRow}>
-                        <Pressable
-                          disabled={busyId === r.id}
-                          onPress={() => void runAction(r.id, () => moderateAdminReview(r.id, "Approved"))}
-                          style={styles.approveBtn}
-                        >
-                          <Text style={styles.approveBtnText}>Approve</Text>
-                        </Pressable>
-                        <Pressable
-                          disabled={busyId === r.id}
-                          onPress={() => void runAction(r.id, () => moderateAdminReview(r.id, "Hidden"))}
-                          style={styles.outlineBtn}
-                        >
-                          <Text style={styles.outlineBtnText}>Hide</Text>
-                        </Pressable>
-                        <Pressable
-                          disabled={busyId === r.id}
-                          onPress={() =>
-                            showConfirm(
-                              "Delete Review",
-                              `Permanently delete ${r.customerName}'s review for "${r.propertyName}"?`,
-                              () => void runAction(r.id, () => deleteAdminReview(r.id)),
-                              "Delete"
-                            )
-                          }
-                          style={styles.dangerBtn}
-                        >
-                          <Trash2 size={13} color={Theme.colors.danger} />
-                          <Text style={styles.dangerBtnText}>Delete</Text>
-                        </Pressable>
-                      </View>
-                    </View>
-                  ))
+                  filteredReviews.map(renderReviewCard)
                 ))}
 
               {tab === "logs" &&

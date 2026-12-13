@@ -1,6 +1,6 @@
 import React from "react";
 import { StyleSheet, Text, View } from "react-native";
-import Svg, { Line, Rect, Text as SvgText } from "react-native-svg";
+import Svg, { Circle, G, Line, Rect, Text as SvgText } from "react-native-svg";
 import { Theme } from "../constants/theme";
 
 export interface ChartBucket {
@@ -113,6 +113,8 @@ export function RevenueTrendChart({
   );
 }
 
+const DONUT_PALETTE = ["#173D32", "#0D9488", "#D97706", "#2563EB", "#10B981", "#DC2626", "#7C3AED"];
+
 export function BreakdownBarList({
   title,
   items,
@@ -122,7 +124,29 @@ export function BreakdownBarList({
   items: { label: string; value: number; subtitle?: string; color?: string }[];
   valueFormatter?: (val: number) => string;
 }) {
-  const maxVal = Math.max(1, ...items.map((i) => i.value));
+  const nonZero = items.filter((i) => i.value > 0);
+  const total = nonZero.reduce((s, i) => s + i.value, 0);
+  const size = 160;
+  const center = size / 2;
+  const radius = 56;
+  const strokeWidth = 22;
+  const circumference = 2 * Math.PI * radius;
+
+  const coloredItems = items.map((item, idx) => ({
+    ...item,
+    resolvedColor: item.color || DONUT_PALETTE[idx % DONUT_PALETTE.length],
+  }));
+
+  let accumulated = 0;
+  const segments = coloredItems
+    .filter((i) => i.value > 0)
+    .map((item) => {
+      const fraction = total > 0 ? item.value / total : 0;
+      const dashLen = fraction * circumference;
+      const dashOffset = -accumulated;
+      accumulated += dashLen;
+      return { ...item, dashLen, dashOffset };
+    });
 
   return (
     <View style={styles.card}>
@@ -130,34 +154,74 @@ export function BreakdownBarList({
       {items.length === 0 ? (
         <Text style={styles.sub}>No activity recorded yet.</Text>
       ) : (
-        <View style={{ gap: 10, marginTop: 6 }}>
-          {items.map((item, idx) => {
-            const pct = Math.max(4, Math.round((item.value / maxVal) * 100));
-            return (
-              <View key={`${item.label}-${idx}`} style={{ gap: 4 }}>
-                <View style={styles.barLabelRow}>
+        <View style={styles.donutLayout}>
+          <View style={styles.donutSvgWrap}>
+            <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
+              <Circle
+                cx={center}
+                cy={center}
+                r={radius}
+                stroke="#EBF1ED"
+                strokeWidth={strokeWidth}
+                fill="none"
+              />
+              <G rotation={-90} origin={`${center}, ${center}`}>
+                {segments.map((seg, idx) => (
+                  <Circle
+                    key={`${seg.label}-${idx}`}
+                    cx={center}
+                    cy={center}
+                    r={radius}
+                    stroke={seg.resolvedColor}
+                    strokeWidth={strokeWidth}
+                    strokeDasharray={`${seg.dashLen} ${circumference}`}
+                    strokeDashoffset={seg.dashOffset}
+                    strokeLinecap="butt"
+                    fill="none"
+                  />
+                ))}
+              </G>
+              <SvgText
+                x={center}
+                y={center - 1}
+                fontSize={valueFormatter ? "11.5" : "16"}
+                fontWeight="800"
+                fill="#173D32"
+                textAnchor="middle"
+              >
+                {valueFormatter ? valueFormatter(total) : String(total)}
+              </SvgText>
+              <SvgText
+                x={center}
+                y={center + 14}
+                fontSize="10"
+                fontWeight="700"
+                fill="#596A61"
+                textAnchor="middle"
+              >
+                Total
+              </SvgText>
+            </Svg>
+          </View>
+
+          <View style={styles.donutLegend}>
+            {coloredItems.map((item, idx) => {
+              const pct = total > 0 ? Math.round((item.value / total) * 100) : 0;
+              return (
+                <View key={`${item.label}-${idx}`} style={styles.legendRow}>
+                  <View style={[styles.legendDot, { backgroundColor: item.resolvedColor }]} />
                   <Text style={styles.barName} numberOfLines={1}>
                     {item.label}
                   </Text>
+                  <Text style={styles.legendPct}>{pct}%</Text>
                   <Text style={styles.barValue}>
                     {valueFormatter ? valueFormatter(item.value) : item.value}
                     {item.subtitle ? ` · ${item.subtitle}` : ""}
                   </Text>
                 </View>
-                <View style={styles.track}>
-                  <View
-                    style={[
-                      styles.fill,
-                      {
-                        width: `${pct}%`,
-                        backgroundColor: item.color || Theme.colors.forestDeep,
-                      },
-                    ]}
-                  />
-                </View>
-              </View>
-            );
-          })}
+              );
+            })}
+          </View>
         </View>
       )}
     </View>
@@ -231,5 +295,40 @@ const styles = StyleSheet.create({
   fill: {
     height: "100%",
     borderRadius: 999,
+  },
+  donutLayout: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: 20,
+    marginTop: 6,
+  },
+  donutSvgWrap: {
+    width: 160,
+    height: 160,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  donutLegend: {
+    flex: 1,
+    minWidth: 220,
+    gap: 10,
+  },
+  legendRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  legendDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 999,
+  },
+  legendPct: {
+    fontSize: 11.5,
+    fontWeight: "700",
+    color: Theme.colors.slateMuted,
+    minWidth: 34,
+    textAlign: "right",
   },
 });
