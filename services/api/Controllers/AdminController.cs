@@ -630,6 +630,18 @@ public class AdminController : ControllerBase
 
         return Ok(new { message = $"Review status updated to {req.Status}." });
     }
+
+    [HttpDelete("reviews/{id:guid}")]
+    public async Task<ActionResult> DeleteReview(Guid id)
+    {
+        var review = await _db.Reviews.FindAsync(id);
+        if (review == null) return NotFound(new { message = "Review not found." });
+
+        _db.Reviews.Remove(review);
+        await _db.SaveChangesAsync();
+
+        return Ok(new { message = "Review deleted permanently." });
+    }
 }
 
 public record UpdateUserRoleRequest(string Role);

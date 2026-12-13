@@ -51,6 +51,7 @@ import {
   addAdminDestination,
   deleteAdminDestination,
   deleteAdminProperty,
+  deleteAdminReview,
   getAdminAuditLogs,
   getAdminBookings,
   getAdminDashboard,
@@ -257,6 +258,20 @@ export default function SuperAdminScreen() {
               u.role.toLowerCase().includes(query)
           ),
     [users, query]
+  );
+
+  const filteredReviews = useMemo(
+    () =>
+      !query
+        ? reviews
+        : reviews.filter(
+            (r) =>
+              r.propertyName.toLowerCase().includes(query) ||
+              r.customerName.toLowerCase().includes(query) ||
+              r.comment.toLowerCase().includes(query) ||
+              r.status.toLowerCase().includes(query)
+          ),
+    [reviews, query]
   );
 
   const runAction = async (id: string, fn: () => Promise<any>) => {
@@ -804,38 +819,62 @@ export default function SuperAdminScreen() {
                 ))}
 
               {tab === "reviews" &&
-                reviews.map((r) => (
-                  <View key={r.id} style={styles.itemCard}>
-                    <View style={styles.itemTop}>
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.itemTitle}>
-                          {r.propertyName} · {r.rating}/5 ★
-                        </Text>
-                        <Text style={styles.itemSub}>
-                          By {r.customerName}: &ldquo;{r.comment}&rdquo;
-                        </Text>
-                      </View>
-                      <View style={[styles.statusBadge, r.status === "Approved" ? styles.badgeGreen : styles.badgeAmber]}>
-                        <Text style={styles.statusText}>{r.status}</Text>
-                      </View>
-                    </View>
-                    <View style={styles.actionRow}>
-                      <Pressable
-                        disabled={busyId === r.id}
-                        onPress={() => void runAction(r.id, () => moderateAdminReview(r.id, "Approved"))}
-                        style={styles.approveBtn}
-                      >
-                        <Text style={styles.approveBtnText}>Approve</Text>
-                      </Pressable>
-                      <Pressable
-                        disabled={busyId === r.id}
-                        onPress={() => void runAction(r.id, () => moderateAdminReview(r.id, "Hidden"))}
-                        style={styles.dangerBtn}
-                      >
-                        <Text style={styles.dangerBtnText}>Hide</Text>
-                      </Pressable>
-                    </View>
+                (filteredReviews.length === 0 ? (
+                  <View style={styles.itemCard}>
+                    <Text style={styles.itemTitle}>No Reviews Found</Text>
+                    <Text style={styles.itemSub}>
+                      Guest reviews submitted on stay pages or booking vouchers appear here for moderation or deletion.
+                    </Text>
                   </View>
+                ) : (
+                  filteredReviews.map((r) => (
+                    <View key={r.id} style={styles.itemCard}>
+                      <View style={styles.itemTop}>
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.itemTitle}>
+                            {r.propertyName} · {r.rating}/5 ★
+                          </Text>
+                          <Text style={styles.itemSub}>
+                            By {r.customerName} · {new Date(r.createdAtUtc).toLocaleDateString()}: &ldquo;{r.comment}&rdquo;
+                          </Text>
+                        </View>
+                        <View style={[styles.statusBadge, r.status === "Approved" ? styles.badgeGreen : styles.badgeAmber]}>
+                          <Text style={styles.statusText}>{r.status}</Text>
+                        </View>
+                      </View>
+                      <View style={styles.actionRow}>
+                        <Pressable
+                          disabled={busyId === r.id}
+                          onPress={() => void runAction(r.id, () => moderateAdminReview(r.id, "Approved"))}
+                          style={styles.approveBtn}
+                        >
+                          <Text style={styles.approveBtnText}>Approve</Text>
+                        </Pressable>
+                        <Pressable
+                          disabled={busyId === r.id}
+                          onPress={() => void runAction(r.id, () => moderateAdminReview(r.id, "Hidden"))}
+                          style={styles.outlineBtn}
+                        >
+                          <Text style={styles.outlineBtnText}>Hide</Text>
+                        </Pressable>
+                        <Pressable
+                          disabled={busyId === r.id}
+                          onPress={() =>
+                            showConfirm(
+                              "Delete Review",
+                              `Permanently delete ${r.customerName}'s review for "${r.propertyName}"?`,
+                              () => void runAction(r.id, () => deleteAdminReview(r.id)),
+                              "Delete"
+                            )
+                          }
+                          style={styles.dangerBtn}
+                        >
+                          <Trash2 size={13} color={Theme.colors.danger} />
+                          <Text style={styles.dangerBtnText}>Delete</Text>
+                        </Pressable>
+                      </View>
+                    </View>
+                  ))
                 ))}
 
               {tab === "logs" &&

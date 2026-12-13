@@ -230,22 +230,26 @@ export default function BookingVoucherScreen() {
 
   const handleReviewSubmit = async () => {
     if (!booking || !comment.trim()) return;
-    const res = await submitReview({
-      bookingId: booking.id,
-      bookingReference: booking.bookingReference,
-      propertyId: booking.propertyId,
-      propertySlug: booking.propertySlug,
-      propertyName: booking.propertyName,
-      customerName: booking.primaryGuestName,
-      rating,
-      comment: comment.trim(),
-    });
-    setSubmittedReview(res.savedReview);
-    setReviewOpen(false);
-    showAlert(
-      "Review Published",
-      "Your review is now visible below on this voucher and on the sanctuary page."
-    );
+    try {
+      const res = await submitReview({
+        bookingId: booking.id,
+        bookingReference: booking.bookingReference,
+        propertyId: booking.propertyId,
+        propertySlug: booking.propertySlug,
+        propertyName: booking.propertyName,
+        customerName: booking.primaryGuestName,
+        rating,
+        comment: comment.trim(),
+      });
+      setSubmittedReview(res.savedReview);
+      setReviewOpen(false);
+      showAlert(
+        "Review Published",
+        "Your review is now visible below on this voucher and on the sanctuary page."
+      );
+    } catch (err: any) {
+      showAlert("Review Failed", err?.message || "Could not submit review.");
+    }
   };
 
   if (loading || !booking) {

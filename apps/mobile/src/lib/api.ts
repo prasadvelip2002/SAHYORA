@@ -1554,22 +1554,33 @@ export async function submitReview(data: {
     // Ignore local storage error
   }
 
-  try {
-    const res = await request<{ message: string }>("/customeractions/reviews", {
-      method: "POST",
-      body: JSON.stringify({
-        bookingId: data.bookingId,
-        rating: data.rating,
-        comment: data.comment,
-      }),
-    });
-    return { message: res.message, savedReview };
-  } catch {
-    return {
-      message: "Review saved! You can view it on this voucher and on the sanctuary page.",
-      savedReview,
-    };
+  const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+    data.bookingId || ""
+  );
+
+  if (isUuid) {
+    try {
+      const res = await request<{ message: string }>("/customeractions/reviews", {
+        method: "POST",
+        body: JSON.stringify({
+          bookingId: data.bookingId,
+          rating: data.rating,
+          comment: data.comment,
+        }),
+      });
+      return { message: res.message, savedReview };
+    } catch (err: any) {
+      const msg = String(err?.message || "");
+      if (msg.includes("API Error: 4")) {
+        throw err;
+      }
+    }
   }
+
+  return {
+    message: "Review saved! You can view it on this voucher and on the sanctuary page.",
+    savedReview,
+  };
 }
 
 const DEFAULT_NOTIFICATIONS: NotificationItem[] = [
@@ -1813,6 +1824,12 @@ export async function moderateAdminReview(
   return request<{ message: string }>(`/admin/reviews/${encodeURIComponent(id)}/moderation`, {
     method: "PUT",
     body: JSON.stringify({ status, reason: "" }),
+  });
+}
+
+export async function deleteAdminReview(id: string): Promise<{ message: string }> {
+  return request<{ message: string }>(`/admin/reviews/${encodeURIComponent(id)}`, {
+    method: "DELETE",
   });
 }
 

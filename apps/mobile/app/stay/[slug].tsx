@@ -966,6 +966,8 @@ export default function StayDetailScreen() {
                   setReviewComment("");
                   loadPropertyDetails();
                   showAlert("Review Published", "Thank you! Your verified review is now visible on this resort page.");
+                } catch (err: any) {
+                  showAlert("Review Failed", err?.message || "Could not publish review.");
                 } finally {
                   setSubmittingReview(false);
                 }
