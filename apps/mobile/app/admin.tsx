@@ -594,8 +594,8 @@ export default function SuperAdminScreen() {
                           onPress={() =>
                             showConfirm(
                               "Delete Resort",
-                              `Delete "${p.name}"? Resorts with existing bookings cannot be deleted.`,
-                              () => void runAction(p.id, () => deleteAdminProperty(p.id)),
+                              `Delete "${p.name}"? This removes the resort along with its rooms, photos, and any linked bookings.`,
+                              () => void runAction(p.id, () => deleteAdminProperty(p.id, true)),
                               "Delete"
                             )
                           }
@@ -691,7 +691,7 @@ export default function SuperAdminScreen() {
                             showConfirm(
                               "Remove Destination Hub",
                               hasProps
-                                ? `"${d.name}" has ${d.propertiesCount} resort(s). Remove "${d.name}" AND its unbooked resorts?`
+                                ? `"${d.name}" has ${d.propertiesCount} resort(s). Remove "${d.name}" AND all linked resorts/bookings?`
                                 : `Remove destination hub "${d.name}"?`,
                               () => void runAction(d.id, () => deleteAdminDestination(d.id, hasProps)),
                               "Remove"

@@ -276,27 +276,62 @@ public class AdminController : ControllerBase
         return Ok(new { id = property.Id, slug = property.Slug, status = property.Status, isPublished = property.IsPublished });
     }
 
-    private async Task<(bool Ok, string? Error)> RemoveUnbookedPropertiesAsync(List<Property> props)
+    private async Task<(bool Ok, string? Error)> RemovePropertiesAsync(List<Property> props, bool force)
     {
         if (props.Count == 0) return (true, null);
         var propIds = props.Select(p => p.Id).ToList();
 
-        bool hasBookings = await _db.Bookings.AnyAsync(b => propIds.Contains(b.PropertyId));
-        if (hasBookings)
+        var bookings = await _db.Bookings.Where(b => propIds.Contains(b.PropertyId)).ToListAsync();
+        if (bookings.Count > 0 && !force)
         {
-            return (false, "Cannot delete resort(s) with existing bookings. Suspend or reassign them first.");
+            return (false, "Cannot delete resort(s) with existing bookings. Confirm force delete to remove them together.");
         }
 
-        var reviews = await _db.Reviews.Where(r => propIds.Contains(r.PropertyId)).ToListAsync();
+        var bookingIds = bookings.Select(b => b.Id).ToList();
+        var reviews = await _db.Reviews
+            .Where(r => propIds.Contains(r.PropertyId) || bookingIds.Contains(r.BookingId))
+            .ToListAsync();
+        if (reviews.Count > 0) _db.Reviews.RemoveRange(reviews);
+
+        if (bookings.Count > 0)
+        {
+            var payments = await _db.Payments.Where(p => bookingIds.Contains(p.BookingId)).ToListAsync();
+            var items = await _db.BookingItems.Where(i => bookingIds.Contains(i.BookingId)).ToListAsync();
+            if (payments.Count > 0) _db.Payments.RemoveRange(payments);
+            if (items.Count > 0) _db.BookingItems.RemoveRange(items);
+            _db.Bookings.RemoveRange(bookings);
+        }
+
+        var unitIds = await _db.AccommodationUnits
+            .Where(u => propIds.Contains(u.PropertyId))
+            .Select(u => u.Id)
+            .ToListAsync();
+
         var enquiries = await _db.Enquiries.Where(e => propIds.Contains(e.PropertyId)).ToListAsync();
+        var enquiryIds = enquiries.Select(e => e.Id).ToList();
+        var enquiryMsgs = enquiryIds.Count > 0
+            ? await _db.EnquiryMessages.Where(m => enquiryIds.Contains(m.EnquiryId)).ToListAsync()
+            : new List<EnquiryMessage>();
         var saved = await _db.SavedProperties.Where(s => propIds.Contains(s.PropertyId)).ToListAsync();
         var images = await _db.PropertyImages.Where(i => propIds.Contains(i.PropertyId)).ToListAsync();
+        var rates = unitIds.Count > 0
+            ? await _db.DailyRates.Where(r => unitIds.Contains(r.AccommodationUnitId)).ToListAsync()
+            : new List<DailyRate>();
+        var blocks = unitIds.Count > 0
+            ? await _db.AvailabilityBlocks.Where(b => unitIds.Contains(b.AccommodationUnitId)).ToListAsync()
+            : new List<AvailabilityBlock>();
+        var feeds = unitIds.Count > 0
+            ? await _db.ExternalCalendarFeeds.Where(f => unitIds.Contains(f.AccommodationUnitId)).ToListAsync()
+            : new List<ExternalCalendarFeed>();
         var units = await _db.AccommodationUnits.Where(u => propIds.Contains(u.PropertyId)).ToListAsync();
 
-        if (reviews.Count > 0) _db.Reviews.RemoveRange(reviews);
+        if (enquiryMsgs.Count > 0) _db.EnquiryMessages.RemoveRange(enquiryMsgs);
         if (enquiries.Count > 0) _db.Enquiries.RemoveRange(enquiries);
         if (saved.Count > 0) _db.SavedProperties.RemoveRange(saved);
         if (images.Count > 0) _db.PropertyImages.RemoveRange(images);
+        if (rates.Count > 0) _db.DailyRates.RemoveRange(rates);
+        if (blocks.Count > 0) _db.AvailabilityBlocks.RemoveRange(blocks);
+        if (feeds.Count > 0) _db.ExternalCalendarFeeds.RemoveRange(feeds);
         if (units.Count > 0) _db.AccommodationUnits.RemoveRange(units);
         _db.Properties.RemoveRange(props);
 
@@ -304,12 +339,12 @@ public class AdminController : ControllerBase
     }
 
     [HttpDelete("properties/{id:guid}")]
-    public async Task<ActionResult> DeleteAdminProperty(Guid id)
+    public async Task<ActionResult> DeleteAdminProperty(Guid id, [FromQuery] bool force = false)
     {
         var property = await _db.Properties.FirstOrDefaultAsync(p => p.Id == id);
         if (property == null) return NotFound(new { message = "Property not found." });
 
-        var (ok, err) = await RemoveUnbookedPropertiesAsync(new List<Property> { property });
+        var (ok, err) = await RemovePropertiesAsync(new List<Property> { property }, force);
         if (!ok) return BadRequest(new { message = err });
 
         await _db.SaveChangesAsync();
@@ -422,7 +457,7 @@ public class AdminController : ControllerBase
                 });
             }
 
-            var (ok, err) = await RemoveUnbookedPropertiesAsync(linkedProps);
+            var (ok, err) = await RemovePropertiesAsync(linkedProps, force);
             if (!ok) return BadRequest(new { message = err });
         }
 

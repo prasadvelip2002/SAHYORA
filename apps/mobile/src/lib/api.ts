@@ -1861,9 +1861,13 @@ export async function updateAdminProperty(id: string, data: any): Promise<any> {
   );
 }
 
-export async function deleteAdminProperty(id: string): Promise<{ message: string }> {
+export async function deleteAdminProperty(
+  id: string,
+  force = false
+): Promise<{ message: string }> {
+  const qs = force ? "?force=true" : "";
   return request<{ message: string }>(
-    `/admin/properties/${encodeURIComponent(id)}`,
+    `/admin/properties/${encodeURIComponent(id)}${qs}`,
     { method: "DELETE" },
     15000
   );
