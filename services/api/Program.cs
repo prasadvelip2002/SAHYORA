@@ -1,5 +1,6 @@
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -95,22 +96,7 @@ builder.Services.AddCors(options =>
 {
     options.AddPolicy("AavoraCorsPolicy", policy =>
     {
-        policy.SetIsOriginAllowed(origin =>
-              {
-                  if (string.IsNullOrWhiteSpace(origin)) return false;
-                  try
-                  {
-                      var uri = new Uri(origin);
-                      return uri.Host == "localhost" ||
-                             uri.Host == "127.0.0.1" ||
-                             uri.Host.EndsWith(".vercel.app", StringComparison.OrdinalIgnoreCase) ||
-                             uri.Host.EndsWith("aavora.in", StringComparison.OrdinalIgnoreCase);
-                  }
-                  catch
-                  {
-                      return false;
-                  }
-              })
+        policy.SetIsOriginAllowed(Program.IsAllowedCorsOrigin)
               .AllowAnyHeader()
               .AllowAnyMethod()
               .AllowCredentials();
@@ -185,6 +171,26 @@ forwardedHeaderOptions.KnownIPNetworks.Clear();
 forwardedHeaderOptions.KnownProxies.Clear();
 app.UseForwardedHeaders(forwardedHeaderOptions);
 
+app.UseExceptionHandler(errApp =>
+{
+    errApp.Run(async context =>
+    {
+        var origin = context.Request.Headers.Origin.FirstOrDefault();
+        if (Program.IsAllowedCorsOrigin(origin))
+        {
+            context.Response.Headers.AccessControlAllowOrigin = origin;
+            context.Response.Headers.AccessControlAllowCredentials = "true";
+            context.Response.Headers.Vary = "Origin";
+        }
+        var feature = context.Features.Get<IExceptionHandlerFeature>();
+        var ex = feature?.Error;
+        var msg = ex?.InnerException?.Message ?? ex?.Message ?? "An unexpected server error occurred.";
+        context.Response.StatusCode = StatusCodes.Status500InternalServerError;
+        context.Response.ContentType = "application/json";
+        await context.Response.WriteAsJsonAsync(new { message = msg });
+    });
+});
+
 if (app.Environment.IsDevelopment() || true)
 {
     app.UseSwagger();
@@ -221,6 +227,22 @@ app.Run();
 // Make Program public for xUnit WebApplicationFactory in integration tests
 public partial class Program
 {
+    public static bool IsAllowedCorsOrigin(string? origin)
+    {
+        if (string.IsNullOrWhiteSpace(origin)) return false;
+        try
+        {
+            var uri = new Uri(origin);
+            return uri.Host == "localhost" ||
+                   uri.Host == "127.0.0.1" ||
+                   uri.Host.EndsWith(".vercel.app", StringComparison.OrdinalIgnoreCase) ||
+                   uri.Host.EndsWith("aavora.in", StringComparison.OrdinalIgnoreCase);
+        }
+        catch
+        {
+            return false;
+        }
+    }
     public static async Task EnsureKaravaliGoSchemaAsync(AavoraDbContext db)
     {
         var statements = new[]

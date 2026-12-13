@@ -213,6 +213,7 @@ public class OwnerController : ControllerBase
     }
 
     [HttpPost("uploads/image")]
+    [ApiExplorerSettings(IgnoreApi = true)]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(3_500_000)]
     public async Task<ActionResult> UploadOwnerImage([FromForm] IFormFile file)

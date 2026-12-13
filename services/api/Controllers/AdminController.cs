@@ -276,6 +276,28 @@ public class AdminController : ControllerBase
         return Ok(new { id = property.Id, slug = property.Slug, status = property.Status, isPublished = property.IsPublished });
     }
 
+    [HttpDelete("properties/{id:guid}")]
+    public async Task<ActionResult> DeleteAdminProperty(Guid id)
+    {
+        var property = await _db.Properties
+            .Include(p => p.Images)
+            .Include(p => p.Units)
+            .FirstOrDefaultAsync(p => p.Id == id);
+
+        if (property == null) return NotFound(new { message = "Property not found." });
+
+        bool hasBookings = await _db.Bookings.AnyAsync(b => b.PropertyId == id);
+        if (hasBookings)
+            return BadRequest(new { message = "Cannot delete a resort with existing bookings. Suspend it instead." });
+
+        _db.PropertyImages.RemoveRange(property.Images);
+        _db.AccommodationUnits.RemoveRange(property.Units);
+        _db.Properties.Remove(property);
+        await _db.SaveChangesAsync();
+
+        return Ok(new { message = $"Resort '{property.Name}' deleted." });
+    }
+
     [HttpPut("properties/{id}/moderation")]
     public async Task<ActionResult> ModerateProperty(Guid id, [FromBody] ModerationRequest req)
     {

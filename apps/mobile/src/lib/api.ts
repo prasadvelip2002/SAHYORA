@@ -129,31 +129,63 @@ async function request<T>(
     headers["Authorization"] = `Bearer ${token}`;
   }
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const isGet = !options.method || options.method.toUpperCase() === "GET";
+  const maxAttempts = isGet ? 2 : 1;
+  let lastError: any;
 
-  try {
-    const response = await fetch(`${API_BASE_URL}${endpoint}`, {
-      ...options,
-      headers,
-      signal: controller.signal,
-    });
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
 
-    if (!response.ok) {
-      let errorMsg = `API Error: ${response.status} ${response.statusText}`;
-      try {
-        const errJson = await response.json();
-        errorMsg = errJson.message || errorMsg;
-      } catch {
-        // Non-JSON response
+    try {
+      const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+        ...options,
+        headers,
+        signal: controller.signal,
+      });
+
+      if (!response.ok) {
+        let errorMsg = `API Error: ${response.status} ${response.statusText}`;
+        try {
+          const errJson = await response.json();
+          errorMsg = errJson.message || errorMsg;
+        } catch {
+          // Non-JSON response
+        }
+        throw new Error(errorMsg);
       }
-      throw new Error(errorMsg);
-    }
 
-    return (await response.json()) as T;
-  } finally {
-    clearTimeout(timer);
+      return (await response.json()) as T;
+    } catch (err: any) {
+      lastError = err;
+      const msg = String(err?.message || "");
+      const isNetworkOrAbort =
+        err?.name === "AbortError" ||
+        msg === "Failed to fetch" ||
+        msg.includes("Network request failed");
+
+      if (attempt < maxAttempts && isNetworkOrAbort) {
+        await new Promise((r) => setTimeout(r, 600));
+        continue;
+      }
+
+      if (err?.name === "AbortError") {
+        throw new Error(
+          `Request to ${API_BASE_URL} timed out. Render free servers can take a few seconds to wake up — please tap once more.`
+        );
+      }
+      if (msg === "Failed to fetch" || msg.includes("Network request failed")) {
+        throw new Error(
+          `Connection to ${API_BASE_URL} was briefly interrupted. Your photos and details are still here — please click once more.`
+        );
+      }
+      throw err;
+    } finally {
+      clearTimeout(timer);
+    }
   }
+
+  throw lastError;
 }
 
 export interface SearchParams {
@@ -1798,7 +1830,7 @@ export async function createAdminProperty(data: {
   return request<any>(
     "/admin/properties",
     { method: "POST", body: JSON.stringify(data) },
-    15000
+    30000
   );
 }
 
@@ -1806,7 +1838,7 @@ export async function updateAdminProperty(id: string, data: any): Promise<any> {
   return request<any>(
     `/admin/properties/${encodeURIComponent(id)}`,
     { method: "PUT", body: JSON.stringify(data) },
-    15000
+    30000
   );
 }
 

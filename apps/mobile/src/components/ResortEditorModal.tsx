@@ -94,6 +94,13 @@ export function ResortEditorModal({
 
   useEffect(() => {
     if (!visible) return;
+    setDestinationId((prev) => prev || destinations[0]?.id || "");
+    setCategoryId((prev) => prev || categories[0]?.id || "");
+    setOrganizationId((prev) => prev || organizations[0]?.id || "");
+  }, [visible, destinations, categories, organizations]);
+
+  useEffect(() => {
+    if (!visible) return;
     setName("");
     setTagline("");
     setDescription("");
@@ -151,7 +158,7 @@ export function ResortEditorModal({
     return () => {
       active = false;
     };
-  }, [visible, propertyId, mode, destinations, categories, organizations]);
+  }, [visible, propertyId, mode]);
 
   const handleAddDestinationHub = async () => {
     if (!newDestName.trim()) {
