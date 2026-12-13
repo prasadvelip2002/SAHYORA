@@ -21,12 +21,14 @@ import {
   Home,
   Lock,
   LogOut,
+  MapPin,
   Pencil,
   Plus,
   RefreshCw,
   Search,
   ShieldCheck,
   Star,
+  Trash2,
   Users,
   XCircle,
 } from "lucide-react-native";
@@ -46,6 +48,8 @@ import {
   AdminPropertyItem,
   AdminReviewItem,
   AdminUserItem,
+  addAdminDestination,
+  deleteAdminDestination,
   getAdminAuditLogs,
   getAdminBookings,
   getAdminDashboard,
@@ -66,6 +70,7 @@ import {
 type AdminTab =
   | "overview"
   | "properties"
+  | "destinations"
   | "bookings"
   | "organizations"
   | "users"
@@ -102,6 +107,10 @@ export default function SuperAdminScreen() {
 
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingPropId, setEditingPropId] = useState<string | null>(null);
+  const [newHubName, setNewHubName] = useState("");
+  const [newHubDistrict, setNewHubDistrict] = useState("Uttara Kannada");
+  const [newHubDesc, setNewHubDesc] = useState("");
+  const [addingHub, setAddingHub] = useState(false);
 
   const loadAll = useCallback(async () => {
     if (!isAdmin) {
@@ -230,8 +239,8 @@ export default function SuperAdminScreen() {
             (b) =>
               b.bookingReference.toLowerCase().includes(query) ||
               b.propertyName.toLowerCase().includes(query) ||
-              b.primaryGuestName.toLowerCase().includes(query) ||
-              b.primaryGuestEmail.toLowerCase().includes(query)
+              (b.guestName || "").toLowerCase().includes(query) ||
+              (b.guestEmail || "").toLowerCase().includes(query)
           ),
     [bookings, query]
   );
@@ -371,27 +380,31 @@ export default function SuperAdminScreen() {
             <View style={styles.statsGrid}>
               <View style={styles.statCard}>
                 <Text style={styles.statLabel}>Total GMV Revenue</Text>
-                <Text style={styles.statVal}>{formatPrice(stats.totalGmv)}</Text>
+                <Text style={styles.statVal}>
+                  {formatPrice(Number(stats.platformGrossBookingValue || 0))}
+                </Text>
               </View>
               <View style={styles.statCard}>
                 <Text style={styles.statLabel}>Est. Platform Fee (10%)</Text>
-                <Text style={styles.statVal}>{formatPrice(Math.round(stats.totalGmv * 0.1))}</Text>
+                <Text style={styles.statVal}>
+                  {formatPrice(Math.round(Number(stats.platformGrossBookingValue || 0) * 0.1))}
+                </Text>
               </View>
               <View style={styles.statCard}>
                 <Text style={styles.statLabel}>Resorts</Text>
-                <Text style={styles.statVal}>{formatNumber(stats.totalProperties)}</Text>
+                <Text style={styles.statVal}>{formatNumber(stats.totalProperties || 0)}</Text>
               </View>
               <View style={styles.statCard}>
                 <Text style={styles.statLabel}>Bookings</Text>
-                <Text style={styles.statVal}>{formatNumber(stats.totalBookings)}</Text>
+                <Text style={styles.statVal}>{formatNumber(stats.totalBookings || 0)}</Text>
               </View>
               <View style={styles.statCard}>
                 <Text style={styles.statLabel}>Host Orgs</Text>
-                <Text style={styles.statVal}>{formatNumber(stats.totalOrganizations)}</Text>
+                <Text style={styles.statVal}>{formatNumber(stats.totalOrganizations || 0)}</Text>
               </View>
               <View style={styles.statCard}>
                 <Text style={styles.statLabel}>Total Users</Text>
-                <Text style={styles.statVal}>{formatNumber(stats.totalUsers)}</Text>
+                <Text style={styles.statVal}>{formatNumber(stats.totalUsers || 0)}</Text>
               </View>
             </View>
           )}
@@ -402,6 +415,7 @@ export default function SuperAdminScreen() {
               [
                 { key: "overview", label: "Revenue & Charts", icon: BarChart3 },
                 { key: "properties", label: `Resorts (${properties.length})`, icon: Building2 },
+                { key: "destinations", label: `Hubs (${destinations.length})`, icon: MapPin },
                 { key: "bookings", label: `Bookings (${bookings.length})`, icon: CalendarCheck },
                 { key: "organizations", label: `Host Orgs (${orgs.length})`, icon: ShieldCheck },
                 { key: "users", label: `Users (${users.length})`, icon: Users },
@@ -579,6 +593,94 @@ export default function SuperAdminScreen() {
                 </>
               )}
 
+              {tab === "destinations" && (
+                <>
+                  <View style={styles.itemCard}>
+                    <Text style={styles.itemTitle}>Add New Destination Hub</Text>
+                    <Text style={styles.itemSub}>
+                      Add new towns or sanctuary hubs (e.g. Sirsi, Kumta, Yellapur) for resorts.
+                    </Text>
+                    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                      <TextInput
+                        value={newHubName}
+                        onChangeText={setNewHubName}
+                        placeholder="Hub Name (e.g. Sirsi)"
+                        placeholderTextColor={Theme.colors.slateMuted}
+                        style={[styles.searchBar, { flex: 1, minWidth: 160 }]}
+                      />
+                      <TextInput
+                        value={newHubDistrict}
+                        onChangeText={setNewHubDistrict}
+                        placeholder="District (Uttara Kannada)"
+                        placeholderTextColor={Theme.colors.slateMuted}
+                        style={[styles.searchBar, { flex: 1, minWidth: 160 }]}
+                      />
+                    </View>
+                    <TextInput
+                      value={newHubDesc}
+                      onChangeText={setNewHubDesc}
+                      placeholder="Short description..."
+                      placeholderTextColor={Theme.colors.slateMuted}
+                      style={styles.searchBar}
+                    />
+                    <Pressable
+                      disabled={addingHub}
+                      onPress={async () => {
+                        if (!newHubName.trim()) {
+                          showAlert("Required", "Please enter a Destination Hub name.");
+                          return;
+                        }
+                        setAddingHub(true);
+                        try {
+                          await addAdminDestination({
+                            name: newHubName.trim(),
+                            district: newHubDistrict.trim() || "Uttara Kannada",
+                            state: "Karnataka",
+                            description: newHubDesc.trim() || `${newHubName.trim()} nature stays.`,
+                          });
+                          setNewHubName("");
+                          setNewHubDesc("");
+                          await loadAll();
+                        } catch (err: any) {
+                          showAlert("Failed", err?.message || "Could not add destination hub.");
+                        } finally {
+                          setAddingHub(false);
+                        }
+                      }}
+                      style={[styles.approveBtn, { alignSelf: "flex-start" }]}
+                    >
+                      <Plus size={13} color={Theme.colors.white} />
+                      <Text style={styles.approveBtnText}>
+                        {addingHub ? "Adding..." : "Add Destination Hub"}
+                      </Text>
+                    </Pressable>
+                  </View>
+
+                  {destinations.map((d) => (
+                    <View key={d.id} style={styles.itemCard}>
+                      <View style={styles.itemTop}>
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.itemTitle}>
+                            {d.name} ({d.district}, {d.state})
+                          </Text>
+                          <Text style={styles.itemSub}>
+                            Slug: {d.slug} · {d.propertiesCount} properties
+                          </Text>
+                        </View>
+                        <Pressable
+                          disabled={busyId === d.id}
+                          onPress={() => void runAction(d.id, () => deleteAdminDestination(d.id))}
+                          style={styles.dangerBtn}
+                        >
+                          <Trash2 size={13} color={Theme.colors.danger} />
+                          <Text style={styles.dangerBtnText}>Remove</Text>
+                        </Pressable>
+                      </View>
+                    </View>
+                  ))}
+                </>
+              )}
+
               {tab === "bookings" &&
                 filteredBookings.map((b) => (
                   <View key={b.id} style={styles.itemCard}>
@@ -588,7 +690,7 @@ export default function SuperAdminScreen() {
                           {b.bookingReference} · {b.propertyName}
                         </Text>
                         <Text style={styles.itemSub}>
-                          Host: {b.organizationName} · Guest: {b.primaryGuestName} ({b.primaryGuestEmail})
+                          Host: {b.organizationName} · Guest: {b.guestName} ({b.guestEmail})
                         </Text>
                         <Text style={styles.priceLine}>
                           {b.checkInDate} → {b.checkOutDate} · {formatPrice(b.totalAmount)} · Payment:{" "}
@@ -733,6 +835,9 @@ export default function SuperAdminScreen() {
         destinations={destinations}
         categories={categories}
         organizations={orgs}
+        onDestinationAdded={(dest) =>
+          setDestinations((prev) => (prev.some((d) => d.id === dest.id) ? prev : [...prev, dest]))
+        }
         onClose={() => setEditorOpen(false)}
         onSaved={loadAll}
       />

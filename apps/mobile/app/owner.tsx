@@ -151,7 +151,7 @@ export default function ResortOwnerPortalScreen() {
       return reports.monthlyTrend.map((m) => ({
         label: m.month.split(" ")[0] || m.month,
         revenue: Number(m.revenue || 0),
-        count: m.bookingsCount || 0,
+        count: m.bookings || 0,
       }));
     }
     return [];
@@ -162,7 +162,7 @@ export default function ResortOwnerPortalScreen() {
       return reports.propertyBreakdown.map((p) => ({
         label: p.propertyName,
         value: Number(p.revenue || 0),
-        subtitle: `${p.bookingsCount} bookings`,
+        subtitle: `${p.bookings} bookings`,
       }));
     }
     return [];
@@ -320,7 +320,7 @@ export default function ResortOwnerPortalScreen() {
             <View style={styles.statCard}>
               <Text style={styles.statLabel}>30-Day Occupancy</Text>
               <Text style={styles.statVal}>
-                {dashboard ? `${dashboard.monthOccupancyPercent}%` : "0%"}
+                {dashboard ? `${dashboard.currentMonthOccupancyRate ?? 0}%` : "0%"}
               </Text>
             </View>
           </View>

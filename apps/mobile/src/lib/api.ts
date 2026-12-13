@@ -1604,9 +1604,9 @@ export interface AdminDashboardStats {
   totalUsers: number;
   totalOrganizations: number;
   totalProperties: number;
-  pendingModeration: number;
+  pendingModerationProperties: number;
   totalBookings: number;
-  totalGmv: number;
+  platformGrossBookingValue: number;
   totalReviews: number;
 }
 
@@ -1628,8 +1628,8 @@ export interface AdminBookingItem {
   bookingReference: string;
   propertyName: string;
   organizationName: string;
-  primaryGuestName: string;
-  primaryGuestEmail: string;
+  guestName: string;
+  guestEmail: string;
   checkInDate: string;
   checkOutDate: string;
   totalAmount: number;
@@ -1810,6 +1810,29 @@ export async function updateAdminProperty(id: string, data: any): Promise<any> {
   );
 }
 
+export async function addAdminDestination(data: {
+  name: string;
+  slug?: string;
+  district?: string;
+  state?: string;
+  description?: string;
+  imageUrl?: string;
+}): Promise<Destination> {
+  return request<Destination>(
+    "/admin/destinations",
+    { method: "POST", body: JSON.stringify(data) },
+    12000
+  );
+}
+
+export async function deleteAdminDestination(idOrSlug: string): Promise<{ message: string }> {
+  return request<{ message: string }>(
+    `/admin/destinations/${encodeURIComponent(idOrSlug)}`,
+    { method: "DELETE" },
+    12000
+  );
+}
+
 // --- Resort Owner Portal APIs (Strict Org Isolation) ---
 export interface OwnerDashboardStats {
   totalProperties: number;
@@ -1819,7 +1842,7 @@ export interface OwnerDashboardStats {
   pendingEnquiries: number;
   upcomingBookings: number;
   totalRevenue: number;
-  monthOccupancyPercent: number;
+  currentMonthOccupancyRate: number;
 }
 
 export interface OwnerReportData {
@@ -1827,23 +1850,22 @@ export interface OwnerReportData {
   totalBookings: number;
   totalNightsSold: number;
   averageDailyRate: number;
-  occupancyRate: number;
-  revPar: number;
+  occupancyPercentage: number;
+  revenuePerAvailableRoom: number;
   totalEnquiries: number;
-  convertedEnquiries: number;
   enquiryConversionRate: number;
   cancelledBookings: number;
   propertyBreakdown: {
     propertyId: string;
     propertyName: string;
     revenue: number;
-    bookingsCount: number;
-    occupancyPercent: number;
+    bookings: number;
+    occupancyRate: number;
   }[];
   monthlyTrend: {
     month: string;
     revenue: number;
-    bookingsCount: number;
+    bookings: number;
   }[];
 }
 
@@ -1935,13 +1957,68 @@ export async function importPropertyPreviewMobile(data: {
   );
 }
 
+async function compressWebImageFile(file: File): Promise<File> {
+  if (typeof document === "undefined" || typeof URL === "undefined") return file;
+  if (file.size <= 400 * 1024 && ["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+    return file;
+  }
+  return new Promise((resolve) => {
+    const img = new (globalThis as any).Image();
+    const objectUrl = URL.createObjectURL(file);
+    img.onload = () => {
+      try {
+        const maxDim = 1600;
+        let width = img.width;
+        let height = img.height;
+        if (width > maxDim || height > maxDim) {
+          const ratio = Math.min(maxDim / width, maxDim / height);
+          width = Math.round(width * ratio);
+          height = Math.round(height * ratio);
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          URL.revokeObjectURL(objectUrl);
+          resolve(file);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, width, height);
+        canvas.toBlob(
+          (blob) => {
+            URL.revokeObjectURL(objectUrl);
+            if (!blob) {
+              resolve(file);
+              return;
+            }
+            const cleanBase = file.name.replace(/\.[^.]+$/, "") || "resort-photo";
+            resolve(new File([blob], `${cleanBase}.jpg`, { type: "image/jpeg" }));
+          },
+          "image/jpeg",
+          0.84
+        );
+      } catch {
+        URL.revokeObjectURL(objectUrl);
+        resolve(file);
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      resolve(file);
+    };
+    img.src = objectUrl;
+  });
+}
+
 export async function uploadPropertyImageMobile(
   fileOrBlob: File | { uri: string; name?: string; type?: string }
 ): Promise<{ id: string; imageUrl: string }> {
   const token = await getStoredToken();
   const form = new FormData();
   if (typeof File !== "undefined" && fileOrBlob instanceof File) {
-    form.append("file", fileOrBlob);
+    const compressed = await compressWebImageFile(fileOrBlob);
+    form.append("file", compressed);
   } else {
     const asset = fileOrBlob as { uri: string; name?: string; type?: string };
     form.append("file", {
@@ -1961,6 +2038,11 @@ export async function uploadPropertyImageMobile(
   });
 
   if (!response.ok) {
+    if (response.status === 404) {
+      throw new Error(
+        `Photo upload endpoint is not live on ${API_BASE_URL} yet (HTTP 404). Trigger "Deploy latest commit" in Render for aavora-api.`
+      );
+    }
     let errMsg = `Photo upload failed (${response.status})`;
     try {
       const json = await response.json();

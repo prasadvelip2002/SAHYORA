@@ -15,7 +15,7 @@ import {
 import {
   ChevronLeft,
   ChevronRight,
-  Link2,
+  Plus,
   Star,
   Trash2,
   Upload,
@@ -26,12 +26,12 @@ import { Category, Destination } from "../types";
 import { showAlert } from "../lib/crossAlert";
 import {
   AdminOrgItem,
+  addAdminDestination,
   addOwnerUnit,
   createAdminProperty,
   createOwnerProperty,
   getAdminPropertyDetail,
   getOwnerPropertyDetail,
-  importPropertyPreviewMobile,
   updateAdminProperty,
   updateOwnerProperty,
   uploadPropertyImageMobile,
@@ -44,6 +44,7 @@ interface ResortEditorModalProps {
   destinations: Destination[];
   categories: Category[];
   organizations?: AdminOrgItem[];
+  onDestinationAdded?: (dest: Destination) => void;
   onClose: () => void;
   onSaved: () => Promise<void> | void;
 }
@@ -55,12 +56,12 @@ export function ResortEditorModal({
   destinations,
   categories,
   organizations = [],
+  onDestinationAdded,
   onClose,
   onSaved,
 }: ResortEditorModalProps) {
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [importing, setImporting] = useState(false);
   const [uploading, setUploading] = useState(false);
 
   const [organizationId, setOrganizationId] = useState("");
@@ -72,7 +73,6 @@ export function ResortEditorModal({
   const [addressLine, setAddressLine] = useState("");
   const [latitude, setLatitude] = useState("");
   const [longitude, setLongitude] = useState("");
-  const [officialWebsiteUrl, setOfficialWebsiteUrl] = useState("");
   const [contactPhone, setContactPhone] = useState("");
   const [amenitiesInput, setAmenitiesInput] = useState(
     "WiFi, Homecooked Meals, Campfire, Hot Water"
@@ -82,11 +82,15 @@ export function ResortEditorModal({
   const [unitName, setUnitName] = useState("Deluxe Sanctuary Cottage");
   const [nightlyRate, setNightlyRate] = useState("3500");
 
-  const [importMapsUrl, setImportMapsUrl] = useState("");
-  const [importWebsiteUrl, setImportWebsiteUrl] = useState("");
-  const [importAuthorized, setImportAuthorized] = useState(true);
   const [photos, setPhotos] = useState<string[]>([]);
   const [manualPhotoUrl, setManualPhotoUrl] = useState("");
+
+  // Inline Add Destination Hub state (Super Admin)
+  const [showNewDestBox, setShowNewDestBox] = useState(false);
+  const [newDestName, setNewDestName] = useState("");
+  const [newDestDistrict, setNewDestDistrict] = useState("Uttara Kannada");
+  const [newDestDesc, setNewDestDesc] = useState("");
+  const [addingDest, setAddingDest] = useState(false);
 
   useEffect(() => {
     if (!visible) return;
@@ -96,17 +100,18 @@ export function ResortEditorModal({
     setAddressLine("");
     setLatitude("");
     setLongitude("");
-    setOfficialWebsiteUrl("");
     setContactPhone("");
     setAmenitiesInput("WiFi, Homecooked Meals, Campfire, Hot Water");
     setIsInstantBookable(true);
     setIsFeatured(false);
     setUnitName("Deluxe Sanctuary Cottage");
     setNightlyRate("3500");
-    setImportMapsUrl("");
-    setImportWebsiteUrl("");
     setPhotos([]);
     setManualPhotoUrl("");
+    setShowNewDestBox(false);
+    setNewDestName("");
+    setNewDestDistrict("Uttara Kannada");
+    setNewDestDesc("");
     setDestinationId(destinations[0]?.id || "");
     setCategoryId(categories[0]?.id || "");
     setOrganizationId(organizations[0]?.id || "");
@@ -128,7 +133,6 @@ export function ResortEditorModal({
         setAddressLine(detail.addressLine || "");
         setLatitude(detail.latitude ? String(detail.latitude) : "");
         setLongitude(detail.longitude ? String(detail.longitude) : "");
-        setOfficialWebsiteUrl(detail.officialWebsiteUrl || "");
         setContactPhone(detail.contactPhone || "");
         setAmenitiesInput((detail.amenities || []).join(", "));
         setIsInstantBookable(Boolean(detail.isInstantBookable));
@@ -149,53 +153,37 @@ export function ResortEditorModal({
     };
   }, [visible, propertyId, mode, destinations, categories, organizations]);
 
-  const handleImportWebsite = async () => {
-    if (!importAuthorized) {
-      showAlert("Permission Required", "Confirm owner permission before importing.");
+  const handleAddDestinationHub = async () => {
+    if (!newDestName.trim()) {
+      showAlert("Required", "Enter a Destination Hub name (e.g. Kumta, Sirsi, Yellapur).");
       return;
     }
-    if (!importWebsiteUrl.trim() && !importMapsUrl.trim()) {
-      showAlert("Missing Link", "Enter an official website URL or location link first.");
-      return;
-    }
-    setImporting(true);
+    setAddingDest(true);
     try {
-      const draft = await importPropertyPreviewMobile({
-        googleMapsUrl: importMapsUrl.trim() || undefined,
-        websiteUrl: importWebsiteUrl.trim() || undefined,
-        ownerAuthorized: true,
+      const created = await addAdminDestination({
+        name: newDestName.trim(),
+        district: newDestDistrict.trim() || "Uttara Kannada",
+        state: "Karnataka",
+        description: newDestDesc.trim() || `${newDestName.trim()} nature stays and sanctuaries.`,
       });
-      if (draft.name) setName(draft.name);
-      if (draft.tagline) setTagline(draft.tagline);
-      if (draft.description) setDescription(draft.description);
-      if (draft.addressLine) setAddressLine(draft.addressLine);
-      if (draft.latitude) setLatitude(String(draft.latitude));
-      if (draft.longitude) setLongitude(String(draft.longitude));
-      if (draft.contactPhone) setContactPhone(draft.contactPhone);
-      if (draft.officialWebsiteUrl) setOfficialWebsiteUrl(draft.officialWebsiteUrl);
-      if (draft.amenities?.length) setAmenitiesInput(draft.amenities.join(", "));
-      if (draft.photos?.length) {
-        setPhotos((prev) => {
-          const next = [...prev];
-          for (const ph of draft.photos) {
-            if (ph.imageUrl && !next.includes(ph.imageUrl)) next.push(ph.imageUrl);
-          }
-          return next;
-        });
-      }
-      if (draft.warnings?.length) {
-        showAlert("Import Notes", draft.warnings.join("\n"));
-      }
+      onDestinationAdded?.(created);
+      setDestinationId(created.id);
+      setShowNewDestBox(false);
+      setNewDestName("");
+      setNewDestDesc("");
     } catch (err: any) {
-      showAlert("Import Failed", err?.message || "Could not fetch website metadata.");
+      showAlert("Failed", err?.message || "Could not create Destination Hub.");
     } finally {
-      setImporting(false);
+      setAddingDest(false);
     }
   };
 
   const handlePickWebFiles = () => {
     if (Platform.OS !== "web" || typeof document === "undefined") {
-      showAlert("Photo URL", "Paste a direct resort photo URL below on native mobile, or upload files from the web portal.");
+      showAlert(
+        "Photo URL",
+        "Paste direct resort photo URLs below on native mobile, or upload multiple photos from the web portal."
+      );
       return;
     }
     const input = document.createElement("input");
@@ -204,30 +192,60 @@ export function ResortEditorModal({
     input.multiple = true;
     input.onchange = async () => {
       if (!input.files || input.files.length === 0) return;
+      const fileList = Array.from(input.files);
       setUploading(true);
-      try {
-        for (const file of Array.from(input.files)) {
+      const uploadedUrls: string[] = [];
+      const errors: string[] = [];
+
+      for (const file of fileList) {
+        try {
           const res = await uploadPropertyImageMobile(file);
-          if (res?.imageUrl) {
-            setPhotos((prev) => (prev.includes(res.imageUrl) ? prev : [...prev, res.imageUrl]));
-          }
+          if (res?.imageUrl) uploadedUrls.push(res.imageUrl);
+        } catch (err: any) {
+          errors.push(`${file.name}: ${err?.message || "Upload error"}`);
         }
-      } catch (err: any) {
-        showAlert("Upload Failed", err?.message || "Could not upload photo.");
-      } finally {
-        setUploading(false);
+      }
+
+      if (uploadedUrls.length > 0) {
+        setPhotos((prev) => {
+          const next = [...prev];
+          for (const url of uploadedUrls) {
+            if (!next.includes(url)) next.push(url);
+          }
+          return next;
+        });
+      }
+      setUploading(false);
+
+      if (errors.length > 0) {
+        showAlert(
+          uploadedUrls.length > 0 ? "Partial Upload" : "Upload Failed",
+          errors[0]
+        );
       }
     };
     input.click();
   };
 
   const handleAddManualUrl = () => {
-    const clean = manualPhotoUrl.trim();
-    if (!/^https?:\/\//i.test(clean)) {
-      showAlert("Invalid URL", "Please enter a valid http:// or https:// image URL.");
+    const entries = manualPhotoUrl
+      .split(/[\n,]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (entries.length === 0) return;
+
+    const validUrls = entries.filter((u) => /^https?:\/\//i.test(u));
+    if (validUrls.length === 0) {
+      showAlert("Invalid URL", "Please enter valid http:// or https:// image URLs (comma or newline separated for multiple).");
       return;
     }
-    setPhotos((prev) => (prev.includes(clean) ? prev : [...prev, clean]));
+    setPhotos((prev) => {
+      const next = [...prev];
+      for (const u of validUrls) {
+        if (!next.includes(u)) next.push(u);
+      }
+      return next;
+    });
     setManualPhotoUrl("");
   };
 
@@ -262,7 +280,6 @@ export function ResortEditorModal({
           publishImmediately: publishNow,
           amenities,
           imageUrls: photos,
-          officialWebsiteUrl: officialWebsiteUrl.trim() || undefined,
           contactPhone: contactPhone.trim() || undefined,
           unitName: unitName.trim() || "Deluxe Sanctuary Cottage",
           nightlyRate: rate,
@@ -289,7 +306,6 @@ export function ResortEditorModal({
           isInstantBookable,
           amenities,
           imageUrls: photos,
-          officialWebsiteUrl: officialWebsiteUrl.trim() || undefined,
           contactPhone: contactPhone.trim() || undefined,
           publishImmediately: publishNow,
         };
@@ -332,7 +348,7 @@ export function ResortEditorModal({
               <Text style={styles.sheetSub}>
                 {mode === "admin"
                   ? "Super Admin Resort Publisher"
-                  : "Manage your own resort photos, website & pricing"}
+                  : "Manage your own resort photos, contact & pricing"}
               </Text>
             </View>
             <Pressable onPress={onClose} style={styles.closeBtn}>
@@ -347,49 +363,6 @@ export function ResortEditorModal({
             </View>
           ) : (
             <ScrollView contentContainerStyle={styles.formBody} showsVerticalScrollIndicator={false}>
-              {/* Official Website & Location Link Auto-Import */}
-              <View style={styles.importBox}>
-                <Text style={styles.importTitle}>
-                  Import Photos &amp; Info from Official Resort Website (Free)
-                </Text>
-                <TextInput
-                  value={importWebsiteUrl}
-                  onChangeText={setImportWebsiteUrl}
-                  placeholder="Official Resort Website URL (https://...)"
-                  placeholderTextColor={Theme.colors.slateMuted}
-                  autoCapitalize="none"
-                  style={styles.input}
-                />
-                <TextInput
-                  value={importMapsUrl}
-                  onChangeText={setImportMapsUrl}
-                  placeholder="Location Link for Lat/Lng (Optional)"
-                  placeholderTextColor={Theme.colors.slateMuted}
-                  autoCapitalize="none"
-                  style={styles.input}
-                />
-                <View style={styles.switchRow}>
-                  <Switch value={importAuthorized} onValueChange={setImportAuthorized} />
-                  <Text style={[styles.sheetSub, { flex: 1 }]}>
-                    Owner-authorized to import public website metadata &amp; photos
-                  </Text>
-                </View>
-                <Pressable
-                  onPress={handleImportWebsite}
-                  disabled={importing}
-                  style={styles.importBtn}
-                >
-                  {importing ? (
-                    <ActivityIndicator size="small" color={Theme.colors.white} />
-                  ) : (
-                    <Link2 size={14} color={Theme.colors.white} />
-                  )}
-                  <Text style={styles.importBtnText}>
-                    {importing ? "Importing..." : "Import Draft & Photos"}
-                  </Text>
-                </Pressable>
-              </View>
-
               {mode === "admin" && organizations.length > 0 && (
                 <>
                   <Text style={styles.label}>Assign Host Organization</Text>
@@ -412,7 +385,64 @@ export function ResortEditorModal({
                 </>
               )}
 
-              <Text style={styles.label}>Destination Hub *</Text>
+              <View style={styles.labelRow}>
+                <Text style={styles.label}>Destination Hub *</Text>
+                {mode === "admin" && (
+                  <Pressable
+                    onPress={() => setShowNewDestBox((v) => !v)}
+                    style={styles.inlineAddBtn}
+                  >
+                    <Plus size={12} color={Theme.colors.forestDeep} />
+                    <Text style={styles.inlineAddText}>
+                      {showNewDestBox ? "Cancel" : "Add Destination Hub"}
+                    </Text>
+                  </Pressable>
+                )}
+              </View>
+
+              {mode === "admin" && showNewDestBox && (
+                <View style={styles.importBox}>
+                  <Text style={styles.importTitle}>Create New Destination Hub</Text>
+                  <View style={styles.twoCol}>
+                    <TextInput
+                      value={newDestName}
+                      onChangeText={setNewDestName}
+                      placeholder="Hub Name (e.g. Sirsi, Kumta)"
+                      placeholderTextColor={Theme.colors.slateMuted}
+                      style={[styles.input, { flex: 1 }]}
+                    />
+                    <TextInput
+                      value={newDestDistrict}
+                      onChangeText={setNewDestDistrict}
+                      placeholder="District"
+                      placeholderTextColor={Theme.colors.slateMuted}
+                      style={[styles.input, { flex: 1 }]}
+                    />
+                  </View>
+                  <TextInput
+                    value={newDestDesc}
+                    onChangeText={setNewDestDesc}
+                    placeholder="Short description (optional)"
+                    placeholderTextColor={Theme.colors.slateMuted}
+                    style={styles.input}
+                  />
+                  <Pressable
+                    onPress={handleAddDestinationHub}
+                    disabled={addingDest}
+                    style={styles.importBtn}
+                  >
+                    {addingDest ? (
+                      <ActivityIndicator size="small" color={Theme.colors.white} />
+                    ) : (
+                      <Plus size={13} color={Theme.colors.white} />
+                    )}
+                    <Text style={styles.importBtnText}>
+                      {addingDest ? "Creating..." : "Create & Select Hub"}
+                    </Text>
+                  </Pressable>
+                </View>
+              )}
+
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
                 {destinations.map((d) => {
                   const active = destinationId === d.id;
@@ -509,29 +539,14 @@ export function ResortEditorModal({
                 </View>
               </View>
 
-              <View style={styles.twoCol}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.label}>Official Website</Text>
-                  <TextInput
-                    value={officialWebsiteUrl}
-                    onChangeText={setOfficialWebsiteUrl}
-                    placeholder="https://your-resort.in"
-                    autoCapitalize="none"
-                    placeholderTextColor={Theme.colors.slateMuted}
-                    style={styles.input}
-                  />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.label}>Contact Phone</Text>
-                  <TextInput
-                    value={contactPhone}
-                    onChangeText={setContactPhone}
-                    placeholder="+91 98..."
-                    placeholderTextColor={Theme.colors.slateMuted}
-                    style={styles.input}
-                  />
-                </View>
-              </View>
+              <Text style={styles.label}>Contact Phone</Text>
+              <TextInput
+                value={contactPhone}
+                onChangeText={setContactPhone}
+                placeholder="+91 98..."
+                placeholderTextColor={Theme.colors.slateMuted}
+                style={styles.input}
+              />
 
               {!propertyId && (
                 <View style={styles.twoCol}>
@@ -574,7 +589,7 @@ export function ResortEditorModal({
                   <View style={{ flex: 1 }}>
                     <Text style={styles.importTitle}>Real Resort Photos ({photos.length})</Text>
                     <Text style={styles.sheetSub}>
-                      Photo #1 is the resort card Cover image. Reorder or delete anytime.
+                      Select multiple photos at once. Photo #1 is the resort card Cover image.
                     </Text>
                   </View>
                   <Pressable onPress={handlePickWebFiles} disabled={uploading} style={styles.importBtn}>
@@ -657,13 +672,13 @@ export function ResortEditorModal({
                   <TextInput
                     value={manualPhotoUrl}
                     onChangeText={setManualPhotoUrl}
-                    placeholder="Or paste official photo URL (https://...)"
+                    placeholder="Or paste photo URLs (comma-separated for multiple)"
                     autoCapitalize="none"
                     placeholderTextColor={Theme.colors.slateMuted}
                     style={[styles.input, { flex: 1 }]}
                   />
                   <Pressable onPress={handleAddManualUrl} style={styles.addUrlBtn}>
-                    <Text style={styles.addUrlText}>Add URL</Text>
+                    <Text style={styles.addUrlText}>Add URLs</Text>
                   </Pressable>
                 </View>
               </View>
@@ -756,6 +771,17 @@ const styles = StyleSheet.create({
     borderRadius: Theme.radius.full,
   },
   importBtnText: { fontSize: 11.5, fontWeight: "700", color: Theme.colors.white },
+  labelRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  inlineAddBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: Theme.colors.mutedSage,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: Theme.radius.full,
+  },
+  inlineAddText: { fontSize: 11, fontWeight: "800", color: Theme.colors.forestDeep },
   label: { fontSize: 12, fontWeight: "700", color: Theme.colors.charcoal },
   input: {
     borderWidth: 1,
