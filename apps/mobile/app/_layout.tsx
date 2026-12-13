@@ -76,6 +76,8 @@ export default function RootLayout() {
                 <Stack.Screen name="enquiry/[id]" options={{ title: "Host Conversation" }} />
                 <Stack.Screen name="notifications" options={{ title: "Notifications" }} />
                 <Stack.Screen name="wallet" options={{ title: "Travel Wallet" }} />
+                <Stack.Screen name="admin" options={{ headerShown: false }} />
+                <Stack.Screen name="owner" options={{ headerShown: false }} />
               </Stack>
             </View>
           </SavedProvider>

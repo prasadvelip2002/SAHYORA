@@ -56,6 +56,8 @@ export interface PropertySummary {
   latitude?: number;
   longitude?: number;
   distanceKm?: number;
+  status?: string;
+  isPublished?: boolean;
 }
 
 export interface PropertyImage {

@@ -16,7 +16,7 @@ using Aavora.Api.Services;
 
 namespace Aavora.Api.Controllers;
 
-[Authorize]
+[Authorize(Roles = "OrgMember,PlatformAdmin")]
 [ApiController]
 [Route("api/v1/[controller]")]
 public class OwnerController : ControllerBase
@@ -76,6 +76,14 @@ public class OwnerController : ControllerBase
             .Where(b => b.Status == "Confirmed" || b.Status == "CheckedIn" || b.Status == "Completed")
             .SumAsync(b => (decimal?)b.TotalAmount) ?? 0m;
 
+        int bookedNightsLast30 = await bookingsQuery
+            .Where(b => b.CheckInDate >= today.AddDays(-30) && (b.Status == "Confirmed" || b.Status == "CheckedIn" || b.Status == "Completed"))
+            .SumAsync(b => (int?)b.TotalNights) ?? 0;
+
+        double occupancyPct = totalUnits > 0
+            ? Math.Min(100.0, Math.Round((double)bookedNightsLast30 / (totalUnits * 30) * 100.0, 1))
+            : 0.0;
+
         int pendingEnquiries = await _db.Enquiries
             .Where(e => propertyIds.Contains(e.PropertyId) && (e.Status == "Submitted" || e.Status == "Responded"))
             .CountAsync();
@@ -88,7 +96,7 @@ public class OwnerController : ControllerBase
             pendingEnquiries,
             upcomingBookings,
             totalRevenue,
-            totalUnits > 0 ? 68.5 : 0.0 // Computed month occupancy index
+            occupancyPct
         ));
     }
 
@@ -205,8 +213,9 @@ public class OwnerController : ControllerBase
     }
 
     [HttpPost("uploads/image")]
+    [Consumes("multipart/form-data")]
     [RequestSizeLimit(3_500_000)]
-    public async Task<ActionResult> UploadOwnerImage(IFormFile file)
+    public async Task<ActionResult> UploadOwnerImage([FromForm] IFormFile file)
     {
         var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
         if (!Guid.TryParse(userIdStr, out var userId)) return Unauthorized();
@@ -561,114 +570,6 @@ public class OwnerController : ControllerBase
         return Ok(dtos);
     }
 
-    [HttpGet("properties/{id:guid}")]
-    public async Task<ActionResult> GetOwnerPropertyDetail(Guid id)
-    {
-        var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
-        if (!Guid.TryParse(userIdStr, out var userId)) return Unauthorized();
-
-        var orgIds = await GetUserOrgIdsAsync(userId);
-        var p = await _db.Properties
-            .Include(x => x.Images)
-            .FirstOrDefaultAsync(x => x.Id == id && orgIds.Contains(x.OrganizationId));
-
-        if (p == null) return NotFound(new { message = "Property not found or unauthorized." });
-
-        var amenities = JsonSerializer.Deserialize<List<string>>(p.AmenitiesJson) ?? new List<string>();
-        var imageUrls = p.Images
-            .OrderByDescending(i => i.IsPrimary)
-            .ThenBy(i => i.DisplayOrder)
-            .Select(i => i.ImageUrl)
-            .ToList();
-
-        return Ok(new
-        {
-            id = p.Id,
-            destinationId = p.DestinationId,
-            categoryId = p.CategoryId,
-            name = p.Name,
-            slug = p.Slug,
-            tagline = p.Tagline ?? string.Empty,
-            description = p.Description,
-            addressLine = p.AddressLine,
-            latitude = p.Latitude,
-            longitude = p.Longitude,
-            checkInTime = p.CheckInTime,
-            checkOutTime = p.CheckOutTime,
-            houseRules = p.HouseRules,
-            cancellationPolicy = p.CancellationPolicy,
-            isInstantBookable = p.IsInstantBookable,
-            amenities,
-            imageUrls,
-            officialWebsiteUrl = p.OfficialWebsiteUrl ?? string.Empty,
-            contactPhone = p.ContactPhone ?? string.Empty,
-            googleMapsUri = p.GoogleMapsUri ?? string.Empty,
-            status = p.Status,
-            isPublished = p.IsPublished
-        });
-    }
-
-    [HttpPost("uploads/image")]
-    [RequestSizeLimit(3_500_000)]
-    public async Task<ActionResult> UploadOwnerImage(IFormFile file)
-    {
-        var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
-        if (!Guid.TryParse(userIdStr, out var userId)) return Unauthorized();
-
-        if (file == null || file.Length == 0)
-            return BadRequest(new { message = "Please select an image file to upload." });
-
-        if (file.Length > 3 * 1024 * 1024)
-            return BadRequest(new { message = "Image exceeds 3 MB limit. Please upload a compressed JPG/PNG/WebP image." });
-
-        var allowed = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-        {
-            "image/jpeg",
-            "image/jpg",
-            "image/png",
-            "image/webp"
-        };
-
-        var contentType = (file.ContentType ?? "image/jpeg").Trim();
-        if (!allowed.Contains(contentType))
-            return BadRequest(new { message = "Only JPG, PNG, and WebP photos are supported." });
-
-        using var ms = new MemoryStream();
-        await file.CopyToAsync(ms);
-
-        var media = new UploadedMedia
-        {
-            Id = Guid.NewGuid(),
-            UploadedByUserId = userId,
-            FileName = Path.GetFileName(file.FileName ?? "resort-photo.jpg"),
-            ContentType = contentType == "image/jpg" ? "image/jpeg" : contentType,
-            Data = ms.ToArray(),
-            CreatedAtUtc = DateTime.UtcNow
-        };
-
-        await _db.UploadedMedia.AddAsync(media);
-        await _db.SaveChangesAsync();
-
-        var forwardedProto = Request.Headers["X-Forwarded-Proto"].FirstOrDefault();
-        var scheme = string.Equals(forwardedProto, "https", StringComparison.OrdinalIgnoreCase) || Request.IsHttps
-            ? "https"
-            : Request.Scheme;
-        var imageUrl = $"{scheme}://{Request.Host}/api/v1/media/{media.Id}";
-
-        return Ok(new { id = media.Id, imageUrl });
-    }
-
-    [AllowAnonymous]
-    [HttpGet("/api/v1/media/{id:guid}")]
-    public async Task<IActionResult> GetUploadedMedia(Guid id)
-    {
-        var media = await _db.UploadedMedia.AsNoTracking().FirstOrDefaultAsync(m => m.Id == id);
-        if (media == null || media.Data.Length == 0) return NotFound();
-
-        Response.Headers.CacheControl = "public, max-age=31536000";
-        return File(media.Data, media.ContentType);
-    }
-
     [HttpPut("reservations/{id}/status")]
     public async Task<ActionResult> UpdateReservationStatus(Guid id, [FromBody] UpdateEnquiryStatusRequest req)
     {
@@ -728,114 +629,6 @@ public class OwnerController : ControllerBase
         )).ToList();
 
         return Ok(dtos);
-    }
-
-    [HttpGet("properties/{id:guid}")]
-    public async Task<ActionResult> GetOwnerPropertyDetail(Guid id)
-    {
-        var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
-        if (!Guid.TryParse(userIdStr, out var userId)) return Unauthorized();
-
-        var orgIds = await GetUserOrgIdsAsync(userId);
-        var p = await _db.Properties
-            .Include(x => x.Images)
-            .FirstOrDefaultAsync(x => x.Id == id && orgIds.Contains(x.OrganizationId));
-
-        if (p == null) return NotFound(new { message = "Property not found or unauthorized." });
-
-        var amenities = JsonSerializer.Deserialize<List<string>>(p.AmenitiesJson) ?? new List<string>();
-        var imageUrls = p.Images
-            .OrderByDescending(i => i.IsPrimary)
-            .ThenBy(i => i.DisplayOrder)
-            .Select(i => i.ImageUrl)
-            .ToList();
-
-        return Ok(new
-        {
-            id = p.Id,
-            destinationId = p.DestinationId,
-            categoryId = p.CategoryId,
-            name = p.Name,
-            slug = p.Slug,
-            tagline = p.Tagline ?? string.Empty,
-            description = p.Description,
-            addressLine = p.AddressLine,
-            latitude = p.Latitude,
-            longitude = p.Longitude,
-            checkInTime = p.CheckInTime,
-            checkOutTime = p.CheckOutTime,
-            houseRules = p.HouseRules,
-            cancellationPolicy = p.CancellationPolicy,
-            isInstantBookable = p.IsInstantBookable,
-            amenities,
-            imageUrls,
-            officialWebsiteUrl = p.OfficialWebsiteUrl ?? string.Empty,
-            contactPhone = p.ContactPhone ?? string.Empty,
-            googleMapsUri = p.GoogleMapsUri ?? string.Empty,
-            status = p.Status,
-            isPublished = p.IsPublished
-        });
-    }
-
-    [HttpPost("uploads/image")]
-    [RequestSizeLimit(3_500_000)]
-    public async Task<ActionResult> UploadOwnerImage(IFormFile file)
-    {
-        var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
-        if (!Guid.TryParse(userIdStr, out var userId)) return Unauthorized();
-
-        if (file == null || file.Length == 0)
-            return BadRequest(new { message = "Please select an image file to upload." });
-
-        if (file.Length > 3 * 1024 * 1024)
-            return BadRequest(new { message = "Image exceeds 3 MB limit. Please upload a compressed JPG/PNG/WebP image." });
-
-        var allowed = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-        {
-            "image/jpeg",
-            "image/jpg",
-            "image/png",
-            "image/webp"
-        };
-
-        var contentType = (file.ContentType ?? "image/jpeg").Trim();
-        if (!allowed.Contains(contentType))
-            return BadRequest(new { message = "Only JPG, PNG, and WebP photos are supported." });
-
-        using var ms = new MemoryStream();
-        await file.CopyToAsync(ms);
-
-        var media = new UploadedMedia
-        {
-            Id = Guid.NewGuid(),
-            UploadedByUserId = userId,
-            FileName = Path.GetFileName(file.FileName ?? "resort-photo.jpg"),
-            ContentType = contentType == "image/jpg" ? "image/jpeg" : contentType,
-            Data = ms.ToArray(),
-            CreatedAtUtc = DateTime.UtcNow
-        };
-
-        await _db.UploadedMedia.AddAsync(media);
-        await _db.SaveChangesAsync();
-
-        var forwardedProto = Request.Headers["X-Forwarded-Proto"].FirstOrDefault();
-        var scheme = string.Equals(forwardedProto, "https", StringComparison.OrdinalIgnoreCase) || Request.IsHttps
-            ? "https"
-            : Request.Scheme;
-        var imageUrl = $"{scheme}://{Request.Host}/api/v1/media/{media.Id}";
-
-        return Ok(new { id = media.Id, imageUrl });
-    }
-
-    [AllowAnonymous]
-    [HttpGet("/api/v1/media/{id:guid}")]
-    public async Task<IActionResult> GetUploadedMedia(Guid id)
-    {
-        var media = await _db.UploadedMedia.AsNoTracking().FirstOrDefaultAsync(m => m.Id == id);
-        if (media == null || media.Data.Length == 0) return NotFound();
-
-        Response.Headers.CacheControl = "public, max-age=31536000";
-        return File(media.Data, media.ContentType);
     }
 
     [HttpGet("calendar")]

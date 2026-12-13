@@ -21,6 +21,7 @@ interface AuthContextType {
     password: string;
     fullName: string;
     phoneNumber?: string;
+    role?: "Customer" | "OrgMember";
     preferredLanguage?: "en" | "kn";
   }) => Promise<User>;
   loginWithGoogle: (preferredLanguage?: "en" | "kn") => Promise<User>;
@@ -85,6 +86,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     password: string;
     fullName: string;
     phoneNumber?: string;
+    role?: "Customer" | "OrgMember";
     preferredLanguage?: "en" | "kn";
   }): Promise<User> => {
     setIsLoading(true);

@@ -729,6 +729,7 @@ export async function registerUser(data: {
   password: string;
   fullName: string;
   phoneNumber?: string;
+  role?: "Customer" | "OrgMember";
   preferredLanguage?: "en" | "kn";
 }): Promise<{ token: string; user: User }> {
   const res = await request<{ token: string; user: User }>(
@@ -740,6 +741,7 @@ export async function registerUser(data: {
         password: data.password,
         fullName: data.fullName.trim(),
         phoneNumber: data.phoneNumber?.trim() || undefined,
+        role: data.role || "Customer",
         preferredLanguage: data.preferredLanguage || "en",
       }),
     },
@@ -1595,4 +1597,377 @@ export async function addWalletMoney(amount: number): Promise<{
   await AsyncStorage.setItem(STORAGE_KEYS.walletBalance, String(nextBalance));
   await AsyncStorage.setItem(STORAGE_KEYS.walletTxns, JSON.stringify(nextTxns));
   return { balance: nextBalance, transactions: nextTxns };
+}
+
+// --- Super Admin APIs ---
+export interface AdminDashboardStats {
+  totalUsers: number;
+  totalOrganizations: number;
+  totalProperties: number;
+  pendingModeration: number;
+  totalBookings: number;
+  totalGmv: number;
+  totalReviews: number;
+}
+
+export interface AdminPropertyItem {
+  id: string;
+  name: string;
+  slug: string;
+  status: string;
+  isPublished: boolean;
+  isFeatured: boolean;
+  organizationName: string;
+  destinationName: string;
+  categoryName: string;
+  createdAtUtc: string;
+}
+
+export interface AdminBookingItem {
+  id: string;
+  bookingReference: string;
+  propertyName: string;
+  organizationName: string;
+  primaryGuestName: string;
+  primaryGuestEmail: string;
+  checkInDate: string;
+  checkOutDate: string;
+  totalAmount: number;
+  status: string;
+  paymentStatus?: string | null;
+  createdAtUtc: string;
+}
+
+export interface AdminUserItem {
+  id: string;
+  email: string;
+  fullName: string;
+  phoneNumber?: string | null;
+  role: string;
+  preferredLanguage: string;
+  createdAtUtc: string;
+  bookingsCount: number;
+}
+
+export interface AdminOrgItem {
+  id: string;
+  name: string;
+  slug: string;
+  contactEmail: string;
+  contactPhone?: string | null;
+  taxId?: string | null;
+  isVerified: boolean;
+  propertiesCount: number;
+  membersCount: number;
+  createdAtUtc: string;
+}
+
+export interface AdminReviewItem {
+  id: string;
+  propertyName: string;
+  customerName: string;
+  rating: number;
+  comment: string;
+  status: string;
+  createdAtUtc: string;
+}
+
+export interface AdminAuditLogItem {
+  id: string;
+  userId?: string;
+  action: string;
+  entityName: string;
+  entityId: string;
+  details: string;
+  timestampUtc: string;
+}
+
+export async function getAdminDashboard(): Promise<AdminDashboardStats> {
+  return request<AdminDashboardStats>("/admin/dashboard", {}, 12000);
+}
+
+export async function getAdminProperties(): Promise<AdminPropertyItem[]> {
+  return request<AdminPropertyItem[]>("/admin/properties", {}, 12000);
+}
+
+export async function moderateAdminProperty(
+  id: string,
+  status: "Approved" | "Suspended" | "UnderReview",
+  reason?: string
+): Promise<{ message: string }> {
+  return request<{ message: string }>(`/admin/properties/${encodeURIComponent(id)}/moderation`, {
+    method: "PUT",
+    body: JSON.stringify({ status, reason: reason || "" }),
+  });
+}
+
+export async function toggleAdminPropertyFeatured(
+  id: string
+): Promise<{ isFeatured: boolean; message: string }> {
+  return request<{ isFeatured: boolean; message: string }>(
+    `/admin/properties/${encodeURIComponent(id)}/featured`,
+    { method: "PUT" }
+  );
+}
+
+export async function getAdminBookings(): Promise<AdminBookingItem[]> {
+  return request<AdminBookingItem[]>("/admin/bookings", {}, 12000);
+}
+
+export async function updateAdminBookingStatus(
+  id: string,
+  status: string
+): Promise<{ message: string }> {
+  return request<{ message: string }>(`/admin/bookings/${encodeURIComponent(id)}/status`, {
+    method: "PUT",
+    body: JSON.stringify({ status }),
+  });
+}
+
+export async function getAdminUsers(): Promise<AdminUserItem[]> {
+  return request<AdminUserItem[]>("/admin/users", {}, 12000);
+}
+
+export async function updateAdminUserRole(
+  id: string,
+  role: string
+): Promise<{ message: string }> {
+  return request<{ message: string }>(`/admin/users/${encodeURIComponent(id)}/role`, {
+    method: "PUT",
+    body: JSON.stringify({ role }),
+  });
+}
+
+export async function getAdminOrganizations(): Promise<AdminOrgItem[]> {
+  return request<AdminOrgItem[]>("/admin/organizations", {}, 12000);
+}
+
+export async function toggleAdminOrgVerification(
+  id: string
+): Promise<{ isVerified: boolean; message: string }> {
+  return request<{ isVerified: boolean; message: string }>(
+    `/admin/organizations/${encodeURIComponent(id)}/verification`,
+    { method: "PUT" }
+  );
+}
+
+export async function getAdminReviews(): Promise<AdminReviewItem[]> {
+  return request<AdminReviewItem[]>("/admin/reviews", {}, 12000);
+}
+
+export async function moderateAdminReview(
+  id: string,
+  status: "Approved" | "Hidden"
+): Promise<{ message: string }> {
+  return request<{ message: string }>(`/admin/reviews/${encodeURIComponent(id)}/moderation`, {
+    method: "PUT",
+    body: JSON.stringify({ status, reason: "" }),
+  });
+}
+
+export async function getAdminAuditLogs(limit = 50): Promise<AdminAuditLogItem[]> {
+  return request<AdminAuditLogItem[]>(`/admin/audit-logs?limit=${limit}`, {}, 12000);
+}
+
+export async function getAdminPropertyDetail(id: string): Promise<any> {
+  return request<any>(`/admin/properties/${encodeURIComponent(id)}`, {}, 12000);
+}
+
+export async function createAdminProperty(data: {
+  organizationId?: string;
+  destinationId?: string;
+  categoryId?: string;
+  name: string;
+  tagline?: string;
+  description: string;
+  addressLine: string;
+  latitude: number;
+  longitude: number;
+  isInstantBookable?: boolean;
+  isFeatured?: boolean;
+  publishImmediately?: boolean;
+  amenities?: string[];
+  imageUrls?: string[];
+  officialWebsiteUrl?: string;
+  contactPhone?: string;
+  unitName?: string;
+  nightlyRate?: number;
+  maxGuests?: number;
+  bedConfiguration?: string;
+}): Promise<any> {
+  return request<any>(
+    "/admin/properties",
+    { method: "POST", body: JSON.stringify(data) },
+    15000
+  );
+}
+
+export async function updateAdminProperty(id: string, data: any): Promise<any> {
+  return request<any>(
+    `/admin/properties/${encodeURIComponent(id)}`,
+    { method: "PUT", body: JSON.stringify(data) },
+    15000
+  );
+}
+
+// --- Resort Owner Portal APIs (Strict Org Isolation) ---
+export interface OwnerDashboardStats {
+  totalProperties: number;
+  totalUnits: number;
+  arrivalsToday: number;
+  departuresToday: number;
+  pendingEnquiries: number;
+  upcomingBookings: number;
+  totalRevenue: number;
+  monthOccupancyPercent: number;
+}
+
+export interface OwnerReportData {
+  totalRevenue: number;
+  totalBookings: number;
+  totalNightsSold: number;
+  averageDailyRate: number;
+  occupancyRate: number;
+  revPar: number;
+  totalEnquiries: number;
+  convertedEnquiries: number;
+  enquiryConversionRate: number;
+  cancelledBookings: number;
+  propertyBreakdown: {
+    propertyId: string;
+    propertyName: string;
+    revenue: number;
+    bookingsCount: number;
+    occupancyPercent: number;
+  }[];
+  monthlyTrend: {
+    month: string;
+    revenue: number;
+    bookingsCount: number;
+  }[];
+}
+
+export async function getOwnerDashboard(): Promise<OwnerDashboardStats> {
+  return request<OwnerDashboardStats>("/owner/dashboard", {}, 12000);
+}
+
+export async function getOwnerProperties(): Promise<PropertySummary[]> {
+  return request<PropertySummary[]>("/owner/properties", {}, 12000);
+}
+
+export async function getOwnerPropertyDetail(id: string): Promise<any> {
+  return request<any>(`/owner/properties/${encodeURIComponent(id)}`, {}, 12000);
+}
+
+export async function createOwnerProperty(data: any): Promise<any> {
+  return request<any>(
+    "/owner/properties",
+    { method: "POST", body: JSON.stringify(data) },
+    15000
+  );
+}
+
+export async function updateOwnerProperty(id: string, data: any): Promise<any> {
+  return request<any>(
+    `/owner/properties/${encodeURIComponent(id)}`,
+    { method: "PUT", body: JSON.stringify(data) },
+    15000
+  );
+}
+
+export async function publishOwnerProperty(id: string): Promise<{ message: string }> {
+  return request<{ message: string }>(
+    `/owner/properties/${encodeURIComponent(id)}/publish`,
+    { method: "POST" }
+  );
+}
+
+export async function addOwnerUnit(propertyId: string, data: any): Promise<any> {
+  return request<any>(
+    `/owner/properties/${encodeURIComponent(propertyId)}/units`,
+    { method: "POST", body: JSON.stringify(data) }
+  );
+}
+
+export async function getOwnerReservations(): Promise<Booking[]> {
+  return request<Booking[]>("/owner/reservations", {}, 12000);
+}
+
+export async function updateOwnerReservationStatus(
+  id: string,
+  status: string
+): Promise<{ message: string }> {
+  return request<{ message: string }>(
+    `/owner/reservations/${encodeURIComponent(id)}/status`,
+    { method: "PUT", body: JSON.stringify({ status }) }
+  );
+}
+
+export async function getOwnerReports(timeframe = "90days"): Promise<OwnerReportData> {
+  return request<OwnerReportData>(
+    `/owner/reports?timeframe=${encodeURIComponent(timeframe)}`,
+    {},
+    12000
+  );
+}
+
+export async function importPropertyPreviewMobile(data: {
+  googleMapsUrl?: string;
+  websiteUrl?: string;
+  ownerAuthorized: boolean;
+}): Promise<{
+  name: string;
+  tagline: string;
+  description: string;
+  addressLine: string;
+  latitude?: number;
+  longitude?: number;
+  contactPhone?: string;
+  officialWebsiteUrl?: string;
+  amenities: string[];
+  photos: { imageUrl: string; caption?: string; source: string }[];
+  warnings: string[];
+}> {
+  return request<any>(
+    "/owner/properties/import-preview",
+    { method: "POST", body: JSON.stringify(data) },
+    15000
+  );
+}
+
+export async function uploadPropertyImageMobile(
+  fileOrBlob: File | { uri: string; name?: string; type?: string }
+): Promise<{ id: string; imageUrl: string }> {
+  const token = await getStoredToken();
+  const form = new FormData();
+  if (typeof File !== "undefined" && fileOrBlob instanceof File) {
+    form.append("file", fileOrBlob);
+  } else {
+    const asset = fileOrBlob as { uri: string; name?: string; type?: string };
+    form.append("file", {
+      uri: asset.uri,
+      name: asset.name || "resort-photo.jpg",
+      type: asset.type || "image/jpeg",
+    } as any);
+  }
+
+  const headers: Record<string, string> = {};
+  if (token) headers["Authorization"] = `Bearer ${token}`;
+
+  const response = await fetch(`${API_BASE_URL}/owner/uploads/image`, {
+    method: "POST",
+    headers,
+    body: form,
+  });
+
+  if (!response.ok) {
+    let errMsg = `Photo upload failed (${response.status})`;
+    try {
+      const json = await response.json();
+      if (json?.message) errMsg = json.message;
+    } catch {}
+    throw new Error(errMsg);
+  }
+
+  return response.json();
 }

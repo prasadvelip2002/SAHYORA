@@ -1,7 +1,7 @@
 import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { usePathname, useRouter } from "expo-router";
-import { Bell, Heart, Leaf, User as UserIcon } from "lucide-react-native";
+import { Bell, Building2, Heart, Leaf, ShieldCheck, User as UserIcon } from "lucide-react-native";
 import { Theme } from "../constants/theme";
 import { useAuth } from "../context/AuthContext";
 import { useLanguage } from "../context/LanguageContext";
@@ -18,6 +18,16 @@ export function WebTopNav() {
   const isExperiences = pathname.startsWith("/experiences");
   const isDestination = pathname.startsWith("/destination");
   const isTrips = pathname.startsWith("/trips");
+  const isAdminPath = pathname.startsWith("/admin");
+  const isOwnerPath = pathname.startsWith("/owner");
+  const isAdmin = Boolean(
+    user && (user.role === "PlatformAdmin" || (user.role as string) === "Admin")
+  );
+  const isOwner = Boolean(
+    user &&
+      !isAdmin &&
+      (user.role === "OrgMember" || (user.memberships && user.memberships.length > 0))
+  );
 
   return (
     <View style={styles.wrapper}>
@@ -77,6 +87,38 @@ export function WebTopNav() {
               {isKn ? "ಪ್ರವಾಸಗಳು" : "My Trips"}
             </Text>
           </Pressable>
+          {isAdmin && (
+            <Pressable
+              onPress={() => router.push("/admin")}
+              style={[styles.navLink, isAdminPath && styles.navLinkActive]}
+            >
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+                <ShieldCheck
+                  size={13}
+                  color={isAdminPath ? Theme.colors.mintFresh : Theme.colors.forestDeep}
+                />
+                <Text style={[styles.navLinkText, isAdminPath && styles.navLinkTextActive]}>
+                  Super Admin
+                </Text>
+              </View>
+            </Pressable>
+          )}
+          {isOwner && (
+            <Pressable
+              onPress={() => router.push("/owner")}
+              style={[styles.navLink, isOwnerPath && styles.navLinkActive]}
+            >
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+                <Building2
+                  size={13}
+                  color={isOwnerPath ? Theme.colors.mintFresh : Theme.colors.forestDeep}
+                />
+                <Text style={[styles.navLinkText, isOwnerPath && styles.navLinkTextActive]}>
+                  Resort Portal
+                </Text>
+              </View>
+            </Pressable>
+          )}
         </View>
 
         {/* Right: Language Toggle, Wishlist, Notifications, Sign In / Account */}

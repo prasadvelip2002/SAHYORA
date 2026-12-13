@@ -49,6 +49,7 @@ export default function AuthScreen() {
   const { language, t } = useLanguage();
 
   const [mode, setMode] = useState<"login" | "register">("login");
+  const [accountRole, setAccountRole] = useState<"Customer" | "OrgMember">("Customer");
   const [fullName, setFullName] = useState("");
   const [phoneNumber, setPhoneNumber] = useState("");
   const [email, setEmail] = useState("");
@@ -95,7 +96,11 @@ export default function AuthScreen() {
   useEffect(() => {
     if (user && !hasNavigatedRef.current) {
       hasNavigatedRef.current = true;
-      router.replace("/(tabs)");
+      const isAdmin =
+        user.role === "PlatformAdmin" || (user.role as string) === "Admin";
+      const isOwner =
+        user.role === "OrgMember" || (user.memberships && user.memberships.length > 0);
+      router.replace(isAdmin ? "/admin" : isOwner ? "/owner" : "/(tabs)");
     }
   }, [user, router]);
 
@@ -135,6 +140,7 @@ export default function AuthScreen() {
           password,
           fullName: fullName.trim(),
           phoneNumber: phoneNumber.trim() || undefined,
+          role: accountRole,
           preferredLanguage: language,
         });
       }
@@ -193,6 +199,60 @@ export default function AuthScreen() {
 
           {mode === "register" && (
             <>
+              <Text style={styles.label}>
+                {isKn ? "ಖಾತೆ ಪ್ರಕಾರ *" : "Account Type *"}
+              </Text>
+              <View style={{ flexDirection: "row", gap: 8, marginBottom: 12 }}>
+                <Pressable
+                  onPress={() => setAccountRole("Customer")}
+                  style={{
+                    flex: 1,
+                    paddingVertical: 10,
+                    borderRadius: 12,
+                    borderWidth: 1,
+                    borderColor:
+                      accountRole === "Customer" ? Theme.colors.forestDeep : Theme.colors.sageBorder,
+                    backgroundColor:
+                      accountRole === "Customer" ? Theme.colors.forestDeep : Theme.colors.white,
+                    alignItems: "center",
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontSize: 12.5,
+                      fontWeight: "700",
+                      color: accountRole === "Customer" ? Theme.colors.white : Theme.colors.charcoal,
+                    }}
+                  >
+                    {isKn ? "ಪ್ರವಾಸಿಗ (Traveler)" : "Traveler"}
+                  </Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => setAccountRole("OrgMember")}
+                  style={{
+                    flex: 1,
+                    paddingVertical: 10,
+                    borderRadius: 12,
+                    borderWidth: 1,
+                    borderColor:
+                      accountRole === "OrgMember" ? Theme.colors.forestDeep : Theme.colors.sageBorder,
+                    backgroundColor:
+                      accountRole === "OrgMember" ? Theme.colors.forestDeep : Theme.colors.white,
+                    alignItems: "center",
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontSize: 12.5,
+                      fontWeight: "700",
+                      color: accountRole === "OrgMember" ? Theme.colors.white : Theme.colors.charcoal,
+                    }}
+                  >
+                    {isKn ? "ರೆಸಾರ್ಟ್ ಮಾಲೀಕ (Owner)" : "Resort Owner"}
+                  </Text>
+                </Pressable>
+              </View>
+
               <Text style={styles.label}>{isKn ? "ಪೂರ್ಣ ಹೆಸರು *" : "Full Name *"}</Text>
               <TextInput
                 value={fullName}

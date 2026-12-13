@@ -1,0 +1,927 @@
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  ActivityIndicator,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
+import { useRouter } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import {
+  Activity,
+  BarChart3,
+  Building2,
+  CalendarCheck,
+  CheckCircle2,
+  ExternalLink,
+  Home,
+  Lock,
+  LogOut,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Search,
+  ShieldCheck,
+  Star,
+  Users,
+  XCircle,
+} from "lucide-react-native";
+import { Theme } from "../src/constants/theme";
+import { useAuth } from "../src/context/AuthContext";
+import { useLanguage } from "../src/context/LanguageContext";
+import { useResponsiveLayout } from "../src/components/ResponsiveWrap";
+import { BreakdownBarList, ChartBucket, RevenueTrendChart } from "../src/components/PortalCharts";
+import { ResortEditorModal } from "../src/components/ResortEditorModal";
+import { showAlert } from "../src/lib/crossAlert";
+import { Category, Destination } from "../src/types";
+import {
+  AdminAuditLogItem,
+  AdminBookingItem,
+  AdminDashboardStats,
+  AdminOrgItem,
+  AdminPropertyItem,
+  AdminReviewItem,
+  AdminUserItem,
+  getAdminAuditLogs,
+  getAdminBookings,
+  getAdminDashboard,
+  getAdminOrganizations,
+  getAdminProperties,
+  getAdminReviews,
+  getAdminUsers,
+  getCategories,
+  getDestinations,
+  moderateAdminProperty,
+  moderateAdminReview,
+  toggleAdminOrgVerification,
+  toggleAdminPropertyFeatured,
+  updateAdminBookingStatus,
+  updateAdminUserRole,
+} from "../src/lib/api";
+
+type AdminTab =
+  | "overview"
+  | "properties"
+  | "bookings"
+  | "organizations"
+  | "users"
+  | "reviews"
+  | "logs";
+
+export default function SuperAdminScreen() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { user, isLoading: authLoading, logout } = useAuth();
+  const { formatPrice, formatNumber } = useLanguage();
+  const { containerStyle } = useResponsiveLayout();
+
+  const isAdmin = Boolean(
+    user && (user.role === "PlatformAdmin" || (user.role as string) === "Admin")
+  );
+
+  const [tab, setTab] = useState<AdminTab>("overview");
+  const [search, setSearch] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  const [stats, setStats] = useState<AdminDashboardStats | null>(null);
+  const [properties, setProperties] = useState<AdminPropertyItem[]>([]);
+  const [bookings, setBookings] = useState<AdminBookingItem[]>([]);
+  const [orgs, setOrgs] = useState<AdminOrgItem[]>([]);
+  const [users, setUsers] = useState<AdminUserItem[]>([]);
+  const [reviews, setReviews] = useState<AdminReviewItem[]>([]);
+  const [logs, setLogs] = useState<AdminAuditLogItem[]>([]);
+  const [destinations, setDestinations] = useState<Destination[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
+
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [editingPropId, setEditingPropId] = useState<string | null>(null);
+
+  const loadAll = useCallback(async () => {
+    if (!isAdmin) {
+      setLoading(false);
+      return;
+    }
+    setLoadError(null);
+    try {
+      const [s, p, b, o, u, r, l, d, c] = await Promise.all([
+        getAdminDashboard(),
+        getAdminProperties(),
+        getAdminBookings(),
+        getAdminOrganizations(),
+        getAdminUsers(),
+        getAdminReviews(),
+        getAdminAuditLogs(50),
+        getDestinations(),
+        getCategories(),
+      ]);
+      setStats(s);
+      setProperties(p);
+      setBookings(b);
+      setOrgs(o);
+      setUsers(u);
+      setReviews(r);
+      setLogs(l);
+      setDestinations(d);
+      setCategories(c);
+    } catch (err: any) {
+      setLoadError(err?.message || "Failed to load Super Admin data.");
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, [isAdmin]);
+
+  useEffect(() => {
+    if (!authLoading) {
+      void loadAll();
+    }
+  }, [authLoading, loadAll]);
+
+  const query = search.trim().toLowerCase();
+
+  const monthlyRevenueBuckets = useMemo<ChartBucket[]>(() => {
+    const map = new Map<string, ChartBucket>();
+    const now = new Date();
+    for (let i = 5; i >= 0; i--) {
+      const dt = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const key = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}`;
+      const label = dt.toLocaleString("en-US", { month: "short" });
+      map.set(key, { label, revenue: 0, count: 0 });
+    }
+    for (const b of bookings) {
+      if (b.status === "Cancelled") continue;
+      const dt = new Date(b.createdAtUtc || b.checkInDate);
+      if (Number.isNaN(dt.getTime())) continue;
+      const key = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}`;
+      const existing = map.get(key);
+      if (existing) {
+        existing.revenue += Number(b.totalAmount || 0);
+        existing.count += 1;
+      }
+    }
+    return Array.from(map.values());
+  }, [bookings]);
+
+  const destinationShare = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const p of properties) {
+      const dest = p.destinationName || "Other";
+      counts.set(dest, (counts.get(dest) || 0) + 1);
+    }
+    return Array.from(counts.entries())
+      .map(([label, value]) => ({ label, value, subtitle: "resorts" }))
+      .sort((a, b) => b.value - a.value);
+  }, [properties]);
+
+  const bookingStatusBreakdown = useMemo(() => {
+    const confirmed = bookings.filter(
+      (b) => b.status === "Confirmed" || b.status === "CheckedIn" || b.status === "Completed"
+    );
+    const pending = bookings.filter((b) => b.status === "PendingPayment");
+    const cancelled = bookings.filter((b) => b.status === "Cancelled");
+    return [
+      {
+        label: "Confirmed & Completed",
+        value: confirmed.reduce((s, b) => s + Number(b.totalAmount || 0), 0),
+        subtitle: `${confirmed.length} bookings`,
+        color: "#173D32",
+      },
+      {
+        label: "Pending Payment",
+        value: pending.reduce((s, b) => s + Number(b.totalAmount || 0), 0),
+        subtitle: `${pending.length} bookings`,
+        color: "#D97706",
+      },
+      {
+        label: "Cancelled",
+        value: cancelled.reduce((s, b) => s + Number(b.totalAmount || 0), 0),
+        subtitle: `${cancelled.length} bookings`,
+        color: "#DC2626",
+      },
+    ];
+  }, [bookings]);
+
+  const filteredProperties = useMemo(
+    () =>
+      !query
+        ? properties
+        : properties.filter(
+            (p) =>
+              p.name.toLowerCase().includes(query) ||
+              p.destinationName.toLowerCase().includes(query) ||
+              p.organizationName.toLowerCase().includes(query) ||
+              p.status.toLowerCase().includes(query)
+          ),
+    [properties, query]
+  );
+
+  const filteredBookings = useMemo(
+    () =>
+      !query
+        ? bookings
+        : bookings.filter(
+            (b) =>
+              b.bookingReference.toLowerCase().includes(query) ||
+              b.propertyName.toLowerCase().includes(query) ||
+              b.primaryGuestName.toLowerCase().includes(query) ||
+              b.primaryGuestEmail.toLowerCase().includes(query)
+          ),
+    [bookings, query]
+  );
+
+  const filteredUsers = useMemo(
+    () =>
+      !query
+        ? users
+        : users.filter(
+            (u) =>
+              u.fullName.toLowerCase().includes(query) ||
+              u.email.toLowerCase().includes(query) ||
+              u.role.toLowerCase().includes(query)
+          ),
+    [users, query]
+  );
+
+  const runAction = async (id: string, fn: () => Promise<any>) => {
+    setBusyId(id);
+    try {
+      await fn();
+      await loadAll();
+    } catch (err: any) {
+      showAlert("Action Failed", err?.message || "Could not update record.");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  if (authLoading) {
+    return (
+      <View style={styles.centerScreen}>
+        <ActivityIndicator size="large" color={Theme.colors.forestDeep} />
+        <Text style={styles.mutedText}>Verifying Super Admin access...</Text>
+      </View>
+    );
+  }
+
+  if (!isAdmin) {
+    return (
+      <View style={styles.centerScreen}>
+        <View style={styles.lockBox}>
+          <Lock size={34} color={Theme.colors.forestDeep} />
+          <Text style={styles.lockTitle}>Super Admin Only</Text>
+          <Text style={styles.mutedText}>
+            This command center is private to Karavali Go Platform Administrators and is hidden from traveler accounts.
+          </Text>
+          <View style={{ flexDirection: "row", gap: 10, marginTop: 12 }}>
+            <Pressable onPress={() => router.replace("/auth")} style={styles.primaryBtn}>
+              <Text style={styles.primaryBtnText}>Admin Sign In</Text>
+            </Pressable>
+            <Pressable onPress={() => router.replace("/(tabs)")} style={styles.outlineBtn}>
+              <Text style={styles.outlineBtnText}>Traveler Home</Text>
+            </Pressable>
+          </View>
+        </View>
+      </View>
+    );
+  }
+
+  return (
+    <View style={[styles.screen, { paddingTop: insets.top }]}>
+      <ScrollView
+        contentContainerStyle={{ paddingBottom: 42 + insets.bottom }}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => {
+              setRefreshing(true);
+              void loadAll();
+            }}
+          />
+        }
+      >
+        {/* Dedicated Standalone Super Admin Header (No Traveler UI Mixing) */}
+        <View style={styles.hero}>
+          <View style={[containerStyle, styles.heroInner]}>
+            <View style={{ flex: 1 }}>
+              <View style={styles.badge}>
+                <ShieldCheck size={13} color={Theme.colors.mintFresh} />
+                <Text style={styles.badgeText}>KARAVALI GO · SUPER ADMIN PORTAL (PRIVATE)</Text>
+              </View>
+              <Text style={styles.heroTitle}>Executive Platform Command Center</Text>
+              <Text style={styles.heroSub}>
+                Signed in as {user?.fullName} ({user?.email})
+              </Text>
+            </View>
+
+            <View style={styles.heroActions}>
+              <Pressable
+                onPress={() => {
+                  setEditingPropId(null);
+                  setEditorOpen(true);
+                }}
+                style={styles.heroBtn}
+              >
+                <Plus size={14} color={Theme.colors.forestDeep} />
+                <Text style={styles.heroBtnText}>Add Resort</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => {
+                  setRefreshing(true);
+                  void loadAll();
+                }}
+                style={styles.heroOutlineBtn}
+              >
+                <RefreshCw size={14} color={Theme.colors.white} />
+                <Text style={styles.heroOutlineBtnText}>Refresh</Text>
+              </Pressable>
+              <Pressable onPress={() => router.push("/(tabs)")} style={styles.heroOutlineBtn}>
+                <Home size={14} color={Theme.colors.white} />
+                <Text style={styles.heroOutlineBtnText}>Storefront</Text>
+              </Pressable>
+              <Pressable
+                onPress={async () => {
+                  await logout();
+                  router.replace("/auth");
+                }}
+                style={[styles.heroOutlineBtn, { borderColor: "rgba(255,140,140,0.45)" }]}
+              >
+                <LogOut size={14} color="#FCA5A5" />
+                <Text style={[styles.heroOutlineBtnText, { color: "#FCA5A5" }]}>Sign Out</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+
+        <View style={[containerStyle, { paddingHorizontal: 16, paddingTop: 16, gap: 16 }]}>
+          {loadError && (
+            <View style={styles.errorBanner}>
+              <Text style={styles.errorText}>{loadError}</Text>
+            </View>
+          )}
+
+          {/* Top Executive KPI Cards */}
+          {stats && (
+            <View style={styles.statsGrid}>
+              <View style={styles.statCard}>
+                <Text style={styles.statLabel}>Total GMV Revenue</Text>
+                <Text style={styles.statVal}>{formatPrice(stats.totalGmv)}</Text>
+              </View>
+              <View style={styles.statCard}>
+                <Text style={styles.statLabel}>Est. Platform Fee (10%)</Text>
+                <Text style={styles.statVal}>{formatPrice(Math.round(stats.totalGmv * 0.1))}</Text>
+              </View>
+              <View style={styles.statCard}>
+                <Text style={styles.statLabel}>Resorts</Text>
+                <Text style={styles.statVal}>{formatNumber(stats.totalProperties)}</Text>
+              </View>
+              <View style={styles.statCard}>
+                <Text style={styles.statLabel}>Bookings</Text>
+                <Text style={styles.statVal}>{formatNumber(stats.totalBookings)}</Text>
+              </View>
+              <View style={styles.statCard}>
+                <Text style={styles.statLabel}>Host Orgs</Text>
+                <Text style={styles.statVal}>{formatNumber(stats.totalOrganizations)}</Text>
+              </View>
+              <View style={styles.statCard}>
+                <Text style={styles.statLabel}>Total Users</Text>
+                <Text style={styles.statVal}>{formatNumber(stats.totalUsers)}</Text>
+              </View>
+            </View>
+          )}
+
+          {/* Navigation Tabs */}
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabsRow}>
+            {(
+              [
+                { key: "overview", label: "Revenue & Charts", icon: BarChart3 },
+                { key: "properties", label: `Resorts (${properties.length})`, icon: Building2 },
+                { key: "bookings", label: `Bookings (${bookings.length})`, icon: CalendarCheck },
+                { key: "organizations", label: `Host Orgs (${orgs.length})`, icon: ShieldCheck },
+                { key: "users", label: `Users (${users.length})`, icon: Users },
+                { key: "reviews", label: `Reviews (${reviews.length})`, icon: Star },
+                { key: "logs", label: `Audit Logs (${logs.length})`, icon: Activity },
+              ] as const
+            ).map((item) => {
+              const IconComp = item.icon;
+              const active = tab === item.key;
+              return (
+                <Pressable
+                  key={item.key}
+                  onPress={() => setTab(item.key)}
+                  style={[styles.tabPill, active && styles.tabPillActive]}
+                >
+                  <IconComp
+                    size={14}
+                    color={active ? Theme.colors.mintFresh : Theme.colors.forestDeep}
+                  />
+                  <Text style={[styles.tabText, active && styles.tabTextActive]}>
+                    {item.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+
+          {tab !== "overview" && (
+            <View style={styles.searchBar}>
+              <Search size={16} color={Theme.colors.slateMuted} />
+              <TextInput
+                value={search}
+                onChangeText={setSearch}
+                placeholder="Search resorts, bookings, hosts, or users..."
+                placeholderTextColor={Theme.colors.slateMuted}
+                style={styles.searchInput}
+              />
+            </View>
+          )}
+
+          {loading ? (
+            <View style={{ paddingVertical: 40, alignItems: "center" }}>
+              <ActivityIndicator size="large" color={Theme.colors.forestDeep} />
+            </View>
+          ) : (
+            <View style={{ gap: 12 }}>
+              {tab === "overview" && (
+                <>
+                  <RevenueTrendChart
+                    title="Platform Monthly Revenue Trend"
+                    subtitle="Last 6 months gross booking value across all Karavali Go sanctuaries"
+                    data={monthlyRevenueBuckets}
+                    formatPrice={formatPrice}
+                  />
+
+                  <BreakdownBarList
+                    title="Booking & Payment Status Breakdown"
+                    items={bookingStatusBreakdown}
+                    valueFormatter={formatPrice}
+                  />
+
+                  <BreakdownBarList
+                    title="Resorts by Destination Hub"
+                    items={destinationShare}
+                  />
+                </>
+              )}
+
+              {tab === "properties" && (
+                <>
+                  <View style={styles.toolbarRow}>
+                    <Text style={styles.sectionHint}>
+                      Add new resorts, upload real property photos, or moderate existing stays.
+                    </Text>
+                    <Pressable
+                      onPress={() => {
+                        setEditingPropId(null);
+                        setEditorOpen(true);
+                      }}
+                      style={styles.approveBtn}
+                    >
+                      <Plus size={13} color={Theme.colors.white} />
+                      <Text style={styles.approveBtnText}>Add New Resort</Text>
+                    </Pressable>
+                  </View>
+
+                  {filteredProperties.map((p) => (
+                    <View key={p.id} style={styles.itemCard}>
+                      <View style={styles.itemTop}>
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.itemTitle}>{p.name}</Text>
+                          <Text style={styles.itemSub}>
+                            {p.destinationName} · {p.categoryName} · Host: {p.organizationName}
+                          </Text>
+                        </View>
+                        <View
+                          style={[
+                            styles.statusBadge,
+                            p.status === "Approved"
+                              ? styles.badgeGreen
+                              : p.status === "Suspended"
+                              ? styles.badgeRed
+                              : styles.badgeAmber,
+                          ]}
+                        >
+                          <Text style={styles.statusText}>{p.status}</Text>
+                        </View>
+                      </View>
+
+                      <View style={styles.actionRow}>
+                        <Pressable
+                          onPress={() => {
+                            setEditingPropId(p.id);
+                            setEditorOpen(true);
+                          }}
+                          style={styles.approveBtn}
+                        >
+                          <Pencil size={12} color={Theme.colors.white} />
+                          <Text style={styles.approveBtnText}>Edit Details &amp; Photos</Text>
+                        </Pressable>
+
+                        <Pressable
+                          disabled={busyId === p.id}
+                          onPress={() =>
+                            void runAction(p.id, () => moderateAdminProperty(p.id, "Approved"))
+                          }
+                          style={styles.outlineBtn}
+                        >
+                          <CheckCircle2 size={13} color={Theme.colors.forestDeep} />
+                          <Text style={styles.outlineBtnText}>Approve</Text>
+                        </Pressable>
+
+                        <Pressable
+                          disabled={busyId === p.id}
+                          onPress={() =>
+                            void runAction(p.id, () =>
+                              moderateAdminProperty(p.id, "Suspended", "Suspended by Super Admin")
+                            )
+                          }
+                          style={styles.dangerBtn}
+                        >
+                          <XCircle size={13} color={Theme.colors.danger} />
+                          <Text style={styles.dangerBtnText}>Suspend</Text>
+                        </Pressable>
+
+                        <Pressable
+                          disabled={busyId === p.id}
+                          onPress={() =>
+                            void runAction(p.id, () => toggleAdminPropertyFeatured(p.id))
+                          }
+                          style={[styles.outlineBtn, p.isFeatured && styles.featuredActive]}
+                        >
+                          <Star
+                            size={13}
+                            color={Theme.colors.forestDeep}
+                            fill={p.isFeatured ? Theme.colors.amberGold : "transparent"}
+                          />
+                          <Text style={styles.outlineBtnText}>
+                            {p.isFeatured ? "Featured" : "Feature"}
+                          </Text>
+                        </Pressable>
+
+                        <Pressable
+                          onPress={() =>
+                            router.push({ pathname: "/stay/[slug]", params: { slug: p.slug } })
+                          }
+                          style={styles.outlineBtn}
+                        >
+                          <ExternalLink size={13} color={Theme.colors.forestDeep} />
+                          <Text style={styles.outlineBtnText}>View</Text>
+                        </Pressable>
+                      </View>
+                    </View>
+                  ))}
+                </>
+              )}
+
+              {tab === "bookings" &&
+                filteredBookings.map((b) => (
+                  <View key={b.id} style={styles.itemCard}>
+                    <View style={styles.itemTop}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.itemTitle}>
+                          {b.bookingReference} · {b.propertyName}
+                        </Text>
+                        <Text style={styles.itemSub}>
+                          Host: {b.organizationName} · Guest: {b.primaryGuestName} ({b.primaryGuestEmail})
+                        </Text>
+                        <Text style={styles.priceLine}>
+                          {b.checkInDate} → {b.checkOutDate} · {formatPrice(b.totalAmount)} · Payment:{" "}
+                          {b.paymentStatus || "Pending"}
+                        </Text>
+                      </View>
+                      <View style={[styles.statusBadge, styles.badgeGreen]}>
+                        <Text style={styles.statusText}>{b.status}</Text>
+                      </View>
+                    </View>
+                    <View style={styles.actionRow}>
+                      {["Confirmed", "CheckedIn", "Completed", "Cancelled"].map((st) => (
+                        <Pressable
+                          key={st}
+                          disabled={busyId === b.id || b.status === st}
+                          onPress={() =>
+                            void runAction(b.id, () => updateAdminBookingStatus(b.id, st))
+                          }
+                          style={[styles.outlineBtn, b.status === st && { opacity: 0.45 }]}
+                        >
+                          <Text style={styles.outlineBtnText}>{st}</Text>
+                        </Pressable>
+                      ))}
+                    </View>
+                  </View>
+                ))}
+
+              {tab === "organizations" &&
+                orgs.map((o) => (
+                  <View key={o.id} style={styles.itemCard}>
+                    <View style={styles.itemTop}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.itemTitle}>{o.name}</Text>
+                        <Text style={styles.itemSub}>
+                          {o.contactEmail} · {o.propertiesCount} properties · {o.membersCount} members
+                        </Text>
+                      </View>
+                      <View style={[styles.statusBadge, o.isVerified ? styles.badgeGreen : styles.badgeAmber]}>
+                        <Text style={styles.statusText}>{o.isVerified ? "Verified" : "Unverified"}</Text>
+                      </View>
+                    </View>
+                    <View style={styles.actionRow}>
+                      <Pressable
+                        disabled={busyId === o.id}
+                        onPress={() => void runAction(o.id, () => toggleAdminOrgVerification(o.id))}
+                        style={styles.approveBtn}
+                      >
+                        <ShieldCheck size={13} color={Theme.colors.white} />
+                        <Text style={styles.approveBtnText}>
+                          {o.isVerified ? "Revoke Verification" : "Verify Host Org"}
+                        </Text>
+                      </Pressable>
+                    </View>
+                  </View>
+                ))}
+
+              {tab === "users" &&
+                filteredUsers.map((u) => (
+                  <View key={u.id} style={styles.itemCard}>
+                    <View style={styles.itemTop}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.itemTitle}>{u.fullName}</Text>
+                        <Text style={styles.itemSub}>
+                          {u.email} · {u.bookingsCount} bookings
+                        </Text>
+                      </View>
+                      <View style={[styles.statusBadge, styles.badgeGreen]}>
+                        <Text style={styles.statusText}>{u.role}</Text>
+                      </View>
+                    </View>
+                    <View style={styles.actionRow}>
+                      {["Customer", "OrgMember", "PlatformAdmin"].map((role) => (
+                        <Pressable
+                          key={role}
+                          disabled={busyId === u.id || u.role === role}
+                          onPress={() => void runAction(u.id, () => updateAdminUserRole(u.id, role))}
+                          style={[styles.outlineBtn, u.role === role && styles.featuredActive]}
+                        >
+                          <Text style={styles.outlineBtnText}>{role}</Text>
+                        </Pressable>
+                      ))}
+                    </View>
+                  </View>
+                ))}
+
+              {tab === "reviews" &&
+                reviews.map((r) => (
+                  <View key={r.id} style={styles.itemCard}>
+                    <View style={styles.itemTop}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.itemTitle}>
+                          {r.propertyName} · {r.rating}/5 ★
+                        </Text>
+                        <Text style={styles.itemSub}>
+                          By {r.customerName}: &ldquo;{r.comment}&rdquo;
+                        </Text>
+                      </View>
+                      <View style={[styles.statusBadge, r.status === "Approved" ? styles.badgeGreen : styles.badgeAmber]}>
+                        <Text style={styles.statusText}>{r.status}</Text>
+                      </View>
+                    </View>
+                    <View style={styles.actionRow}>
+                      <Pressable
+                        disabled={busyId === r.id}
+                        onPress={() => void runAction(r.id, () => moderateAdminReview(r.id, "Approved"))}
+                        style={styles.approveBtn}
+                      >
+                        <Text style={styles.approveBtnText}>Approve</Text>
+                      </Pressable>
+                      <Pressable
+                        disabled={busyId === r.id}
+                        onPress={() => void runAction(r.id, () => moderateAdminReview(r.id, "Hidden"))}
+                        style={styles.dangerBtn}
+                      >
+                        <Text style={styles.dangerBtnText}>Hide</Text>
+                      </Pressable>
+                    </View>
+                  </View>
+                ))}
+
+              {tab === "logs" &&
+                logs.map((l) => (
+                  <View key={l.id} style={styles.itemCard}>
+                    <Text style={styles.itemTitle}>
+                      {l.action} · {l.entityName}
+                    </Text>
+                    <Text style={styles.itemSub}>{l.details}</Text>
+                    <Text style={[styles.itemSub, { fontSize: 11, marginTop: 4 }]}>
+                      {new Date(l.timestampUtc).toLocaleString()}
+                    </Text>
+                  </View>
+                ))}
+            </View>
+          )}
+        </View>
+      </ScrollView>
+
+      <ResortEditorModal
+        visible={editorOpen}
+        mode="admin"
+        propertyId={editingPropId}
+        destinations={destinations}
+        categories={categories}
+        organizations={orgs}
+        onClose={() => setEditorOpen(false)}
+        onSaved={loadAll}
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: Theme.colors.warmIvory },
+  centerScreen: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24, gap: 10 },
+  mutedText: { fontSize: 13, color: Theme.colors.slateMuted, textAlign: "center", lineHeight: 20 },
+  lockBox: {
+    backgroundColor: Theme.colors.white,
+    borderRadius: Theme.radius.lg,
+    borderWidth: 1,
+    borderColor: Theme.colors.sageBorder,
+    padding: 28,
+    maxWidth: 420,
+    width: "100%",
+    alignItems: "center",
+    gap: 8,
+  },
+  lockTitle: { fontSize: 18, fontWeight: "800", color: Theme.colors.forestDeep, marginTop: 6 },
+  hero: {
+    backgroundColor: Theme.colors.forestDeep,
+    paddingHorizontal: 18,
+    paddingVertical: 20,
+    borderBottomLeftRadius: 24,
+    borderBottomRightRadius: 24,
+  },
+  heroInner: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+  },
+  badge: {
+    alignSelf: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: "rgba(101, 230, 181, 0.14)",
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: Theme.radius.full,
+    marginBottom: 8,
+  },
+  badgeText: { fontSize: 10, fontWeight: "800", color: Theme.colors.mintFresh, letterSpacing: 0.6 },
+  heroTitle: { fontSize: 22, fontWeight: "800", color: Theme.colors.white },
+  heroSub: { fontSize: 12, color: Theme.colors.mutedSage, marginTop: 3 },
+  heroActions: { flexDirection: "row", flexWrap: "wrap", gap: 8, alignItems: "center" },
+  heroBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: Theme.colors.mintFresh,
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+    borderRadius: Theme.radius.full,
+  },
+  heroBtnText: { fontSize: 12, fontWeight: "800", color: Theme.colors.forestDeep },
+  heroOutlineBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.35)",
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: Theme.radius.full,
+  },
+  heroOutlineBtnText: { fontSize: 12, fontWeight: "700", color: Theme.colors.white },
+  errorBanner: {
+    backgroundColor: Theme.colors.dangerBg,
+    borderRadius: Theme.radius.md,
+    padding: 12,
+  },
+  errorText: { fontSize: 12, fontWeight: "700", color: Theme.colors.danger },
+  statsGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 10,
+  },
+  statCard: {
+    backgroundColor: Theme.colors.white,
+    borderRadius: Theme.radius.md,
+    borderWidth: 1,
+    borderColor: Theme.colors.sageBorder,
+    padding: 14,
+    minWidth: 140,
+    flex: 1,
+  },
+  statLabel: { fontSize: 11, fontWeight: "700", color: Theme.colors.slateMuted, textTransform: "uppercase" },
+  statVal: { fontSize: 20, fontWeight: "800", color: Theme.colors.forestDeep, marginTop: 4 },
+  searchBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: Theme.colors.white,
+    borderRadius: Theme.radius.full,
+    borderWidth: 1,
+    borderColor: Theme.colors.sageBorder,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+  },
+  searchInput: { flex: 1, fontSize: 13, color: Theme.colors.charcoal },
+  tabsRow: { gap: 8, paddingVertical: 2 },
+  tabPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: Theme.colors.white,
+    borderWidth: 1,
+    borderColor: Theme.colors.sageBorder,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: Theme.radius.full,
+  },
+  tabPillActive: {
+    backgroundColor: Theme.colors.forestDeep,
+    borderColor: Theme.colors.forestDeep,
+  },
+  tabText: { fontSize: 12, fontWeight: "700", color: Theme.colors.forestDeep },
+  tabTextActive: { color: Theme.colors.white },
+  toolbarRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: 8,
+  },
+  sectionHint: { fontSize: 12, color: Theme.colors.slateMuted, flex: 1 },
+  itemCard: {
+    backgroundColor: Theme.colors.white,
+    borderRadius: Theme.radius.md,
+    borderWidth: 1,
+    borderColor: Theme.colors.sageBorder,
+    padding: 14,
+    gap: 10,
+  },
+  itemTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: 10 },
+  itemTitle: { fontSize: 15, fontWeight: "800", color: Theme.colors.charcoal },
+  itemSub: { fontSize: 12, color: Theme.colors.slateMuted, marginTop: 2, lineHeight: 17 },
+  priceLine: { fontSize: 12, fontWeight: "700", color: Theme.colors.forestDeep, marginTop: 4 },
+  statusBadge: { paddingHorizontal: 9, paddingVertical: 4, borderRadius: Theme.radius.full },
+  badgeGreen: { backgroundColor: "#E5F4EC" },
+  badgeAmber: { backgroundColor: "#FEF3C7" },
+  badgeRed: { backgroundColor: Theme.colors.dangerBg },
+  statusText: { fontSize: 11, fontWeight: "800", color: Theme.colors.forestDeep },
+  actionRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  approveBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    backgroundColor: Theme.colors.forestDeep,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: Theme.radius.full,
+  },
+  approveBtnText: { fontSize: 11.5, fontWeight: "700", color: Theme.colors.white },
+  dangerBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    backgroundColor: Theme.colors.dangerBg,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: Theme.radius.full,
+  },
+  dangerBtnText: { fontSize: 11.5, fontWeight: "700", color: Theme.colors.danger },
+  outlineBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    borderWidth: 1,
+    borderColor: Theme.colors.sageBorder,
+    backgroundColor: Theme.colors.white,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: Theme.radius.full,
+  },
+  featuredActive: { backgroundColor: "#E5F4EC", borderColor: Theme.colors.forestDeep },
+  outlineBtnText: { fontSize: 11.5, fontWeight: "700", color: Theme.colors.forestDeep },
+  primaryBtn: {
+    backgroundColor: Theme.colors.forestDeep,
+    paddingHorizontal: 18,
+    paddingVertical: 9,
+    borderRadius: Theme.radius.full,
+  },
+  primaryBtnText: { fontSize: 13, fontWeight: "800", color: Theme.colors.white },
+});

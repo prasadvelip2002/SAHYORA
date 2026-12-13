@@ -18,6 +18,7 @@ export default function AuthModal({ isOpen, onClose, initialMode = "login" }: Au
   const { login, register } = useAuth();
   const { language, t } = useLanguage();
   const [tab, setTab] = useState<"login" | "register">(initialMode);
+  const [accountRole, setAccountRole] = useState<"Customer" | "OrgMember">("Customer");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
@@ -38,6 +39,8 @@ export default function AuthModal({ isOpen, onClose, initialMode = "login" }: Au
         onClose();
         if (loggedInUser && (loggedInUser.role === "PlatformAdmin" || (loggedInUser as any).role === "Admin")) {
           router.push("/admin");
+        } else if (loggedInUser && (loggedInUser.role === "OrgMember" || (loggedInUser.memberships?.length ?? 0) > 0)) {
+          router.push("/owner");
         }
       } else {
         const loggedInUser = await register({
@@ -45,12 +48,14 @@ export default function AuthModal({ isOpen, onClose, initialMode = "login" }: Au
           password,
           fullName,
           phoneNumber,
-          role: "Customer",
+          role: accountRole,
           preferredLanguage: language,
         });
         onClose();
         if (loggedInUser && (loggedInUser.role === "PlatformAdmin" || (loggedInUser as any).role === "Admin")) {
           router.push("/admin");
+        } else if (loggedInUser && (loggedInUser.role === "OrgMember" || (loggedInUser.memberships?.length ?? 0) > 0)) {
+          router.push("/owner");
         }
       }
     } catch (err: any) {
@@ -124,6 +129,34 @@ export default function AuthModal({ isOpen, onClose, initialMode = "login" }: Au
           <form onSubmit={handleSubmit} className="space-y-4">
             {tab === "register" && (
               <>
+                <div>
+                  <label className="block text-xs font-bold text-[#1A201C] mb-1">Account Type</label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setAccountRole("Customer")}
+                      className={`py-2 px-3 rounded-xl border text-xs font-bold transition ${
+                        accountRole === "Customer"
+                          ? "bg-[#1B3B2B] text-white border-[#1B3B2B]"
+                          : "bg-white text-[#1A201C] border-[#D5E0D8]"
+                      }`}
+                    >
+                      Traveler
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAccountRole("OrgMember")}
+                      className={`py-2 px-3 rounded-xl border text-xs font-bold transition ${
+                        accountRole === "OrgMember"
+                          ? "bg-[#1B3B2B] text-white border-[#1B3B2B]"
+                          : "bg-white text-[#1A201C] border-[#D5E0D8]"
+                      }`}
+                    >
+                      Resort Owner
+                    </button>
+                  </div>
+                </div>
+
                 <div>
                   <label className="block text-xs font-bold text-[#1A201C] mb-1">{t.auth.fullName}</label>
                   <input

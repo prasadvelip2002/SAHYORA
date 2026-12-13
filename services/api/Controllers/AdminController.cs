@@ -75,6 +75,207 @@ public class AdminController : ControllerBase
         return Ok(properties);
     }
 
+    [HttpGet("properties/{id:guid}")]
+    public async Task<ActionResult> GetAdminPropertyDetail(Guid id)
+    {
+        var p = await _db.Properties
+            .Include(x => x.Images)
+            .Include(x => x.Units)
+            .FirstOrDefaultAsync(x => x.Id == id);
+
+        if (p == null) return NotFound(new { message = "Property not found." });
+
+        var amenities = JsonSerializer.Deserialize<List<string>>(p.AmenitiesJson) ?? new List<string>();
+        var imageUrls = p.Images
+            .OrderByDescending(i => i.IsPrimary)
+            .ThenBy(i => i.DisplayOrder)
+            .Select(i => i.ImageUrl)
+            .ToList();
+
+        var firstUnit = p.Units.FirstOrDefault(u => u.IsActive) ?? p.Units.FirstOrDefault();
+
+        return Ok(new
+        {
+            id = p.Id,
+            organizationId = p.OrganizationId,
+            destinationId = p.DestinationId,
+            categoryId = p.CategoryId,
+            name = p.Name,
+            slug = p.Slug,
+            tagline = p.Tagline ?? string.Empty,
+            description = p.Description,
+            addressLine = p.AddressLine,
+            latitude = p.Latitude,
+            longitude = p.Longitude,
+            isInstantBookable = p.IsInstantBookable,
+            amenities,
+            imageUrls,
+            officialWebsiteUrl = p.OfficialWebsiteUrl ?? string.Empty,
+            contactPhone = p.ContactPhone ?? string.Empty,
+            unitName = firstUnit?.Name ?? "Deluxe Room",
+            nightlyRate = firstUnit?.BaseNightlyRate ?? 3500m,
+            status = p.Status,
+            isPublished = p.IsPublished,
+            isFeatured = p.IsFeatured
+        });
+    }
+
+    [HttpPost("properties")]
+    public async Task<ActionResult> CreateAdminProperty([FromBody] AdminCreatePropertyRequest req)
+    {
+        if (string.IsNullOrWhiteSpace(req.Name) || string.IsNullOrWhiteSpace(req.AddressLine))
+            return BadRequest(new { message = "Property name and address are required." });
+
+        Organization? org = null;
+        if (req.OrganizationId.HasValue && req.OrganizationId.Value != Guid.Empty)
+        {
+            org = await _db.Organizations.FindAsync(req.OrganizationId.Value);
+        }
+        org ??= await _db.Organizations.FirstOrDefaultAsync();
+        if (org == null)
+        {
+            org = new Organization
+            {
+                Id = Guid.NewGuid(),
+                Name = "KaravaliGo Partner Resorts",
+                Slug = "karavaligo-partner-resorts",
+                ContactEmail = "superadmin@aavora.in",
+                IsVerified = true,
+                CreatedAtUtc = DateTime.UtcNow
+            };
+            await _db.Organizations.AddAsync(org);
+        }
+
+        var destination = req.DestinationId.HasValue
+            ? await _db.Destinations.FindAsync(req.DestinationId.Value)
+            : await _db.Destinations.FirstOrDefaultAsync();
+        var category = req.CategoryId.HasValue
+            ? await _db.Categories.FindAsync(req.CategoryId.Value)
+            : await _db.Categories.FirstOrDefaultAsync();
+
+        if (destination == null || category == null)
+            return BadRequest(new { message = "Valid destination and category are required." });
+
+        string cleanSlug = System.Text.RegularExpressions.Regex
+            .Replace(req.Name.ToLowerInvariant(), @"[^a-z0-9]+", "-")
+            .Trim('-');
+        string slug = $"{cleanSlug}-{Random.Shared.Next(100, 999)}";
+
+        var property = new Property
+        {
+            Id = Guid.NewGuid(),
+            OrganizationId = org.Id,
+            DestinationId = destination.Id,
+            CategoryId = category.Id,
+            Name = req.Name.Trim(),
+            Slug = slug,
+            Tagline = req.Tagline?.Trim(),
+            Description = string.IsNullOrWhiteSpace(req.Description) ? req.Name.Trim() : req.Description.Trim(),
+            AddressLine = req.AddressLine.Trim(),
+            Latitude = req.Latitude != 0 ? req.Latitude : destination.Latitude,
+            Longitude = req.Longitude != 0 ? req.Longitude : destination.Longitude,
+            CheckInTime = "13:00",
+            CheckOutTime = "11:00",
+            HouseRules = "Respect nature, quiet hours after 10 PM.",
+            CancellationPolicy = "Free cancellation up to 48 hours before check-in.",
+            IsInstantBookable = req.IsInstantBookable,
+            IsFeatured = req.IsFeatured,
+            Status = req.PublishImmediately ? "Approved" : "Draft",
+            IsPublished = req.PublishImmediately,
+            AmenitiesJson = JsonSerializer.Serialize(req.Amenities ?? new List<string>()),
+            OfficialWebsiteUrl = string.IsNullOrWhiteSpace(req.OfficialWebsiteUrl) ? null : req.OfficialWebsiteUrl.Trim(),
+            ContactPhone = string.IsNullOrWhiteSpace(req.ContactPhone) ? null : req.ContactPhone.Trim(),
+            CreatedAtUtc = DateTime.UtcNow
+        };
+
+        if (req.ImageUrls != null)
+        {
+            for (int i = 0; i < req.ImageUrls.Count; i++)
+            {
+                if (string.IsNullOrWhiteSpace(req.ImageUrls[i])) continue;
+                property.Images.Add(new PropertyImage
+                {
+                    Id = Guid.NewGuid(),
+                    PropertyId = property.Id,
+                    ImageUrl = req.ImageUrls[i].Trim(),
+                    IsPrimary = i == 0,
+                    DisplayOrder = i + 1
+                });
+            }
+        }
+
+        property.Units.Add(new AccommodationUnit
+        {
+            Id = Guid.NewGuid(),
+            PropertyId = property.Id,
+            Name = string.IsNullOrWhiteSpace(req.UnitName) ? "Deluxe Sanctuary Suite" : req.UnitName.Trim(),
+            UnitType = "ExclusiveUnit",
+            MaxGuests = Math.Max(1, req.MaxGuests ?? 2),
+            BedConfiguration = string.IsNullOrWhiteSpace(req.BedConfiguration) ? "1 King Bed" : req.BedConfiguration.Trim(),
+            BaseNightlyRate = req.NightlyRate > 0 ? req.NightlyRate : 3500m,
+            TotalUnits = 1,
+            AmenitiesJson = JsonSerializer.Serialize(new[] { "Private Bathroom", "Linen Included" }),
+            IsActive = true
+        });
+
+        await _db.Properties.AddAsync(property);
+        await _db.SaveChangesAsync();
+
+        return Ok(new { id = property.Id, slug = property.Slug, status = property.Status, isPublished = property.IsPublished });
+    }
+
+    [HttpPut("properties/{id:guid}")]
+    public async Task<ActionResult> UpdateAdminProperty(Guid id, [FromBody] AdminCreatePropertyRequest req)
+    {
+        var property = await _db.Properties
+            .Include(p => p.Images)
+            .FirstOrDefaultAsync(p => p.Id == id);
+
+        if (property == null) return NotFound(new { message = "Property not found." });
+
+        if (req.OrganizationId.HasValue && await _db.Organizations.AnyAsync(o => o.Id == req.OrganizationId.Value))
+            property.OrganizationId = req.OrganizationId.Value;
+        if (req.DestinationId.HasValue && await _db.Destinations.AnyAsync(d => d.Id == req.DestinationId.Value))
+            property.DestinationId = req.DestinationId.Value;
+        if (req.CategoryId.HasValue && await _db.Categories.AnyAsync(c => c.Id == req.CategoryId.Value))
+            property.CategoryId = req.CategoryId.Value;
+
+        property.Name = req.Name.Trim();
+        property.Tagline = req.Tagline?.Trim();
+        property.Description = string.IsNullOrWhiteSpace(req.Description) ? property.Description : req.Description.Trim();
+        property.AddressLine = req.AddressLine.Trim();
+        if (req.Latitude != 0) property.Latitude = req.Latitude;
+        if (req.Longitude != 0) property.Longitude = req.Longitude;
+        property.IsInstantBookable = req.IsInstantBookable;
+        property.IsFeatured = req.IsFeatured;
+        property.AmenitiesJson = JsonSerializer.Serialize(req.Amenities ?? new List<string>());
+        property.OfficialWebsiteUrl = string.IsNullOrWhiteSpace(req.OfficialWebsiteUrl) ? null : req.OfficialWebsiteUrl.Trim();
+        property.ContactPhone = string.IsNullOrWhiteSpace(req.ContactPhone) ? null : req.ContactPhone.Trim();
+        property.Status = req.PublishImmediately ? "Approved" : "Draft";
+        property.IsPublished = req.PublishImmediately;
+        property.UpdatedAtUtc = DateTime.UtcNow;
+
+        if (req.ImageUrls != null)
+        {
+            _db.PropertyImages.RemoveRange(property.Images);
+            for (int i = 0; i < req.ImageUrls.Count; i++)
+            {
+                if (string.IsNullOrWhiteSpace(req.ImageUrls[i])) continue;
+                await _db.PropertyImages.AddAsync(new PropertyImage
+                {
+                    Id = Guid.NewGuid(),
+                    PropertyId = property.Id,
+                    ImageUrl = req.ImageUrls[i].Trim(),
+                    IsPrimary = i == 0,
+                    DisplayOrder = i + 1
+                });
+            }
+        }
+
+        await _db.SaveChangesAsync();
+        return Ok(new { id = property.Id, slug = property.Slug, status = property.Status, isPublished = property.IsPublished });
+    }
+
     [HttpPut("properties/{id}/moderation")]
     public async Task<ActionResult> ModerateProperty(Guid id, [FromBody] ModerationRequest req)
     {
@@ -342,3 +543,26 @@ public record UpdateUserRoleRequest(string Role);
 
 
 public record UpdateBookingStatusRequest(string Status);
+
+public record AdminCreatePropertyRequest(
+    Guid? OrganizationId,
+    Guid? DestinationId,
+    Guid? CategoryId,
+    string Name,
+    string? Tagline,
+    string Description,
+    string AddressLine,
+    decimal Latitude,
+    decimal Longitude,
+    bool IsInstantBookable = true,
+    bool IsFeatured = false,
+    bool PublishImmediately = true,
+    List<string>? Amenities = null,
+    List<string>? ImageUrls = null,
+    string? OfficialWebsiteUrl = null,
+    string? ContactPhone = null,
+    string? UnitName = null,
+    decimal NightlyRate = 3500m,
+    int? MaxGuests = 2,
+    string? BedConfiguration = null
+);

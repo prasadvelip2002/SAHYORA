@@ -4,12 +4,14 @@ import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   Bell,
+  Building2,
   ChevronRight,
   Globe,
   LogIn,
   LogOut,
   MessageSquare,
   Shield,
+  ShieldCheck,
   User as UserIcon,
   Wallet,
 } from "lucide-react-native";
@@ -104,6 +106,51 @@ export default function ProfileScreen() {
           </View>
         </View>
       </View>
+
+      {/* Super Admin Portal Shortcut */}
+      {user && (user.role === "PlatformAdmin" || (user.role as string) === "Admin") && (
+        <>
+          <Text style={styles.sectionLabel}>Administration</Text>
+          <View style={styles.card}>
+            <Pressable onPress={() => router.push("/admin")} style={styles.menuItem}>
+              <View style={styles.rowLeft}>
+                <ShieldCheck size={18} color={Theme.colors.forestDeep} />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.rowTitle}>Open Super Admin Portal</Text>
+                  <Text style={styles.rowSub}>
+                    Moderate properties, manage bookings, verify hosts & inspect audit logs
+                  </Text>
+                </View>
+              </View>
+              <ChevronRight size={18} color={Theme.colors.forestDeep} />
+            </Pressable>
+          </View>
+        </>
+      )}
+
+      {/* Resort Owner Portal Shortcut (ONLY visible to Resort Owners) */}
+      {user &&
+        user.role !== "PlatformAdmin" &&
+        (user.role as string) !== "Admin" &&
+        (user.role === "OrgMember" || (user.memberships && user.memberships.length > 0)) && (
+          <>
+            <Text style={styles.sectionLabel}>Resort Host Portal</Text>
+            <View style={styles.card}>
+              <Pressable onPress={() => router.push("/owner")} style={styles.menuItem}>
+                <View style={styles.rowLeft}>
+                  <Building2 size={18} color={Theme.colors.forestDeep} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.rowTitle}>Open Resort Owner Portal</Text>
+                    <Text style={styles.rowSub}>
+                      Manage your resorts, photos, guest bookings &amp; private revenue
+                    </Text>
+                  </View>
+                </View>
+                <ChevronRight size={18} color={Theme.colors.forestDeep} />
+              </Pressable>
+            </View>
+          </>
+        )}
 
       {/* Traveler Tools */}
       <Text style={styles.sectionLabel}>Traveler Services</Text>
