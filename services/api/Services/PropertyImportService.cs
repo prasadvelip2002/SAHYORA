@@ -273,7 +273,7 @@ public class PropertyImportService : IPropertyImportService
         return (placeId, placeName, lat, lng);
     }
 
-    private sealed class WebsiteMetadataResult
+    public sealed class WebsiteMetadataResult
     {
         public string? CanonicalUrl { get; set; }
         public string? Title { get; set; }
