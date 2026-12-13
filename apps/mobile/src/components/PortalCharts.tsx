@@ -1,6 +1,6 @@
 import React from "react";
 import { StyleSheet, Text, View } from "react-native";
-import Svg, { Circle, G, Line, Rect, Text as SvgText } from "react-native-svg";
+import Svg, { Circle, Line, Rect, Text as SvgText } from "react-native-svg";
 import { Theme } from "../constants/theme";
 
 export interface ChartBucket {
@@ -143,7 +143,8 @@ export function BreakdownBarList({
     .map((item) => {
       const fraction = total > 0 ? item.value / total : 0;
       const dashLen = fraction * circumference;
-      const dashOffset = -accumulated;
+      // Offset by +25% of circumference so segments start at 12 o'clock without <G rotation/origin>
+      const dashOffset = circumference * 0.25 - accumulated;
       accumulated += dashLen;
       return { ...item, dashLen, dashOffset };
     });
@@ -165,22 +166,20 @@ export function BreakdownBarList({
                 strokeWidth={strokeWidth}
                 fill="none"
               />
-              <G rotation={-90} origin={`${center}, ${center}`}>
-                {segments.map((seg, idx) => (
-                  <Circle
-                    key={`${seg.label}-${idx}`}
-                    cx={center}
-                    cy={center}
-                    r={radius}
-                    stroke={seg.resolvedColor}
-                    strokeWidth={strokeWidth}
-                    strokeDasharray={`${seg.dashLen} ${circumference}`}
-                    strokeDashoffset={seg.dashOffset}
-                    strokeLinecap="butt"
-                    fill="none"
-                  />
-                ))}
-              </G>
+              {segments.map((seg, idx) => (
+                <Circle
+                  key={`${seg.label}-${idx}`}
+                  cx={center}
+                  cy={center}
+                  r={radius}
+                  stroke={seg.resolvedColor}
+                  strokeWidth={strokeWidth}
+                  strokeDasharray={`${seg.dashLen} ${circumference}`}
+                  strokeDashoffset={seg.dashOffset}
+                  strokeLinecap="butt"
+                  fill="none"
+                />
+              ))}
               <SvgText
                 x={center}
                 y={center - 1}
