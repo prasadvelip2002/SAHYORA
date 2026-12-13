@@ -132,14 +132,19 @@ public class CustomerActionsController : ControllerBase
             return NotFound(new { message = "Booking not found." });
         }
 
-        if (booking.Review != null)
-        {
-            return Conflict(new { message = "A review has already been submitted for this stay." });
-        }
-
         if (booking.Status != "Completed" && booking.Status != "Confirmed" && booking.Status != "CheckedIn")
         {
             return BadRequest(new { message = "Reviews can only be submitted for confirmed or completed bookings." });
+        }
+
+        if (booking.Review != null)
+        {
+            booking.Review.Rating = req.Rating;
+            booking.Review.Comment = req.Comment.Trim();
+            booking.Review.Status = "Approved";
+            booking.Review.CreatedAtUtc = DateTime.UtcNow;
+            await _db.SaveChangesAsync();
+            return Ok(new { message = "Your review has been updated successfully!" });
         }
 
         var review = new Review

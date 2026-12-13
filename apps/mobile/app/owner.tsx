@@ -27,6 +27,7 @@ import {
   Plus,
   RefreshCw,
   ShieldCheck,
+  Star,
   Trees,
   X,
 } from "lucide-react-native";
@@ -41,6 +42,7 @@ import { Booking, Category, Destination, PropertySummary } from "../src/types";
 import {
   OwnerDashboardStats,
   OwnerReportData,
+  OwnerReviewItem,
   addOwnerUnit,
   getCategories,
   getDestinations,
@@ -48,11 +50,12 @@ import {
   getOwnerProperties,
   getOwnerReports,
   getOwnerReservations,
+  getOwnerReviews,
   publishOwnerProperty,
   updateOwnerReservationStatus,
 } from "../src/lib/api";
 
-type OwnerTab = "reservations" | "resorts" | "analytics";
+type OwnerTab = "reservations" | "resorts" | "reviews" | "analytics";
 
 export default function ResortOwnerPortalScreen() {
   const router = useRouter();
@@ -78,6 +81,7 @@ export default function ResortOwnerPortalScreen() {
   const [dashboard, setDashboard] = useState<OwnerDashboardStats | null>(null);
   const [properties, setProperties] = useState<PropertySummary[]>([]);
   const [reservations, setReservations] = useState<Booking[]>([]);
+  const [reviews, setReviews] = useState<OwnerReviewItem[]>([]);
   const [reports, setReports] = useState<OwnerReportData | null>(null);
   const [destinations, setDestinations] = useState<Destination[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -102,13 +106,14 @@ export default function ResortOwnerPortalScreen() {
     }
     setLoadError(null);
     try {
-      const [dash, props, resvs, rep, dests, cats] = await Promise.all([
+      const [dash, props, resvs, rep, dests, cats, revs] = await Promise.all([
         getOwnerDashboard(),
         getOwnerProperties(),
         getOwnerReservations(),
         getOwnerReports("90days"),
         getDestinations(),
         getCategories(),
+        getOwnerReviews().catch(() => [] as OwnerReviewItem[]),
       ]);
       setDashboard(dash);
       setProperties(props);
@@ -116,6 +121,7 @@ export default function ResortOwnerPortalScreen() {
       setReports(rep);
       setDestinations(dests);
       setCategories(cats);
+      setReviews(revs);
     } catch (err: any) {
       setLoadError(err?.message || "Failed to load Resort Owner Portal.");
     } finally {
@@ -331,6 +337,7 @@ export default function ResortOwnerPortalScreen() {
               [
                 { key: "reservations", label: `Bookings & Payments (${reservations.length})`, icon: CalendarCheck },
                 { key: "resorts", label: `My Resorts (${properties.length})`, icon: Building2 },
+                { key: "reviews", label: `Guest Reviews (${reviews.length})`, icon: Star },
                 { key: "analytics", label: "Revenue Charts", icon: BarChart3 },
               ] as const
             ).map((item) => {
@@ -531,6 +538,46 @@ export default function ResortOwnerPortalScreen() {
                             <ExternalLink size={13} color={Theme.colors.forestDeep} />
                             <Text style={styles.outlineBtnText}>Preview</Text>
                           </Pressable>
+                        </View>
+                      </View>
+                    ))
+                  )}
+                </>
+              )}
+
+              {tab === "reviews" && (
+                <>
+                  {reviews.length === 0 ? (
+                    <View style={styles.emptyCard}>
+                      <Star size={28} color={Theme.colors.forestDeep} style={{ opacity: 0.5 }} />
+                      <Text style={styles.itemTitle}>No Guest Reviews Yet</Text>
+                      <Text style={styles.itemSub}>
+                        Verified reviews submitted by guests who booked your resorts will appear here.
+                      </Text>
+                    </View>
+                  ) : (
+                    reviews.map((rev) => (
+                      <View key={rev.id} style={styles.itemCard}>
+                        <View style={styles.itemTop}>
+                          <View style={{ flex: 1 }}>
+                            <Text style={styles.itemTitle}>
+                              {rev.propertyName} · {rev.rating}/5 ★
+                            </Text>
+                            <Text style={styles.itemSub}>
+                              By {rev.customerName} · {new Date(rev.createdAtUtc).toLocaleDateString()}
+                            </Text>
+                            <Text style={[styles.guestLine, { marginTop: 6, color: Theme.colors.charcoal }]}>
+                              &ldquo;{rev.comment}&rdquo;
+                            </Text>
+                          </View>
+                          <View
+                            style={[
+                              styles.statusBadge,
+                              rev.status === "Approved" ? styles.badgeGreen : styles.badgeAmber,
+                            ]}
+                          >
+                            <Text style={styles.statusText}>{rev.status}</Text>
+                          </View>
                         </View>
                       </View>
                     ))

@@ -1033,6 +1033,35 @@ public class OwnerController : ControllerBase
         ));
     }
 
+    [HttpGet("reviews")]
+    public async Task<ActionResult> GetOwnerReviews()
+    {
+        var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+        if (!Guid.TryParse(userIdStr, out var userId)) return Unauthorized();
+
+        var orgIds = await GetUserOrgIdsAsync(userId);
+        var reviews = await _db.Reviews
+            .Include(r => r.Property)
+            .Include(r => r.Customer)
+            .Where(r => orgIds.Contains(r.Property.OrganizationId))
+            .OrderByDescending(r => r.CreatedAtUtc)
+            .Select(r => new
+            {
+                r.Id,
+                r.PropertyId,
+                PropertyName = r.Property.Name,
+                PropertySlug = r.Property.Slug,
+                CustomerName = r.Customer.FullName,
+                r.Rating,
+                r.Comment,
+                r.Status,
+                r.CreatedAtUtc
+            })
+            .ToListAsync();
+
+        return Ok(reviews);
+    }
+
     [HttpGet("team")]
     public async Task<ActionResult<OrganizationTeamDto>> GetTeam()
     {

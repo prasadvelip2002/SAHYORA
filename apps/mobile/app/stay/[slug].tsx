@@ -39,8 +39,11 @@ import { useSaved } from "../../src/context/SavedContext";
 import {
   calculateQuote,
   createBooking,
+  getCustomerBookings,
   getPropertyBySlug,
+  getReviewForBooking,
   submitEnquiry,
+  submitReview,
 } from "../../src/lib/api";
 import { AccommodationUnit, Booking, PropertyDetail, QuoteResponse } from "../../src/types";
 import { CheckoutModal, RazorpayVerifiedResult } from "../../src/components/CheckoutModal";
@@ -88,6 +91,13 @@ export default function StayDetailScreen() {
   const [enquiryMsg, setEnquiryMsg] = useState("");
   const [sendingEnquiry, setSendingEnquiry] = useState(false);
 
+  const [eligibleBooking, setEligibleBooking] = useState<Booking | null>(null);
+  const [hasExistingReview, setHasExistingReview] = useState(false);
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewComment, setReviewComment] = useState("");
+  const [submittingReview, setSubmittingReview] = useState(false);
+
   const checkInDate = useMemo(
     () => format(addDays(new Date(), checkInOffset), "yyyy-MM-dd"),
     [checkInOffset]
@@ -105,21 +115,53 @@ export default function StayDetailScreen() {
     }
   }, [user, guestName, guestEmail, guestPhone]);
 
+  const loadPropertyDetails = useCallback(() => {
+    if (!slug) return;
+    getPropertyBySlug(slug)
+      .then((res) => {
+        setProperty(res);
+        setSelectedUnit((prev) => prev || res.units[0] || null);
+      })
+      .catch(() => {
+        showAlert("Not Found", "Unable to load this sanctuary.");
+        router.back();
+      })
+      .finally(() => setLoading(false));
+  }, [slug, router]);
+
   useFocusEffect(
     useCallback(() => {
-      if (!slug) return;
-      getPropertyBySlug(slug)
-        .then((res) => {
-          setProperty(res);
-          setSelectedUnit((prev) => prev || res.units[0] || null);
-        })
-        .catch(() => {
-          showAlert("Not Found", "Unable to load this sanctuary.");
-          router.back();
-        })
-        .finally(() => setLoading(false));
-    }, [slug, router])
+      loadPropertyDetails();
+    }, [loadPropertyDetails])
   );
+
+  useEffect(() => {
+    if (!user || !property) {
+      setEligibleBooking(null);
+      setHasExistingReview(false);
+      return;
+    }
+    getCustomerBookings()
+      .then(async (bookings) => {
+        const matched = bookings.find(
+          (b) =>
+            (b.propertyId === property.id || b.propertySlug === property.slug) &&
+            (b.status === "Confirmed" || b.status === "CheckedIn" || b.status === "Completed")
+        );
+        setEligibleBooking(matched || null);
+        if (matched) {
+          const existing = await getReviewForBooking(matched.id, matched.bookingReference);
+          if (existing) {
+            setHasExistingReview(true);
+            setReviewRating(existing.rating);
+            setReviewComment(existing.comment);
+          } else {
+            setHasExistingReview(false);
+          }
+        }
+      })
+      .catch(() => setEligibleBooking(null));
+  }, [user, property?.id, property?.slug]);
 
   useEffect(() => {
     if (!property || !selectedUnit) return;
@@ -728,22 +770,58 @@ export default function StayDetailScreen() {
           </View>
 
           {/* Reviews */}
-          {(property.reviews?.length ?? 0) > 0 && (
-            <>
-              <Text style={styles.sectionTitle}>Traveler Reviews</Text>
-              {(property.reviews || []).map((rev) => (
-                <View key={rev.id} style={styles.reviewCard}>
-                  <View style={styles.reviewTop}>
+          <View style={styles.reviewsHeaderRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.sectionTitle, { marginBottom: 2 }]}>Traveler Reviews</Text>
+              <Text style={styles.reviewsSub}>
+                {(property.reviewCount || 0) > 0
+                  ? `${formatNumber((property.averageRating || 0).toFixed(1))} ★ across ${formatNumber(property.reviewCount)} verified review(s)`
+                  : "Verified feedback from guests who stayed here"}
+              </Text>
+            </View>
+            {eligibleBooking ? (
+              <Pressable
+                onPress={() => setReviewOpen(true)}
+                style={styles.writeReviewBtn}
+              >
+                <Star size={14} color={Theme.colors.forestDeep} fill={Theme.colors.amberGold} />
+                <Text style={styles.writeReviewBtnText}>
+                  {hasExistingReview ? "Edit Review" : "Write Review"}
+                </Text>
+              </Pressable>
+            ) : (
+              <View style={styles.reviewHintPill}>
+                <Text style={styles.reviewHintText}>
+                  {user ? "Book stay to review" : "Sign in & book to review"}
+                </Text>
+              </View>
+            )}
+          </View>
+
+          {(property.reviews?.length ?? 0) > 0 ? (
+            (property.reviews || []).map((rev) => (
+              <View key={rev.id} style={styles.reviewCard}>
+                <View style={styles.reviewTop}>
+                  <View>
                     <Text style={styles.reviewAuthor}>{rev.customerName}</Text>
-                    <View style={styles.ratingRow}>
-                      <Star size={12} color={Theme.colors.amberGold} fill={Theme.colors.amberGold} />
-                      <Text style={styles.ratingText}>{rev.rating}.0</Text>
-                    </View>
+                    <Text style={styles.reviewDate}>
+                      {new Date(rev.createdAtUtc).toLocaleDateString()}
+                    </Text>
                   </View>
-                  <Text style={styles.reviewComment}>{rev.comment}</Text>
+                  <View style={styles.ratingRow}>
+                    <Star size={12} color={Theme.colors.amberGold} fill={Theme.colors.amberGold} />
+                    <Text style={styles.ratingText}>{rev.rating}.0</Text>
+                  </View>
                 </View>
-              ))}
-            </>
+                <Text style={styles.reviewComment}>{rev.comment}</Text>
+              </View>
+            ))
+          ) : (
+            <View style={styles.reviewCard}>
+              <Text style={styles.reviewComment}>
+                No guest reviews yet. After booking your stay, you can leave a verified rating and review right here or on your travel voucher.
+              </Text>
+            </View>
           )}
         </View>
       </ScrollView>
@@ -824,6 +902,80 @@ export default function StayDetailScreen() {
                 <ActivityIndicator color={Theme.colors.forestDeep} />
               ) : (
                 <Text style={styles.modalSendText}>Send Enquiry</Text>
+              )}
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Write / Edit Review Modal */}
+      <Modal
+        visible={reviewOpen}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setReviewOpen(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalSheet}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Review {property.name}</Text>
+              <Pressable onPress={() => setReviewOpen(false)}>
+                <X size={20} color={Theme.colors.charcoal} />
+              </Pressable>
+            </View>
+            <Text style={styles.modalSub}>
+              Booking Ref: {eligibleBooking?.bookingReference}
+            </Text>
+            <View style={styles.reviewStarsRow}>
+              {[1, 2, 3, 4, 5].map((s) => (
+                <Pressable key={s} onPress={() => setReviewRating(s)}>
+                  <Star
+                    size={28}
+                    color={Theme.colors.amberGold}
+                    fill={s <= reviewRating ? Theme.colors.amberGold : "transparent"}
+                  />
+                </Pressable>
+              ))}
+            </View>
+            <TextInput
+              value={reviewComment}
+              onChangeText={setReviewComment}
+              multiline
+              numberOfLines={4}
+              placeholder="Share what you loved about your stay, meals, and hospitality..."
+              placeholderTextColor={Theme.colors.slateMuted}
+              style={styles.modalInput}
+            />
+            <Pressable
+              disabled={submittingReview || !reviewComment.trim()}
+              onPress={async () => {
+                if (!eligibleBooking || !reviewComment.trim()) return;
+                setSubmittingReview(true);
+                try {
+                  await submitReview({
+                    bookingId: eligibleBooking.id,
+                    bookingReference: eligibleBooking.bookingReference,
+                    propertyId: property.id,
+                    propertySlug: property.slug,
+                    propertyName: property.name,
+                    customerName: user?.fullName || eligibleBooking.primaryGuestName,
+                    rating: reviewRating,
+                    comment: reviewComment.trim(),
+                  });
+                  setReviewOpen(false);
+                  setReviewComment("");
+                  loadPropertyDetails();
+                  showAlert("Review Published", "Thank you! Your verified review is now visible on this resort page.");
+                } finally {
+                  setSubmittingReview(false);
+                }
+              }}
+              style={[styles.modalSendBtn, (!reviewComment.trim() || submittingReview) && { opacity: 0.6 }]}
+            >
+              {submittingReview ? (
+                <ActivityIndicator color={Theme.colors.forestDeep} />
+              ) : (
+                <Text style={styles.modalSendText}>Publish Review</Text>
               )}
             </Pressable>
           </View>
@@ -1047,9 +1199,37 @@ const styles = StyleSheet.create({
     padding: 14,
     marginBottom: 10,
   },
-  reviewTop: { flexDirection: "row", justifyContent: "space-between", marginBottom: 6 },
+  reviewTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 6 },
   reviewAuthor: { fontSize: 14, fontWeight: "700", color: Theme.colors.charcoal },
+  reviewDate: { fontSize: 11, color: Theme.colors.slateMuted, marginTop: 1 },
   reviewComment: { fontSize: 13, lineHeight: 19, color: Theme.colors.slateMuted },
+  reviewsHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+    marginTop: 14,
+    marginBottom: 10,
+  },
+  reviewsSub: { fontSize: 12, color: Theme.colors.slateMuted },
+  writeReviewBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: Theme.colors.mintFresh,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 999,
+  },
+  writeReviewBtnText: { fontSize: 12.5, fontWeight: "800", color: Theme.colors.forestDeep },
+  reviewHintPill: {
+    backgroundColor: Theme.colors.mutedSage,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+  },
+  reviewHintText: { fontSize: 11, fontWeight: "700", color: Theme.colors.forestDeep },
+  reviewStarsRow: { flexDirection: "row", gap: 10, marginBottom: 14 },
   bottomBar: {
     position: "absolute",
     bottom: 0,

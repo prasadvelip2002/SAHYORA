@@ -2000,6 +2000,22 @@ export async function getOwnerReports(timeframe = "90days"): Promise<OwnerReport
   );
 }
 
+export interface OwnerReviewItem {
+  id: string;
+  propertyId: string;
+  propertyName: string;
+  propertySlug: string;
+  customerName: string;
+  rating: number;
+  comment: string;
+  status: string;
+  createdAtUtc: string;
+}
+
+export async function getOwnerReviews(): Promise<OwnerReviewItem[]> {
+  return request<OwnerReviewItem[]>("/owner/reviews", {}, 12000);
+}
+
 export async function importPropertyPreviewMobile(data: {
   googleMapsUrl?: string;
   websiteUrl?: string;
