@@ -1813,6 +1813,30 @@ export async function toggleAdminOrgVerification(
   );
 }
 
+export interface CreateAdminOwnerResponse {
+  userId: string;
+  fullName: string;
+  email: string;
+  organizationId: string;
+  organizationName: string;
+  assignedPropertyName?: string | null;
+}
+
+export async function createAdminOwnerAccount(data: {
+  fullName: string;
+  email: string;
+  password: string;
+  phoneNumber?: string;
+  organizationName?: string;
+  assignPropertyId?: string;
+}): Promise<CreateAdminOwnerResponse> {
+  return request<CreateAdminOwnerResponse>(
+    "/admin/owners",
+    { method: "POST", body: JSON.stringify(data) },
+    15000
+  );
+}
+
 export async function getAdminReviews(): Promise<AdminReviewItem[]> {
   return request<AdminReviewItem[]>("/admin/reviews", {}, 12000);
 }

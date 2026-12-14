@@ -271,7 +271,9 @@ public record UpsertPropertyRequest(
     string? GooglePlaceId = null,
     string? GoogleMapsUri = null,
     bool GoogleAttributionRequired = false,
-    bool PublishImmediately = true
+    bool PublishImmediately = true,
+    string? UnitName = null,
+    decimal? NightlyRate = null
 );
 
 public record ImportPropertyPreviewRequest(

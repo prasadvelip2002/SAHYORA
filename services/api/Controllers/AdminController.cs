@@ -229,6 +229,7 @@ public class AdminController : ControllerBase
     {
         var property = await _db.Properties
             .Include(p => p.Images)
+            .Include(p => p.Units)
             .FirstOrDefaultAsync(p => p.Id == id);
 
         if (property == null) return NotFound(new { message = "Property not found." });
@@ -270,6 +271,13 @@ public class AdminController : ControllerBase
                     DisplayOrder = i + 1
                 });
             }
+        }
+
+        var firstUnit = property.Units.FirstOrDefault(u => u.IsActive) ?? property.Units.FirstOrDefault();
+        if (firstUnit != null)
+        {
+            if (!string.IsNullOrWhiteSpace(req.UnitName)) firstUnit.Name = req.UnitName.Trim();
+            if (req.NightlyRate > 0) firstUnit.BaseNightlyRate = req.NightlyRate;
         }
 
         await _db.SaveChangesAsync();
@@ -505,9 +513,143 @@ public class AdminController : ControllerBase
         if (user == null) return NotFound();
 
         user.Role = req.Role;
+
+        if (req.Role == "OrgMember")
+        {
+            bool hasOrg = await _db.OrganizationMemberships.AnyAsync(m => m.UserId == user.Id);
+            if (!hasOrg)
+            {
+                var cleanSlug = System.Text.RegularExpressions.Regex
+                    .Replace(user.FullName.ToLowerInvariant(), @"[^a-z0-9]+", "-")
+                    .Trim('-');
+                if (string.IsNullOrWhiteSpace(cleanSlug)) cleanSlug = "resort-host";
+                var org = new Organization
+                {
+                    Id = Guid.NewGuid(),
+                    Name = $"{user.FullName}'s Resort Org",
+                    Slug = $"{cleanSlug}-{Random.Shared.Next(100, 999)}",
+                    ContactEmail = user.Email,
+                    ContactPhone = user.PhoneNumber,
+                    IsVerified = true,
+                    CreatedAtUtc = DateTime.UtcNow
+                };
+                await _db.Organizations.AddAsync(org);
+                await _db.OrganizationMemberships.AddAsync(new OrganizationMembership
+                {
+                    Id = Guid.NewGuid(),
+                    OrganizationId = org.Id,
+                    UserId = user.Id,
+                    Role = "Owner",
+                    JoinedAtUtc = DateTime.UtcNow
+                });
+            }
+        }
+
         await _db.SaveChangesAsync();
 
         return Ok(new { message = $"User role updated to {req.Role}." });
+    }
+
+    [HttpPost("owners")]
+    public async Task<ActionResult> CreateResortOwnerAccount([FromBody] AdminCreateOwnerRequest req)
+    {
+        if (string.IsNullOrWhiteSpace(req.FullName) ||
+            string.IsNullOrWhiteSpace(req.Email) ||
+            string.IsNullOrWhiteSpace(req.Password))
+        {
+            return BadRequest(new { message = "Owner full name, email, and password are required." });
+        }
+
+        if (req.Password.Trim().Length < 8)
+        {
+            return BadRequest(new { message = "Password must be at least 8 characters long." });
+        }
+
+        string emailLower = req.Email.Trim().ToLowerInvariant();
+        if (await _db.Users.AnyAsync(u => u.Email == emailLower))
+        {
+            return Conflict(new { message = $"An account with email '{emailLower}' already exists." });
+        }
+
+        string orgName = !string.IsNullOrWhiteSpace(req.OrganizationName)
+            ? req.OrganizationName.Trim()
+            : $"{req.FullName.Trim()} Resorts";
+        string cleanSlug = System.Text.RegularExpressions.Regex
+            .Replace(orgName.ToLowerInvariant(), @"[^a-z0-9]+", "-")
+            .Trim('-');
+        if (string.IsNullOrWhiteSpace(cleanSlug)) cleanSlug = "resort-org";
+
+        var org = new Organization
+        {
+            Id = Guid.NewGuid(),
+            Name = orgName,
+            Slug = $"{cleanSlug}-{Random.Shared.Next(100, 999)}",
+            ContactEmail = emailLower,
+            ContactPhone = req.PhoneNumber?.Trim(),
+            IsVerified = true,
+            CreatedAtUtc = DateTime.UtcNow
+        };
+        await _db.Organizations.AddAsync(org);
+
+        var ownerUser = new User
+        {
+            Id = Guid.NewGuid(),
+            Email = emailLower,
+            PasswordHash = BCrypt.Net.BCrypt.HashPassword(req.Password),
+            FullName = req.FullName.Trim(),
+            PhoneNumber = req.PhoneNumber?.Trim(),
+            Role = "OrgMember",
+            PreferredLanguage = "en",
+            IsActive = true,
+            CreatedAtUtc = DateTime.UtcNow
+        };
+        await _db.Users.AddAsync(ownerUser);
+
+        await _db.OrganizationMemberships.AddAsync(new OrganizationMembership
+        {
+            Id = Guid.NewGuid(),
+            OrganizationId = org.Id,
+            UserId = ownerUser.Id,
+            Role = "Owner",
+            JoinedAtUtc = DateTime.UtcNow
+        });
+
+        string? assignedPropertyName = null;
+        if (req.AssignPropertyId.HasValue && req.AssignPropertyId.Value != Guid.Empty)
+        {
+            var prop = await _db.Properties.FindAsync(req.AssignPropertyId.Value);
+            if (prop != null)
+            {
+                prop.OrganizationId = org.Id;
+                assignedPropertyName = prop.Name;
+            }
+        }
+
+        var adminIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+        Guid.TryParse(adminIdStr, out var adminId);
+        await _db.AuditLogs.AddAsync(new AuditLog
+        {
+            Id = Guid.NewGuid(),
+            UserId = adminId,
+            Action = "CreateResortOwner",
+            EntityName = "Organization",
+            EntityId = org.Id.ToString(),
+            Details = $"Created isolated owner '{ownerUser.Email}' for '{org.Name}'" +
+                      (assignedPropertyName != null ? $" (assigned resort: {assignedPropertyName})" : ""),
+            TimestampUtc = DateTime.UtcNow
+        });
+
+        await _db.SaveChangesAsync();
+
+        return Ok(new
+        {
+            userId = ownerUser.Id,
+            fullName = ownerUser.FullName,
+            email = ownerUser.Email,
+            organizationId = org.Id,
+            organizationName = org.Name,
+            assignedPropertyName
+        });
     }
 
     [HttpGet("organizations")]
@@ -670,4 +812,13 @@ public record AdminCreatePropertyRequest(
     decimal NightlyRate = 3500m,
     int? MaxGuests = 2,
     string? BedConfiguration = null
+);
+
+public record AdminCreateOwnerRequest(
+    string FullName,
+    string Email,
+    string Password,
+    string? PhoneNumber = null,
+    string? OrganizationName = null,
+    Guid? AssignPropertyId = null
 );

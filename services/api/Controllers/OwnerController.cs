@@ -174,6 +174,7 @@ public class OwnerController : ControllerBase
         var orgIds = await GetUserOrgIdsAsync(userId);
         var p = await _db.Properties
             .Include(x => x.Images)
+            .Include(x => x.Units)
             .FirstOrDefaultAsync(x => x.Id == id && orgIds.Contains(x.OrganizationId));
 
         if (p == null) return NotFound(new { message = "Property not found or unauthorized." });
@@ -184,6 +185,7 @@ public class OwnerController : ControllerBase
             .ThenBy(i => i.DisplayOrder)
             .Select(i => i.ImageUrl)
             .ToList();
+        var firstUnit = p.Units.FirstOrDefault(u => u.IsActive) ?? p.Units.FirstOrDefault();
 
         return Ok(new
         {
@@ -207,6 +209,8 @@ public class OwnerController : ControllerBase
             officialWebsiteUrl = p.OfficialWebsiteUrl ?? string.Empty,
             contactPhone = p.ContactPhone ?? string.Empty,
             googleMapsUri = p.GoogleMapsUri ?? string.Empty,
+            unitName = firstUnit?.Name ?? "Deluxe Sanctuary Cottage",
+            nightlyRate = firstUnit?.BaseNightlyRate ?? 3500m,
             status = p.Status,
             isPublished = p.IsPublished
         });
@@ -388,6 +392,7 @@ public class OwnerController : ControllerBase
         var orgIds = await GetUserOrgIdsAsync(userId);
         var property = await _db.Properties
             .Include(p => p.Images)
+            .Include(p => p.Units)
             .FirstOrDefaultAsync(p => p.Id == id && orgIds.Contains(p.OrganizationId));
 
         if (property == null)
@@ -435,6 +440,13 @@ public class OwnerController : ControllerBase
                     DisplayOrder = i + 1
                 });
             }
+        }
+
+        var firstUnit = property.Units.FirstOrDefault(u => u.IsActive) ?? property.Units.FirstOrDefault();
+        if (firstUnit != null)
+        {
+            if (!string.IsNullOrWhiteSpace(req.UnitName)) firstUnit.Name = req.UnitName.Trim();
+            if (req.NightlyRate.HasValue && req.NightlyRate.Value > 0) firstUnit.BaseNightlyRate = req.NightlyRate.Value;
         }
 
         await _db.SaveChangesAsync();

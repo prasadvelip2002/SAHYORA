@@ -196,6 +196,13 @@ export default function AuthScreen() {
                 ? "ಹೊಸ KaravaliGo ಖಾತೆ ರಚಿಸಿ"
                 : "Create KaravaliGo Account"}
           </Text>
+          {mode === "login" && (
+            <Text style={{ fontSize: 12, color: Theme.colors.slateMuted, marginBottom: 12, lineHeight: 17 }}>
+              {isKn
+                ? "ಪ್ರವಾಸಿಗರು, ರೆಸಾರ್ಟ್ ಮಾಲೀಕರು ಮತ್ತು ಸೂಪರ್ ಅಡ್ಮಿನ್‌ಗಾಗಿ ಒಂದೇ ಲಾಗಿನ್ — ನಿಮ್ಮ ಪೋರ್ಟಲ್ ಸ್ವಯಂಚಾಲಿತವಾಗಿ ತೆರೆಯುತ್ತದೆ."
+                : "Unified login for Travelers, Resort Owners, and Super Admin — your portal opens automatically."}
+            </Text>
+          )}
 
           {mode === "register" && (
             <>

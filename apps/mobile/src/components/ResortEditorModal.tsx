@@ -141,6 +141,8 @@ export function ResortEditorModal({
         setLatitude(detail.latitude ? String(detail.latitude) : "");
         setLongitude(detail.longitude ? String(detail.longitude) : "");
         setContactPhone(detail.contactPhone || "");
+        if (detail.unitName) setUnitName(detail.unitName);
+        if (detail.nightlyRate) setNightlyRate(String(detail.nightlyRate));
         setAmenitiesInput((detail.amenities || []).join(", "));
         setIsInstantBookable(Boolean(detail.isInstantBookable));
         setIsFeatured(Boolean(detail.isFeatured));
@@ -315,6 +317,8 @@ export function ResortEditorModal({
           imageUrls: photos,
           contactPhone: contactPhone.trim() || undefined,
           publishImmediately: publishNow,
+          unitName: unitName.trim() || "Deluxe Sanctuary Cottage",
+          nightlyRate: rate,
         };
         if (propertyId) {
           await updateOwnerProperty(propertyId, payload);
@@ -555,31 +559,29 @@ export function ResortEditorModal({
                 style={styles.input}
               />
 
-              {!propertyId && (
-                <View style={styles.twoCol}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.label}>Primary Room / Cottage</Text>
-                    <TextInput
-                      value={unitName}
-                      onChangeText={setUnitName}
-                      placeholder="Deluxe Cottage"
-                      placeholderTextColor={Theme.colors.slateMuted}
-                      style={styles.input}
-                    />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.label}>Nightly Rate (₹)</Text>
-                    <TextInput
-                      value={nightlyRate}
-                      onChangeText={setNightlyRate}
-                      keyboardType="numeric"
-                      placeholder="3500"
-                      placeholderTextColor={Theme.colors.slateMuted}
-                      style={styles.input}
-                    />
-                  </View>
+              <View style={styles.twoCol}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.label}>Primary Room / Cottage</Text>
+                  <TextInput
+                    value={unitName}
+                    onChangeText={setUnitName}
+                    placeholder="Deluxe Cottage"
+                    placeholderTextColor={Theme.colors.slateMuted}
+                    style={styles.input}
+                  />
                 </View>
-              )}
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.label}>Nightly Rate (₹)</Text>
+                  <TextInput
+                    value={nightlyRate}
+                    onChangeText={setNightlyRate}
+                    keyboardType="numeric"
+                    placeholder="3500"
+                    placeholderTextColor={Theme.colors.slateMuted}
+                    style={styles.input}
+                  />
+                </View>
+              </View>
 
               <Text style={styles.label}>Amenities (comma-separated)</Text>
               <TextInput

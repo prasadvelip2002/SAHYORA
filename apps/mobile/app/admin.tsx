@@ -48,7 +48,9 @@ import {
   AdminPropertyItem,
   AdminReviewItem,
   AdminUserItem,
+  CreateAdminOwnerResponse,
   addAdminDestination,
+  createAdminOwnerAccount,
   deleteAdminDestination,
   deleteAdminProperty,
   deleteAdminReview,
@@ -113,6 +115,21 @@ export default function SuperAdminScreen() {
   const [newHubDistrict, setNewHubDistrict] = useState("Uttara Kannada");
   const [newHubDesc, setNewHubDesc] = useState("");
   const [addingHub, setAddingHub] = useState(false);
+
+  // Create Resort Owner Login state
+  const [ownerName, setOwnerName] = useState("");
+  const [ownerOrgName, setOwnerOrgName] = useState("");
+  const [ownerEmail, setOwnerEmail] = useState("");
+  const [ownerPassword, setOwnerPassword] = useState("");
+  const [ownerPhone, setOwnerPhone] = useState("");
+  const [ownerAssignPropId, setOwnerAssignPropId] = useState("");
+  const [creatingOwner, setCreatingOwner] = useState(false);
+  const [createdOwnerCreds, setCreatedOwnerCreds] = useState<{
+    email: string;
+    password: string;
+    orgName: string;
+    assignedPropertyName?: string | null;
+  } | null>(null);
 
   const loadAll = useCallback(async () => {
     if (!isAdmin) {
@@ -488,7 +505,7 @@ export default function SuperAdminScreen() {
                 { key: "properties", label: `Resorts (${properties.length})`, icon: Building2 },
                 { key: "destinations", label: `Hubs (${destinations.length})`, icon: MapPin },
                 { key: "bookings", label: `Bookings (${bookings.length})`, icon: CalendarCheck },
-                { key: "organizations", label: `Host Orgs (${orgs.length})`, icon: ShieldCheck },
+                { key: "organizations", label: `Owners & Orgs (${orgs.length})`, icon: ShieldCheck },
                 { key: "users", label: `Users (${users.length})`, icon: Users },
                 { key: "reviews", label: `Reviews (${reviews.length})`, icon: Star },
                 { key: "logs", label: `Audit Logs (${logs.length})`, icon: Activity },
@@ -829,34 +846,215 @@ export default function SuperAdminScreen() {
                   </View>
                 ))}
 
-              {tab === "organizations" &&
-                orgs.map((o) => (
-                  <View key={o.id} style={styles.itemCard}>
-                    <View style={styles.itemTop}>
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.itemTitle}>{o.name}</Text>
-                        <Text style={styles.itemSub}>
-                          {o.contactEmail} · {o.propertiesCount} properties · {o.membersCount} members
-                        </Text>
-                      </View>
-                      <View style={[styles.statusBadge, o.isVerified ? styles.badgeGreen : styles.badgeAmber]}>
-                        <Text style={styles.statusText}>{o.isVerified ? "Verified" : "Unverified"}</Text>
-                      </View>
+              {tab === "organizations" && (
+                <>
+                  <View style={styles.itemCard}>
+                    <Text style={styles.itemTitle}>Create Resort Owner Login Credentials</Text>
+                    <Text style={styles.itemSub}>
+                      Give each resort owner their own isolated login. When they sign in on the same /auth page, their private Resort Owner Portal opens automatically — showing only their resorts, bookings, guest details, payments, and revenue.
+                    </Text>
+
+                    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                      <TextInput
+                        value={ownerName}
+                        onChangeText={setOwnerName}
+                        placeholder="Owner Full Name (e.g. Ramesh Kulkarni)"
+                        placeholderTextColor={Theme.colors.slateMuted}
+                        style={[styles.searchBar, { flex: 1, minWidth: 180 }]}
+                      />
+                      <TextInput
+                        value={ownerOrgName}
+                        onChangeText={setOwnerOrgName}
+                        placeholder="Resort / Host Name (e.g. Kali River Eco Stay)"
+                        placeholderTextColor={Theme.colors.slateMuted}
+                        style={[styles.searchBar, { flex: 1, minWidth: 180 }]}
+                      />
                     </View>
-                    <View style={styles.actionRow}>
+
+                    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                      <TextInput
+                        value={ownerEmail}
+                        onChangeText={setOwnerEmail}
+                        autoCapitalize="none"
+                        keyboardType="email-address"
+                        placeholder="Owner Login Email (e.g. owner@resort.in)"
+                        placeholderTextColor={Theme.colors.slateMuted}
+                        style={[styles.searchBar, { flex: 1, minWidth: 180 }]}
+                      />
+                      <TextInput
+                        value={ownerPhone}
+                        onChangeText={setOwnerPhone}
+                        keyboardType="phone-pad"
+                        placeholder="Phone (Optional)"
+                        placeholderTextColor={Theme.colors.slateMuted}
+                        style={[styles.searchBar, { flex: 1, minWidth: 150 }]}
+                      />
+                    </View>
+
+                    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+                      <TextInput
+                        value={ownerPassword}
+                        onChangeText={setOwnerPassword}
+                        autoCapitalize="none"
+                        placeholder="Login Password (min 8 chars)"
+                        placeholderTextColor={Theme.colors.slateMuted}
+                        style={[styles.searchBar, { flex: 1, minWidth: 180 }]}
+                      />
                       <Pressable
-                        disabled={busyId === o.id}
-                        onPress={() => void runAction(o.id, () => toggleAdminOrgVerification(o.id))}
-                        style={styles.approveBtn}
+                        onPress={() =>
+                          setOwnerPassword(`Owner@${Math.floor(1000 + Math.random() * 9000)}`)
+                        }
+                        style={styles.outlineBtn}
                       >
-                        <ShieldCheck size={13} color={Theme.colors.white} />
-                        <Text style={styles.approveBtnText}>
-                          {o.isVerified ? "Revoke Verification" : "Verify Host Org"}
-                        </Text>
+                        <Text style={styles.outlineBtnText}>Generate Password</Text>
                       </Pressable>
                     </View>
+
+                    {properties.length > 0 && (
+                      <View style={{ gap: 6 }}>
+                        <Text style={[styles.itemSub, { fontWeight: "700" }]}>
+                          Optional: Assign an existing resort to this owner exclusively
+                        </Text>
+                        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+                          <Pressable
+                            onPress={() => setOwnerAssignPropId("")}
+                            style={[styles.outlineBtn, !ownerAssignPropId && styles.featuredActive]}
+                          >
+                            <Text style={styles.outlineBtnText}>Owner adds their own resort</Text>
+                          </Pressable>
+                          {properties.slice(0, 20).map((p) => (
+                            <Pressable
+                              key={p.id}
+                              onPress={() => setOwnerAssignPropId(p.id)}
+                              style={[
+                                styles.outlineBtn,
+                                ownerAssignPropId === p.id && styles.featuredActive,
+                              ]}
+                            >
+                              <Text style={styles.outlineBtnText}>{p.name}</Text>
+                            </Pressable>
+                          ))}
+                        </ScrollView>
+                      </View>
+                    )}
+
+                    <Pressable
+                      disabled={creatingOwner}
+                      onPress={async () => {
+                        if (!ownerName.trim() || !ownerEmail.trim() || ownerPassword.trim().length < 8) {
+                          showAlert(
+                            "Required Fields",
+                            "Enter Owner Name, Email, and a Password (at least 8 characters)."
+                          );
+                          return;
+                        }
+                        setCreatingOwner(true);
+                        try {
+                          const created: CreateAdminOwnerResponse = await createAdminOwnerAccount({
+                            fullName: ownerName.trim(),
+                            email: ownerEmail.trim(),
+                            password: ownerPassword.trim(),
+                            phoneNumber: ownerPhone.trim() || undefined,
+                            organizationName: ownerOrgName.trim() || undefined,
+                            assignPropertyId: ownerAssignPropId || undefined,
+                          });
+                          setCreatedOwnerCreds({
+                            email: created.email,
+                            password: ownerPassword.trim(),
+                            orgName: created.organizationName,
+                            assignedPropertyName: created.assignedPropertyName,
+                          });
+                          setOwnerName("");
+                          setOwnerOrgName("");
+                          setOwnerEmail("");
+                          setOwnerPassword("");
+                          setOwnerPhone("");
+                          setOwnerAssignPropId("");
+                          await loadAll();
+                        } catch (err: any) {
+                          showAlert("Could Not Create Owner", err?.message || "Failed to create resort owner.");
+                        } finally {
+                          setCreatingOwner(false);
+                        }
+                      }}
+                      style={[styles.approveBtn, { alignSelf: "flex-start" }]}
+                    >
+                      <Plus size={13} color={Theme.colors.white} />
+                      <Text style={styles.approveBtnText}>
+                        {creatingOwner ? "Creating Owner..." : "Create Resort Owner Login"}
+                      </Text>
+                    </Pressable>
+
+                    {createdOwnerCreds && (
+                      <View
+                        style={{
+                          marginTop: 6,
+                          padding: 12,
+                          borderRadius: 12,
+                          backgroundColor: "#E5F4EC",
+                          borderWidth: 1,
+                          borderColor: "#A7DFC1",
+                          gap: 4,
+                        }}
+                      >
+                        <Text style={[styles.itemTitle, { color: Theme.colors.forestDeep }]}>
+                          Owner Credentials Created ({createdOwnerCreds.orgName})
+                        </Text>
+                        <Text style={styles.itemSub}>
+                          Login Email: {createdOwnerCreds.email} · Password: {createdOwnerCreds.password}
+                        </Text>
+                        {createdOwnerCreds.assignedPropertyName ? (
+                          <Text style={styles.itemSub}>
+                            Assigned Resort: {createdOwnerCreds.assignedPropertyName}
+                          </Text>
+                        ) : null}
+                        <Pressable
+                          onPress={() => {
+                            const text = `KaravaliGo Resort Owner Login\nEmail: ${createdOwnerCreds.email}\nPassword: ${createdOwnerCreds.password}\nOrganization: ${createdOwnerCreds.orgName}`;
+                            if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+                              void navigator.clipboard.writeText(text);
+                              showAlert("Copied", "Owner login credentials copied to clipboard.");
+                            } else {
+                              showAlert("Owner Credentials", text);
+                            }
+                          }}
+                          style={[styles.outlineBtn, { alignSelf: "flex-start", marginTop: 4 }]}
+                        >
+                          <Text style={styles.outlineBtnText}>Copy Login Credentials</Text>
+                        </Pressable>
+                      </View>
+                    )}
                   </View>
-                ))}
+
+                  {orgs.map((o) => (
+                    <View key={o.id} style={styles.itemCard}>
+                      <View style={styles.itemTop}>
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.itemTitle}>{o.name}</Text>
+                          <Text style={styles.itemSub}>
+                            {o.contactEmail} · {o.propertiesCount} properties · {o.membersCount} members
+                          </Text>
+                        </View>
+                        <View style={[styles.statusBadge, o.isVerified ? styles.badgeGreen : styles.badgeAmber]}>
+                          <Text style={styles.statusText}>{o.isVerified ? "Verified" : "Unverified"}</Text>
+                        </View>
+                      </View>
+                      <View style={styles.actionRow}>
+                        <Pressable
+                          disabled={busyId === o.id}
+                          onPress={() => void runAction(o.id, () => toggleAdminOrgVerification(o.id))}
+                          style={styles.approveBtn}
+                        >
+                          <ShieldCheck size={13} color={Theme.colors.white} />
+                          <Text style={styles.approveBtnText}>
+                            {o.isVerified ? "Revoke Verification" : "Verify Host Org"}
+                          </Text>
+                        </Pressable>
+                      </View>
+                    </View>
+                  ))}
+                </>
+              )}
 
               {tab === "users" &&
                 filteredUsers.map((u) => (
