@@ -473,15 +473,30 @@ export default function SuperAdminScreen() {
           {stats && (
             <View style={styles.statsGrid}>
               <View style={styles.statCard}>
-                <Text style={styles.statLabel}>Total GMV Revenue</Text>
+                <Text style={styles.statLabel}>Total Collected (GMV)</Text>
                 <Text style={styles.statVal}>
                   {formatPrice(Number(stats.platformGrossBookingValue || 0))}
                 </Text>
               </View>
               <View style={styles.statCard}>
-                <Text style={styles.statLabel}>Est. Platform Fee (10%)</Text>
+                <Text style={styles.statLabel}>Platform Money (Your Fee)</Text>
                 <Text style={styles.statVal}>
-                  {formatPrice(Math.round(Number(stats.platformGrossBookingValue || 0) * 0.1))}
+                  {formatPrice(Number(stats.platformFeeRevenue ?? 0))}
+                </Text>
+              </View>
+              <View style={styles.statCard}>
+                <Text style={styles.statLabel}>Resort Owner Payouts</Text>
+                <Text style={styles.statVal}>
+                  {formatPrice(
+                    Number(
+                      stats.resortOwnerPayouts ??
+                        Math.max(
+                          0,
+                          Number(stats.platformGrossBookingValue || 0) -
+                            Number(stats.platformFeeRevenue ?? 0)
+                        )
+                    )
+                  )}
                 </Text>
               </View>
               <View style={styles.statCard}>
@@ -827,7 +842,14 @@ export default function SuperAdminScreen() {
                           Host: {b.organizationName} · Guest: {b.guestName} ({b.guestEmail})
                         </Text>
                         <Text style={styles.priceLine}>
-                          {b.checkInDate} → {b.checkOutDate} · {formatPrice(b.totalAmount)} · Payment:{" "}
+                          {b.checkInDate} → {b.checkOutDate} · Guest Paid: {formatPrice(b.totalAmount)} · Resort Share:{" "}
+                          {formatPrice(
+                            Number(
+                              b.ownerPayoutAmount ??
+                                Math.max(0, Number(b.totalAmount || 0) - Number(b.feesAmount || 0))
+                            )
+                          )}{" "}
+                          · Platform Fee: {formatPrice(Number(b.feesAmount || 0))} · Payment:{" "}
                           {b.paymentStatus || "Pending"}
                         </Text>
                       </View>

@@ -911,7 +911,7 @@ export async function calculateQuote(data: {
     }
 
     const subtotal = baseRate * nights;
-    const feesAmount = Math.round(subtotal * 0.05);
+    const feesAmount = Math.round(subtotal * 0.10);
     const taxAmount = Math.round(subtotal * (baseRate >= 7500 ? 0.18 : 0.12));
     return {
       basePricePerNight: baseRate,
@@ -1142,7 +1142,7 @@ export async function createBooking(data: {
     const diffTime = Math.max(86400000, outDate.getTime() - inDate.getTime());
     const nights = Math.max(1, Math.ceil(diffTime / (1000 * 60 * 60 * 24)));
     const subtotal = baseRate * nights;
-    const feesAmount = Math.round(subtotal * 0.05);
+    const feesAmount = Math.round(subtotal * 0.10);
     const taxAmount = Math.round(subtotal * (baseRate >= 7500 ? 0.18 : 0.12));
     const totalAmount = subtotal + taxAmount + feesAmount;
     const ref = "SAH-" + Math.random().toString(36).substring(2, 8).toUpperCase();
@@ -1697,6 +1697,8 @@ export interface AdminDashboardStats {
   totalBookings: number;
   platformGrossBookingValue: number;
   totalReviews: number;
+  platformFeeRevenue?: number;
+  resortOwnerPayouts?: number;
 }
 
 export interface AdminPropertyItem {
@@ -1725,6 +1727,10 @@ export interface AdminBookingItem {
   status: string;
   paymentStatus?: string | null;
   createdAtUtc: string;
+  baseAmount?: number;
+  taxesAmount?: number;
+  feesAmount?: number;
+  ownerPayoutAmount?: number;
 }
 
 export interface AdminUserItem {

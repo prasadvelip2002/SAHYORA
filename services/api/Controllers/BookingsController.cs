@@ -131,7 +131,7 @@ public class BookingsController : ControllerBase
             return Forbid();
         }
 
-        return Ok(MapToResponseDto(booking));
+        return Ok(MapToResponseDto(booking, maskPlatformFee: isPropertyOwner && !isAdmin && !isCustomer));
     }
 
     [Authorize]
@@ -244,10 +244,11 @@ public class BookingsController : ControllerBase
         }
     }
 
-    private static BookingResponseDto MapToResponseDto(Booking b)
+    private static BookingResponseDto MapToResponseDto(Booking b, bool maskPlatformFee = false)
     {
         var primaryImg = b.Property.Images.FirstOrDefault(i => i.IsPrimary)?.ImageUrl ?? b.Property.Images.FirstOrDefault()?.ImageUrl;
         var firstUnit = b.Items.FirstOrDefault()?.AccommodationUnit;
+        decimal visibleTotal = maskPlatformFee ? (b.BaseAmount + b.TaxesAmount) : b.TotalAmount;
 
         PaymentDto? paymentDto = null;
         if (b.Payment != null)
@@ -255,7 +256,7 @@ public class BookingsController : ControllerBase
             paymentDto = new PaymentDto(
                 b.Payment.PaymentReference,
                 b.Payment.Provider,
-                b.Payment.Amount,
+                maskPlatformFee ? visibleTotal : b.Payment.Amount,
                 b.Payment.Currency,
                 b.Payment.Status,
                 b.Payment.CreatedAtUtc
@@ -280,7 +281,7 @@ public class BookingsController : ControllerBase
             b.SpecialRequests,
             b.BaseAmount,
             b.TaxesAmount,
-            b.TotalAmount,
+            visibleTotal,
             b.Currency,
             b.Status,
             b.BookingType,

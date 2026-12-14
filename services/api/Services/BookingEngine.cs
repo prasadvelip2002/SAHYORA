@@ -85,7 +85,7 @@ public class BookingEngine : IBookingEngine
         }
 
         decimal taxAmount = Math.Round(subtotal * gstRate, 2);
-        decimal feesAmount = 0m; // No hidden fees
+        decimal feesAmount = Math.Round(subtotal * 0.10m, 2); // 10% KaravaliGo platform fee (Super Admin share)
         decimal totalPayable = subtotal + taxAmount + feesAmount;
 
         bool isAvailable = await IsUnitAvailableAsync(unitId, checkIn, checkOut, 1);

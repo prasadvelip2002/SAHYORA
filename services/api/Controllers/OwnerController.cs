@@ -74,7 +74,7 @@ public class OwnerController : ControllerBase
 
         decimal totalRevenue = await bookingsQuery
             .Where(b => b.Status == "Confirmed" || b.Status == "CheckedIn" || b.Status == "Completed")
-            .SumAsync(b => (decimal?)b.TotalAmount) ?? 0m;
+            .SumAsync(b => (decimal?)(b.BaseAmount + b.TaxesAmount)) ?? 0m;
 
         int bookedNightsLast30 = await bookingsQuery
             .Where(b => b.CheckInDate >= today.AddDays(-30) && (b.Status == "Confirmed" || b.Status == "CheckedIn" || b.Status == "Completed"))
@@ -542,6 +542,8 @@ public class OwnerController : ControllerBase
         {
             var primaryImg = b.Property.Images.FirstOrDefault(i => i.IsPrimary)?.ImageUrl ?? b.Property.Images.FirstOrDefault()?.ImageUrl;
             var firstUnit = b.Items.FirstOrDefault()?.AccommodationUnit;
+            // Resort owners see only their resort earnings (Stay + GST); platform fee is strictly excluded.
+            decimal ownerAmount = b.BaseAmount + b.TaxesAmount;
 
             PaymentDto? paymentDto = null;
             if (b.Payment != null)
@@ -549,7 +551,7 @@ public class OwnerController : ControllerBase
                 paymentDto = new PaymentDto(
                     b.Payment.PaymentReference,
                     b.Payment.Provider,
-                    b.Payment.Amount,
+                    ownerAmount,
                     b.Payment.Currency,
                     b.Payment.Status,
                     b.Payment.CreatedAtUtc
@@ -574,7 +576,7 @@ public class OwnerController : ControllerBase
                 b.SpecialRequests,
                 b.BaseAmount,
                 b.TaxesAmount,
-                b.TotalAmount,
+                ownerAmount,
                 b.Currency,
                 b.Status,
                 b.BookingType,
@@ -991,7 +993,7 @@ public class OwnerController : ControllerBase
 
         var confirmedBookings = bookings.Where(b => b.Status == "Confirmed" || b.Status == "CheckedIn" || b.Status == "Completed").ToList();
 
-        decimal totalRevenue = confirmedBookings.Sum(b => b.TotalAmount);
+        decimal totalRevenue = confirmedBookings.Sum(b => b.BaseAmount + b.TaxesAmount);
         int totalBookingsCount = confirmedBookings.Count;
         int totalNightsSold = confirmedBookings.Sum(b => b.TotalNights);
         decimal adr = totalNightsSold > 0 ? Math.Round(totalRevenue / totalNightsSold, 2) : 0m;
@@ -1013,7 +1015,7 @@ public class OwnerController : ControllerBase
         var propertyBreakdown = properties.Select(p =>
         {
             var pBookings = confirmedBookings.Where(b => b.PropertyId == p.Id).ToList();
-            var pRev = pBookings.Sum(b => b.TotalAmount);
+            var pRev = pBookings.Sum(b => b.BaseAmount + b.TaxesAmount);
             var pNights = pBookings.Sum(b => b.TotalNights);
             var pAvailable = Math.Max(1, p.Units.Count * daysBack);
             var pOcc = Math.Round((double)pNights / pAvailable * 100.0, 1);
@@ -1030,7 +1032,7 @@ public class OwnerController : ControllerBase
             var mName = targetMonthDate.ToString("MMM yyyy");
 
             var mBookings = confirmedBookings.Where(b => b.CreatedAtUtc.Year == mYear && b.CreatedAtUtc.Month == mMonth).ToList();
-            monthlyTrend.Add(new MonthlyRevenueDto(mName, mBookings.Sum(b => b.TotalAmount), mBookings.Count));
+            monthlyTrend.Add(new MonthlyRevenueDto(mName, mBookings.Sum(b => b.BaseAmount + b.TaxesAmount), mBookings.Count));
         }
 
         return Ok(new OwnerReportDto(

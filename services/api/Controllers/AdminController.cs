@@ -33,9 +33,11 @@ public class AdminController : ControllerBase
         int totalProperties = await _db.Properties.CountAsync();
         int pendingModeration = await _db.Properties.CountAsync(p => p.Status == "UnderReview");
         int totalBookings = await _db.Bookings.CountAsync();
-        decimal totalGmv = await _db.Bookings
-            .Where(b => b.Status == "Confirmed" || b.Status == "Completed" || b.Status == "CheckedIn")
-            .SumAsync(b => (decimal?)b.TotalAmount) ?? 0m;
+        var paidBookingsQuery = _db.Bookings
+            .Where(b => b.Status == "Confirmed" || b.Status == "Completed" || b.Status == "CheckedIn");
+        decimal totalGmv = await paidBookingsQuery.SumAsync(b => (decimal?)b.TotalAmount) ?? 0m;
+        decimal platformFeeRevenue = await paidBookingsQuery.SumAsync(b => (decimal?)b.FeesAmount) ?? 0m;
+        decimal resortOwnerPayouts = await paidBookingsQuery.SumAsync(b => (decimal?)(b.BaseAmount + b.TaxesAmount)) ?? 0m;
         int totalReviews = await _db.Reviews.CountAsync();
 
         return Ok(new AdminDashboardStatsDto(
@@ -45,7 +47,9 @@ public class AdminController : ControllerBase
             pendingModeration,
             totalBookings,
             totalGmv,
-            totalReviews
+            totalReviews,
+            platformFeeRevenue,
+            resortOwnerPayouts
         ));
     }
 
@@ -713,7 +717,11 @@ public class AdminController : ControllerBase
                 b.TotalAmount,
                 b.Status,
                 b.Payment != null ? b.Payment.Status : null,
-                b.CreatedAtUtc
+                b.CreatedAtUtc,
+                b.BaseAmount,
+                b.TaxesAmount,
+                b.FeesAmount,
+                b.BaseAmount + b.TaxesAmount
             ))
             .ToListAsync();
 

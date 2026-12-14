@@ -396,9 +396,10 @@ export default function ResortOwnerPortalScreen() {
                             </Text>
                             <View style={styles.paymentBox}>
                               <Text style={styles.paymentAmount}>
-                                Earned: {formatPrice(b.totalAmount)}
+                                Your Resort Payout: {formatPrice(b.totalAmount)}
                               </Text>
                               <Text style={styles.paymentMeta}>
+                                Stay {formatPrice(b.baseAmount)} + GST {formatPrice(b.taxesAmount)} ·{" "}
                                 {b.payment
                                   ? `${b.payment.provider} (${b.payment.status}) · Ref: ${b.payment.paymentReference}`
                                   : "Awaiting payment confirmation"}

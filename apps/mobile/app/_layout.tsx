@@ -18,8 +18,6 @@ export const unstable_settings = {
   anchor: "(tabs)",
 };
 
-SplashScreen.preventAutoHideAsync();
-
 export default function RootLayout() {
   const pathname = usePathname();
   const [loaded, error] = useFonts({
@@ -31,10 +29,8 @@ export default function RootLayout() {
   }, [error]);
 
   useEffect(() => {
-    if (loaded) {
-      SplashScreen.hideAsync();
-    }
-  }, [loaded]);
+    SplashScreen.hideAsync().catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (Platform.OS === "web" && typeof document !== "undefined") {
@@ -42,44 +38,42 @@ export default function RootLayout() {
     }
   }, [pathname]);
 
-  if (!loaded) {
-    return null;
-  }
-
   return (
     <SafeAreaProvider>
       <LanguageProvider>
         <AuthProvider>
           <SavedProvider>
             <StatusBar style="light" />
-            <View style={{ flex: 1, backgroundColor: Theme.colors.warmIvory }}>
-              {Platform.OS === "web" && <AppDownloadBanner />}
-              <Stack
-                screenOptions={{
-                  headerStyle: { backgroundColor: Theme.colors.forestDeep },
-                  headerTintColor: Theme.colors.white,
-                  headerTitleStyle: { fontWeight: "700" },
-                  contentStyle: { backgroundColor: Theme.colors.warmIvory },
-                }}
-              >
-                <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-                <Stack.Screen
-                  name="auth"
-                  options={{ presentation: "modal", title: "Sign In · KaravaliGo" }}
-                />
-                <Stack.Screen name="auth-callback" options={{ headerShown: false }} />
-                <Stack.Screen name="stay/[slug]" options={{ title: "Stay Details" }} />
-                <Stack.Screen name="destination/[slug]" options={{ title: "Destination" }} />
-                <Stack.Screen name="activities" options={{ title: "Activities · KaravaliGo" }} />
-                <Stack.Screen name="experiences" options={{ title: "Experiences · KaravaliGo" }} />
-                <Stack.Screen name="booking/[reference]" options={{ title: "Travel Voucher" }} />
-                <Stack.Screen name="enquiries" options={{ title: "My Enquiries" }} />
-                <Stack.Screen name="enquiry/[id]" options={{ title: "Host Conversation" }} />
-                <Stack.Screen name="notifications" options={{ title: "Notifications" }} />
-                <Stack.Screen name="wallet" options={{ title: "Travel Wallet" }} />
-                <Stack.Screen name="admin" options={{ headerShown: false }} />
-                <Stack.Screen name="owner" options={{ headerShown: false }} />
-              </Stack>
+            <View style={{ flex: 1, backgroundColor: "#023D2B" }}>
+              {loaded && Platform.OS === "web" && <AppDownloadBanner />}
+              {loaded && (
+                <Stack
+                  screenOptions={{
+                    headerStyle: { backgroundColor: Theme.colors.forestDeep },
+                    headerTintColor: Theme.colors.white,
+                    headerTitleStyle: { fontWeight: "700" },
+                    contentStyle: { backgroundColor: Theme.colors.warmIvory },
+                  }}
+                >
+                  <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+                  <Stack.Screen
+                    name="auth"
+                    options={{ presentation: "modal", title: "Sign In · KaravaliGo" }}
+                  />
+                  <Stack.Screen name="auth-callback" options={{ headerShown: false }} />
+                  <Stack.Screen name="stay/[slug]" options={{ title: "Stay Details" }} />
+                  <Stack.Screen name="destination/[slug]" options={{ title: "Destination" }} />
+                  <Stack.Screen name="activities" options={{ title: "Activities · KaravaliGo" }} />
+                  <Stack.Screen name="experiences" options={{ title: "Experiences · KaravaliGo" }} />
+                  <Stack.Screen name="booking/[reference]" options={{ title: "Travel Voucher" }} />
+                  <Stack.Screen name="enquiries" options={{ title: "My Enquiries" }} />
+                  <Stack.Screen name="enquiry/[id]" options={{ title: "Host Conversation" }} />
+                  <Stack.Screen name="notifications" options={{ title: "Notifications" }} />
+                  <Stack.Screen name="wallet" options={{ title: "Travel Wallet" }} />
+                  <Stack.Screen name="admin" options={{ headerShown: false }} />
+                  <Stack.Screen name="owner" options={{ headerShown: false }} />
+                </Stack>
+              )}
               <LaunchSplashOverlay />
             </View>
           </SavedProvider>

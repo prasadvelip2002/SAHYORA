@@ -325,7 +325,9 @@ public record AdminDashboardStatsDto(
     int PendingModerationProperties,
     int TotalBookings,
     decimal PlatformGrossBookingValue,
-    int TotalReviews
+    int TotalReviews,
+    decimal PlatformFeeRevenue = 0m,
+    decimal ResortOwnerPayouts = 0m
 );
 
 public record ModerationRequest(string Status, string? Reason); // "Approved", "Suspended", "UnderReview"
@@ -406,6 +408,10 @@ public record AdminBookingDto(
     decimal TotalAmount,
     string Status,
     string? PaymentStatus,
-    DateTime CreatedAtUtc
+    DateTime CreatedAtUtc,
+    decimal BaseAmount = 0m,
+    decimal TaxesAmount = 0m,
+    decimal FeesAmount = 0m,
+    decimal OwnerPayoutAmount = 0m
 );
 public record AdminReviewDto(Guid Id, string PropertyName, string CustomerName, int Rating, string Comment, string Status, DateTime CreatedAtUtc);
