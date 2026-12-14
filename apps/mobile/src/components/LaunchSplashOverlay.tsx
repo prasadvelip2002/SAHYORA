@@ -74,14 +74,15 @@ export function LaunchSplashOverlay() {
               source={SPLASH_IMAGE}
               style={[
                 styles.backdropFull,
-                Platform.OS === "web"
-                  ? ({ filter: "blur(28px)", transform: "scale(1.08)" } as any)
-                  : { transform: [{ scale: 1.08 }] },
+                { width, height, transform: [{ scale: 1.08 }] },
               ]}
               resizeMode="cover"
-              blurRadius={Platform.OS === "web" ? 0 : 18}
+              blurRadius={28}
             />
-            <View style={styles.backdropShade} pointerEvents="none" />
+            <View
+              style={[styles.backdropShade, { width, height }]}
+              pointerEvents="none"
+            />
           </>
         )}
 
@@ -127,17 +128,13 @@ const styles = StyleSheet.create({
     position: "absolute",
     top: 0,
     left: 0,
-    width: "100%",
-    height: "100%",
-    opacity: 0.24,
+    opacity: 0.55,
   },
   backdropShade: {
     position: "absolute",
     top: 0,
     left: 0,
-    width: "100%",
-    height: "100%",
-    backgroundColor: "rgba(2, 42, 29, 0.56)",
+    backgroundColor: "rgba(2, 42, 29, 0.38)",
   },
   portraitFull: {
     width: "100%",
@@ -149,9 +146,9 @@ const styles = StyleSheet.create({
     maxWidth: "92%",
     overflow: "hidden",
     shadowColor: "#000000",
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.52,
-    shadowRadius: 34,
+    shadowOffset: { width: 0, height: 14 },
+    shadowOpacity: 0.55,
+    shadowRadius: 36,
     elevation: 18,
   },
   centeredPortrait: {
