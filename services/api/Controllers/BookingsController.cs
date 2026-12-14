@@ -96,7 +96,7 @@ public class BookingsController : ControllerBase
             .OrderByDescending(b => b.CreatedAtUtc)
             .ToListAsync();
 
-        var dtos = bookings.Select(MapToResponseDto).ToList();
+        var dtos = bookings.Select(b => MapToResponseDto(b)).ToList();
         return Ok(dtos);
     }
 
