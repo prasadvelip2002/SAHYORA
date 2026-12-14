@@ -506,6 +506,38 @@ public class AdminController : ControllerBase
         return Ok(users);
     }
 
+    private async Task<Organization> CreateIsolatedOrgForUserAsync(User user, string? orgNameOverride = null)
+    {
+        var orgName = !string.IsNullOrWhiteSpace(orgNameOverride)
+            ? orgNameOverride.Trim()
+            : $"{user.FullName}'s Resort Org";
+        var cleanSlug = System.Text.RegularExpressions.Regex
+            .Replace(orgName.ToLowerInvariant(), @"[^a-z0-9]+", "-")
+            .Trim('-');
+        if (string.IsNullOrWhiteSpace(cleanSlug)) cleanSlug = "resort-org";
+
+        var org = new Organization
+        {
+            Id = Guid.NewGuid(),
+            Name = orgName,
+            Slug = $"{cleanSlug}-{Random.Shared.Next(100, 999)}",
+            ContactEmail = user.Email,
+            ContactPhone = user.PhoneNumber ?? string.Empty,
+            IsVerified = true,
+            CreatedAtUtc = DateTime.UtcNow
+        };
+        await _db.Organizations.AddAsync(org);
+        await _db.OrganizationMemberships.AddAsync(new OrganizationMembership
+        {
+            Id = Guid.NewGuid(),
+            OrganizationId = org.Id,
+            UserId = user.Id,
+            Role = "Owner",
+            CreatedAtUtc = DateTime.UtcNow
+        });
+        return org;
+    }
+
     [HttpPut("users/{id}/role")]
     public async Task<ActionResult> UpdateUserRole(Guid id, [FromBody] UpdateUserRoleRequest req)
     {
@@ -519,29 +551,7 @@ public class AdminController : ControllerBase
             bool hasOrg = await _db.OrganizationMemberships.AnyAsync(m => m.UserId == user.Id);
             if (!hasOrg)
             {
-                var cleanSlug = System.Text.RegularExpressions.Regex
-                    .Replace(user.FullName.ToLowerInvariant(), @"[^a-z0-9]+", "-")
-                    .Trim('-');
-                if (string.IsNullOrWhiteSpace(cleanSlug)) cleanSlug = "resort-host";
-                var org = new Organization
-                {
-                    Id = Guid.NewGuid(),
-                    Name = $"{user.FullName}'s Resort Org",
-                    Slug = $"{cleanSlug}-{Random.Shared.Next(100, 999)}",
-                    ContactEmail = user.Email,
-                    ContactPhone = user.PhoneNumber,
-                    IsVerified = true,
-                    CreatedAtUtc = DateTime.UtcNow
-                };
-                await _db.Organizations.AddAsync(org);
-                await _db.OrganizationMemberships.AddAsync(new OrganizationMembership
-                {
-                    Id = Guid.NewGuid(),
-                    OrganizationId = org.Id,
-                    UserId = user.Id,
-                    Role = "Owner",
-                    JoinedAtUtc = DateTime.UtcNow
-                });
+                await CreateIsolatedOrgForUserAsync(user);
             }
         }
 
@@ -571,26 +581,6 @@ public class AdminController : ControllerBase
             return Conflict(new { message = $"An account with email '{emailLower}' already exists." });
         }
 
-        string orgName = !string.IsNullOrWhiteSpace(req.OrganizationName)
-            ? req.OrganizationName.Trim()
-            : $"{req.FullName.Trim()} Resorts";
-        string cleanSlug = System.Text.RegularExpressions.Regex
-            .Replace(orgName.ToLowerInvariant(), @"[^a-z0-9]+", "-")
-            .Trim('-');
-        if (string.IsNullOrWhiteSpace(cleanSlug)) cleanSlug = "resort-org";
-
-        var org = new Organization
-        {
-            Id = Guid.NewGuid(),
-            Name = orgName,
-            Slug = $"{cleanSlug}-{Random.Shared.Next(100, 999)}",
-            ContactEmail = emailLower,
-            ContactPhone = req.PhoneNumber?.Trim(),
-            IsVerified = true,
-            CreatedAtUtc = DateTime.UtcNow
-        };
-        await _db.Organizations.AddAsync(org);
-
         var ownerUser = new User
         {
             Id = Guid.NewGuid(),
@@ -605,14 +595,12 @@ public class AdminController : ControllerBase
         };
         await _db.Users.AddAsync(ownerUser);
 
-        await _db.OrganizationMemberships.AddAsync(new OrganizationMembership
-        {
-            Id = Guid.NewGuid(),
-            OrganizationId = org.Id,
-            UserId = ownerUser.Id,
-            Role = "Owner",
-            JoinedAtUtc = DateTime.UtcNow
-        });
+        var org = await CreateIsolatedOrgForUserAsync(
+            ownerUser,
+            !string.IsNullOrWhiteSpace(req.OrganizationName)
+                ? req.OrganizationName
+                : $"{ownerUser.FullName} Resorts"
+        );
 
         string? assignedPropertyName = null;
         if (req.AssignPropertyId.HasValue && req.AssignPropertyId.Value != Guid.Empty)
