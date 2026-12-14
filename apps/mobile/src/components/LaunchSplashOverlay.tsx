@@ -6,6 +6,7 @@ import {
   Pressable,
   StyleSheet,
   useWindowDimensions,
+  View,
 } from "react-native";
 import { usePathname } from "expo-router";
 import { useAuth } from "../context/AuthContext";
@@ -68,19 +69,37 @@ export function LaunchSplashOverlay() {
     >
       <Pressable onPress={dismiss} style={styles.touchFill}>
         {!isPortrait && (
-          <Image
-            source={SPLASH_IMAGE}
-            style={[StyleSheet.absoluteFill, styles.backdropBlur]}
-            resizeMode="cover"
-            blurRadius={Platform.OS === "web" ? 18 : 12}
-          />
+          <>
+            <Image
+              source={SPLASH_IMAGE}
+              style={[
+                styles.backdropFull,
+                Platform.OS === "web"
+                  ? ({ filter: "blur(28px)", transform: "scale(1.08)" } as any)
+                  : { transform: [{ scale: 1.08 }] },
+              ]}
+              resizeMode="cover"
+              blurRadius={Platform.OS === "web" ? 0 : 18}
+            />
+            <View style={styles.backdropShade} pointerEvents="none" />
+          </>
         )}
 
-        <Image
-          source={SPLASH_IMAGE}
-          style={isPortrait ? StyleSheet.absoluteFill : styles.centeredPortrait}
-          resizeMode={isPortrait ? "cover" : "contain"}
-        />
+        {isPortrait ? (
+          <Image
+            source={SPLASH_IMAGE}
+            style={styles.portraitFull}
+            resizeMode="cover"
+          />
+        ) : (
+          <View style={styles.cardShadowFrame}>
+            <Image
+              source={SPLASH_IMAGE}
+              style={styles.centeredPortrait}
+              resizeMode="cover"
+            />
+          </View>
+        )}
       </Pressable>
     </Animated.View>
   );
@@ -95,18 +114,48 @@ const styles = StyleSheet.create({
     left: 0,
     zIndex: 9999,
     backgroundColor: "#023D2B",
+    overflow: "hidden",
   },
   touchFill: {
     flex: 1,
+    width: "100%",
+    height: "100%",
     alignItems: "center",
     justifyContent: "center",
   },
-  backdropBlur: {
-    opacity: 0.38,
+  backdropFull: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    width: "100%",
+    height: "100%",
+    opacity: 0.24,
+  },
+  backdropShade: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    width: "100%",
+    height: "100%",
+    backgroundColor: "rgba(2, 42, 29, 0.56)",
+  },
+  portraitFull: {
+    width: "100%",
+    height: "100%",
+  },
+  cardShadowFrame: {
+    height: "100%",
+    aspectRatio: 9 / 16,
+    maxWidth: "92%",
+    overflow: "hidden",
+    shadowColor: "#000000",
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.52,
+    shadowRadius: 34,
+    elevation: 18,
   },
   centeredPortrait: {
     width: "100%",
     height: "100%",
-    maxWidth: 460,
   },
 });
