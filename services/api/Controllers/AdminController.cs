@@ -560,6 +560,22 @@ public class AdminController : ControllerBase
         return Ok(new { message = $"User role updated to {req.Role}." });
     }
 
+    [HttpPut("users/{id:guid}/reset-password")]
+    public async Task<ActionResult> ResetUserPassword(Guid id, [FromBody] AdminResetUserPasswordRequest req)
+    {
+        if (string.IsNullOrWhiteSpace(req.NewPassword) || req.NewPassword.Trim().Length < 8)
+            return BadRequest(new { message = "New password must be at least 8 characters long." });
+
+        var user = await _db.Users.FindAsync(id);
+        if (user == null) return NotFound(new { message = "User not found." });
+
+        user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(req.NewPassword);
+        user.UpdatedAtUtc = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+
+        return Ok(new { message = $"Password updated for {user.Email}." });
+    }
+
     [HttpPost("owners")]
     public async Task<ActionResult> CreateResortOwnerAccount([FromBody] AdminCreateOwnerRequest req)
     {
@@ -810,3 +826,5 @@ public record AdminCreateOwnerRequest(
     string? OrganizationName = null,
     Guid? AssignPropertyId = null
 );
+
+public record AdminResetUserPasswordRequest(string NewPassword);

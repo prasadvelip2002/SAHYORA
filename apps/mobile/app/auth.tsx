@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -12,11 +13,12 @@ import {
 } from "react-native";
 import { useRouter } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
-import { Check, Eye, EyeOff, Leaf } from "lucide-react-native";
+import { Check, Eye, EyeOff, Leaf, X } from "lucide-react-native";
 import Svg, { Path } from "react-native-svg";
 import { Theme } from "../src/constants/theme";
 import { useAuth } from "../src/context/AuthContext";
 import { useLanguage } from "../src/context/LanguageContext";
+import { forgotPasswordApi, resetPasswordApi } from "../src/lib/api";
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -49,12 +51,21 @@ export default function AuthScreen() {
   const { language, t } = useLanguage();
 
   const [mode, setMode] = useState<"login" | "register">("login");
-  const [accountRole, setAccountRole] = useState<"Customer" | "OrgMember">("Customer");
   const [fullName, setFullName] = useState("");
   const [phoneNumber, setPhoneNumber] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+
+  // Forgot Password modal state
+  const [forgotOpen, setForgotOpen] = useState(false);
+  const [resetEmail, setResetEmail] = useState("");
+  const [resetCode, setResetCode] = useState("");
+  const [resetNewPass, setResetNewPass] = useState("");
+  const [showResetPass, setShowResetPass] = useState(false);
+  const [resetCodeSent, setResetCodeSent] = useState(false);
+  const [resetBusy, setResetBusy] = useState(false);
+  const [resetStatus, setResetStatus] = useState<{ ok: boolean; text: string } | null>(null);
 
   const [submitting, setSubmitting] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
@@ -140,7 +151,7 @@ export default function AuthScreen() {
           password,
           fullName: fullName.trim(),
           phoneNumber: phoneNumber.trim() || undefined,
-          role: accountRole,
+          role: "Customer",
           preferredLanguage: language,
         });
       }
@@ -206,60 +217,6 @@ export default function AuthScreen() {
 
           {mode === "register" && (
             <>
-              <Text style={styles.label}>
-                {isKn ? "ಖಾತೆ ಪ್ರಕಾರ *" : "Account Type *"}
-              </Text>
-              <View style={{ flexDirection: "row", gap: 8, marginBottom: 12 }}>
-                <Pressable
-                  onPress={() => setAccountRole("Customer")}
-                  style={{
-                    flex: 1,
-                    paddingVertical: 10,
-                    borderRadius: 12,
-                    borderWidth: 1,
-                    borderColor:
-                      accountRole === "Customer" ? Theme.colors.forestDeep : Theme.colors.sageBorder,
-                    backgroundColor:
-                      accountRole === "Customer" ? Theme.colors.forestDeep : Theme.colors.white,
-                    alignItems: "center",
-                  }}
-                >
-                  <Text
-                    style={{
-                      fontSize: 12.5,
-                      fontWeight: "700",
-                      color: accountRole === "Customer" ? Theme.colors.white : Theme.colors.charcoal,
-                    }}
-                  >
-                    {isKn ? "ಪ್ರವಾಸಿಗ (Traveler)" : "Traveler"}
-                  </Text>
-                </Pressable>
-                <Pressable
-                  onPress={() => setAccountRole("OrgMember")}
-                  style={{
-                    flex: 1,
-                    paddingVertical: 10,
-                    borderRadius: 12,
-                    borderWidth: 1,
-                    borderColor:
-                      accountRole === "OrgMember" ? Theme.colors.forestDeep : Theme.colors.sageBorder,
-                    backgroundColor:
-                      accountRole === "OrgMember" ? Theme.colors.forestDeep : Theme.colors.white,
-                    alignItems: "center",
-                  }}
-                >
-                  <Text
-                    style={{
-                      fontSize: 12.5,
-                      fontWeight: "700",
-                      color: accountRole === "OrgMember" ? Theme.colors.white : Theme.colors.charcoal,
-                    }}
-                  >
-                    {isKn ? "ರೆಸಾರ್ಟ್ ಮಾಲೀಕ (Owner)" : "Resort Owner"}
-                  </Text>
-                </Pressable>
-              </View>
-
               <Text style={styles.label}>{isKn ? "ಪೂರ್ಣ ಹೆಸರು *" : "Full Name *"}</Text>
               <TextInput
                 value={fullName}
@@ -399,6 +356,24 @@ export default function AuthScreen() {
             </View>
           )}
 
+          {mode === "login" && (
+            <Pressable
+              onPress={() => {
+                setResetEmail(email.trim());
+                setResetCode("");
+                setResetNewPass("");
+                setResetCodeSent(false);
+                setResetStatus(null);
+                setForgotOpen(true);
+              }}
+              style={styles.forgotRow}
+            >
+              <Text style={styles.forgotLink}>
+                {isKn ? "ಪಾಸ್‌ವರ್ಡ್ ಮರೆತಿದ್ದೀರಾ?" : "Forgot Password?"}
+              </Text>
+            </Pressable>
+          )}
+
           <Text style={styles.termsText}>
             {isKn
               ? "ಮುಂದುವರಿಯುವ ಮೂಲಕ, ನೀವು KaravaliGo ನಿಯಮಗಳು ಮತ್ತು ಗೌಪ್ಯತಾ ನೀತಿಯನ್ನು ಒಪ್ಪುತ್ತೀರಿ."
@@ -489,6 +464,12 @@ export default function AuthScreen() {
               </View>
             )}
           </Pressable>
+
+          <Text style={styles.partnerNote}>
+            {isKn
+              ? "ರೆಸಾರ್ಟ್ ಮಾಲೀಕರೇ? ವಂಚನೆ ತಡೆಯಲು ಮಾಲೀಕರ ಖಾತೆಗಳನ್ನು ಪರಿಶೀಲನೆಯ ನಂತರ KaravaliGo ಅಡ್ಮಿನ್ ನೀಡುತ್ತಾರೆ."
+              : "Resort Owner? To prevent fake listings, owner logins are issued by KaravaliGo Admin after property verification."}
+          </Text>
         </View>
 
         <Pressable
@@ -500,6 +481,154 @@ export default function AuthScreen() {
           </Text>
         </Pressable>
       </ScrollView>
+
+      {/* Forgot Password Modal */}
+      <Modal
+        visible={forgotOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setForgotOpen(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>
+                {isKn ? "ಪಾಸ್‌ವರ್ಡ್ ಮರುಹೊಂದಿಸಿ" : "Reset Your Password"}
+              </Text>
+              <Pressable onPress={() => setForgotOpen(false)} style={styles.modalCloseBtn}>
+                <X size={18} color={Theme.colors.forestDeep} />
+              </Pressable>
+            </View>
+            <Text style={styles.modalSub}>
+              {isKn
+                ? "ನಿಮ್ಮ ನೋಂದಾಯಿತ ಇಮೇಲ್ ನಮೂದಿಸಿ, 6-ಅಂಕಿಯ ಪರಿಶೀಲನಾ ಕೋಡ್ ಪಡೆಯಿರಿ."
+                : "Enter your registered email to request a 6-digit verification code (also logged in Super Admin if email SMTP is not set up)."}
+            </Text>
+
+            <Text style={styles.label}>{isKn ? "ಇಮೇಲ್ *" : "Registered Email *"}</Text>
+            <TextInput
+              value={resetEmail}
+              onChangeText={setResetEmail}
+              placeholder="you@example.com"
+              autoCapitalize="none"
+              keyboardType="email-address"
+              placeholderTextColor={Theme.colors.slateMuted}
+              style={styles.input}
+            />
+
+            {!resetCodeSent ? (
+              <Pressable
+                disabled={resetBusy}
+                onPress={async () => {
+                  if (!resetEmail.trim()) {
+                    setResetStatus({ ok: false, text: "Please enter your email address." });
+                    return;
+                  }
+                  setResetBusy(true);
+                  setResetStatus(null);
+                  try {
+                    const res = await forgotPasswordApi(resetEmail);
+                    setResetCodeSent(true);
+                    setResetStatus({ ok: true, text: res.message });
+                  } catch (err: any) {
+                    setResetStatus({ ok: false, text: err?.message || "Could not send reset code." });
+                  } finally {
+                    setResetBusy(false);
+                  }
+                }}
+                style={[styles.loginBtn, { marginTop: 14 }, resetBusy && { opacity: 0.7 }]}
+              >
+                <Text style={styles.loginBtnText}>
+                  {resetBusy ? "Sending..." : "Send Verification Code"}
+                </Text>
+              </Pressable>
+            ) : (
+              <>
+                <Text style={styles.label}>6-Digit Verification Code *</Text>
+                <TextInput
+                  value={resetCode}
+                  onChangeText={setResetCode}
+                  placeholder="Enter 6-digit code"
+                  keyboardType="number-pad"
+                  maxLength={6}
+                  placeholderTextColor={Theme.colors.slateMuted}
+                  style={styles.input}
+                />
+
+                <Text style={styles.label}>New Strong Password *</Text>
+                <View style={styles.passwordWrap}>
+                  <TextInput
+                    value={resetNewPass}
+                    onChangeText={setResetNewPass}
+                    placeholder="8+ chars (A-z, 0-9, !@#)"
+                    secureTextEntry={!showResetPass}
+                    autoCapitalize="none"
+                    placeholderTextColor={Theme.colors.slateMuted}
+                    style={styles.passwordInput}
+                  />
+                  <Pressable onPress={() => setShowResetPass((v) => !v)} style={styles.eyeBtn}>
+                    {showResetPass ? (
+                      <Eye size={18} color={Theme.colors.slateMuted} />
+                    ) : (
+                      <EyeOff size={18} color={Theme.colors.slateMuted} />
+                    )}
+                  </Pressable>
+                </View>
+
+                <Pressable
+                  disabled={resetBusy}
+                  onPress={async () => {
+                    if (!resetCode.trim() || !resetNewPass) {
+                      setResetStatus({ ok: false, text: "Enter the verification code and a new strong password." });
+                      return;
+                    }
+                    setResetBusy(true);
+                    setResetStatus(null);
+                    try {
+                      const res = await resetPasswordApi({
+                        email: resetEmail,
+                        code: resetCode,
+                        newPassword: resetNewPass,
+                      });
+                      setEmail(resetEmail.trim());
+                      setPassword("");
+                      setResetStatus({ ok: true, text: res.message });
+                      setTimeout(() => setForgotOpen(false), 1200);
+                    } catch (err: any) {
+                      setResetStatus({ ok: false, text: err?.message || "Could not reset password." });
+                    } finally {
+                      setResetBusy(false);
+                    }
+                  }}
+                  style={[styles.loginBtn, { marginTop: 14 }, resetBusy && { opacity: 0.7 }]}
+                >
+                  <Text style={styles.loginBtnText}>
+                    {resetBusy ? "Updating..." : "Update Password"}
+                  </Text>
+                </Pressable>
+              </>
+            )}
+
+            {resetStatus && (
+              <View
+                style={[
+                  styles.errorBox,
+                  resetStatus.ok && { backgroundColor: "#E5F4EC", borderColor: "#A7DFC1" },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.errorText,
+                    resetStatus.ok && { color: Theme.colors.forestDeep },
+                  ]}
+                >
+                  {resetStatus.text}
+                </Text>
+              </View>
+            )}
+          </View>
+        </View>
+      </Modal>
     </KeyboardAvoidingView>
   );
 }
@@ -771,6 +900,62 @@ const styles = StyleSheet.create({
   guestBtnText: {
     fontSize: 13,
     fontWeight: "700",
+    color: Theme.colors.slateMuted,
+  },
+  forgotRow: {
+    alignSelf: "flex-end",
+    marginTop: 8,
+    paddingVertical: 2,
+  },
+  forgotLink: {
+    fontSize: 12.5,
+    fontWeight: "700",
+    color: Theme.colors.forestDeep,
+    textDecorationLine: "underline",
+  },
+  partnerNote: {
+    marginTop: 14,
+    fontSize: 11.5,
+    lineHeight: 16,
+    color: Theme.colors.slateMuted,
+    textAlign: "center",
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(10, 27, 20, 0.55)",
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 18,
+  },
+  modalCard: {
+    width: "100%",
+    maxWidth: 420,
+    backgroundColor: Theme.colors.white,
+    borderRadius: Theme.radius.lg,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: Theme.colors.sageBorder,
+  },
+  modalHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 6,
+  },
+  modalTitle: {
+    fontFamily: Theme.fonts.serif,
+    fontSize: 18,
+    fontWeight: "700",
+    color: Theme.colors.forestDeep,
+  },
+  modalCloseBtn: {
+    padding: 6,
+    borderRadius: 999,
+    backgroundColor: Theme.colors.mutedSage,
+  },
+  modalSub: {
+    fontSize: 12,
+    lineHeight: 17,
     color: Theme.colors.slateMuted,
   },
 });

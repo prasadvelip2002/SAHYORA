@@ -302,7 +302,9 @@ public class OwnerController : ControllerBase
         var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
         if (!Guid.TryParse(userIdStr, out var userId)) return Unauthorized();
 
-        var membership = await _db.OrganizationMemberships.FirstOrDefaultAsync(m => m.UserId == userId);
+        var membership = await _db.OrganizationMemberships
+            .Include(m => m.Organization)
+            .FirstOrDefaultAsync(m => m.UserId == userId);
         if (membership == null)
         {
             return BadRequest(new { message = "You do not belong to an accommodation organization." });
@@ -324,26 +326,27 @@ public class OwnerController : ControllerBase
         string baseSlug = req.Name.ToLowerInvariant().Replace(" ", "-").Replace("'", "").Replace("\"", "");
         string slug = $"{baseSlug}-{Random.Shared.Next(100, 999)}";
 
-        var property = new Property
-        {
-            Id = Guid.NewGuid(),
-            OrganizationId = membership.OrganizationId,
-            DestinationId = destination.Id,
-            CategoryId = category.Id,
-            Name = req.Name.Trim(),
-            Slug = slug,
-            Tagline = req.Tagline?.Trim(),
-            Description = req.Description.Trim(),
-            AddressLine = req.AddressLine.Trim(),
-            Latitude = req.Latitude != 0 ? req.Latitude : destination.Latitude,
-            Longitude = req.Longitude != 0 ? req.Longitude : destination.Longitude,
-            CheckInTime = req.CheckInTime ?? "13:00",
-            CheckOutTime = req.CheckOutTime ?? "11:00",
-            HouseRules = req.HouseRules ?? "Respect nature, quiet hours after 10 PM.",
-            CancellationPolicy = req.CancellationPolicy ?? "Free cancellation up to 48 hours before check-in.",
-            IsInstantBookable = req.IsInstantBookable,
-            Status = req.PublishImmediately ? "Approved" : "Draft",
-            IsPublished = req.PublishImmediately,
+            bool canPublishDirect = req.PublishImmediately && membership.Organization.IsVerified;
+            var property = new Property
+            {
+                Id = Guid.NewGuid(),
+                OrganizationId = membership.OrganizationId,
+                DestinationId = destination.Id,
+                CategoryId = category.Id,
+                Name = req.Name.Trim(),
+                Slug = slug,
+                Tagline = req.Tagline?.Trim(),
+                Description = req.Description.Trim(),
+                AddressLine = req.AddressLine.Trim(),
+                Latitude = req.Latitude != 0 ? req.Latitude : destination.Latitude,
+                Longitude = req.Longitude != 0 ? req.Longitude : destination.Longitude,
+                CheckInTime = req.CheckInTime ?? "13:00",
+                CheckOutTime = req.CheckOutTime ?? "11:00",
+                HouseRules = req.HouseRules ?? "Respect nature, quiet hours after 10 PM.",
+                CancellationPolicy = req.CancellationPolicy ?? "Free cancellation up to 48 hours before check-in.",
+                IsInstantBookable = req.IsInstantBookable,
+                Status = canPublishDirect ? "Approved" : (req.PublishImmediately ? "UnderReview" : "Draft"),
+                IsPublished = canPublishDirect,
             AmenitiesJson = JsonSerializer.Serialize(req.Amenities ?? new List<string>()),
             OfficialWebsiteUrl = string.IsNullOrWhiteSpace(req.OfficialWebsiteUrl) ? null : req.OfficialWebsiteUrl.Trim(),
             ContactPhone = string.IsNullOrWhiteSpace(req.ContactPhone) ? null : req.ContactPhone.Trim(),

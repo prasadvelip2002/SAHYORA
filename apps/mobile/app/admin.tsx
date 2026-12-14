@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
+  Modal,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -30,6 +31,7 @@ import {
   Star,
   Trash2,
   Users,
+  X,
   XCircle,
 } from "lucide-react-native";
 import { Theme } from "../src/constants/theme";
@@ -65,6 +67,7 @@ import {
   getDestinations,
   moderateAdminProperty,
   moderateAdminReview,
+  resetAdminUserPassword,
   toggleAdminOrgVerification,
   toggleAdminPropertyFeatured,
   updateAdminBookingStatus,
@@ -130,6 +133,9 @@ export default function SuperAdminScreen() {
     orgName: string;
     assignedPropertyName?: string | null;
   } | null>(null);
+  const [resetUserTarget, setResetUserTarget] = useState<AdminUserItem | null>(null);
+  const [resetUserNewPass, setResetUserNewPass] = useState("");
+  const [resettingUserPass, setResettingUserPass] = useState(false);
 
   const loadAll = useCallback(async () => {
     if (!isAdmin) {
@@ -1081,6 +1087,16 @@ export default function SuperAdminScreen() {
                           <Text style={styles.outlineBtnText}>{role}</Text>
                         </Pressable>
                       ))}
+                      <Pressable
+                        onPress={() => {
+                          setResetUserTarget(u);
+                          setResetUserNewPass("");
+                        }}
+                        style={styles.outlineBtn}
+                      >
+                        <Lock size={12} color={Theme.colors.forestDeep} />
+                        <Text style={styles.outlineBtnText}>Reset Password</Text>
+                      </Pressable>
                     </View>
                   </View>
                 ))}
@@ -1127,6 +1143,68 @@ export default function SuperAdminScreen() {
         onClose={() => setEditorOpen(false)}
         onSaved={loadAll}
       />
+
+      <Modal
+        visible={Boolean(resetUserTarget)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setResetUserTarget(null)}
+      >
+        <View
+          style={{
+            flex: 1,
+            backgroundColor: "rgba(10, 27, 20, 0.55)",
+            justifyContent: "center",
+            alignItems: "center",
+            padding: 18,
+          }}
+        >
+          <View style={[styles.itemCard, { width: "100%", maxWidth: 400, gap: 10 }]}>
+            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+              <Text style={styles.itemTitle}>Reset Password</Text>
+              <Pressable onPress={() => setResetUserTarget(null)}>
+                <X size={18} color={Theme.colors.forestDeep} />
+              </Pressable>
+            </View>
+            <Text style={styles.itemSub}>
+              Set a new password (min 8 chars) for {resetUserTarget?.fullName} ({resetUserTarget?.email})
+            </Text>
+            <TextInput
+              value={resetUserNewPass}
+              onChangeText={setResetUserNewPass}
+              autoCapitalize="none"
+              placeholder="New Password (e.g. Owner@2026)"
+              placeholderTextColor={Theme.colors.slateMuted}
+              style={styles.searchBar}
+            />
+            <Pressable
+              disabled={resettingUserPass}
+              onPress={async () => {
+                if (!resetUserTarget || resetUserNewPass.trim().length < 8) {
+                  showAlert("Invalid Password", "Enter at least 8 characters.");
+                  return;
+                }
+                setResettingUserPass(true);
+                try {
+                  const res = await resetAdminUserPassword(resetUserTarget.id, resetUserNewPass.trim());
+                  setResetUserTarget(null);
+                  setResetUserNewPass("");
+                  showAlert("Password Reset", res.message);
+                } catch (err: any) {
+                  showAlert("Failed", err?.message || "Could not reset password.");
+                } finally {
+                  setResettingUserPass(false);
+                }
+              }}
+              style={[styles.approveBtn, { alignSelf: "flex-start" }]}
+            >
+              <Text style={styles.approveBtnText}>
+                {resettingUserPass ? "Saving..." : "Save New Password"}
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }

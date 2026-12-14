@@ -817,6 +817,33 @@ export async function authenticateWithGoogleToken(data: {
   return res;
 }
 
+export async function forgotPasswordApi(email: string): Promise<{ message: string }> {
+  return request<{ message: string }>(
+    "/auth/forgot-password",
+    { method: "POST", body: JSON.stringify({ email: email.trim() }) },
+    15000
+  );
+}
+
+export async function resetPasswordApi(data: {
+  email: string;
+  code: string;
+  newPassword: string;
+}): Promise<{ message: string }> {
+  return request<{ message: string }>(
+    "/auth/reset-password",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        email: data.email.trim(),
+        code: data.code.trim(),
+        newPassword: data.newPassword,
+      }),
+    },
+    15000
+  );
+}
+
 export async function getCurrentUser(): Promise<User> {
   const token = await getStoredToken();
   if (token) {
@@ -1797,6 +1824,16 @@ export async function updateAdminUserRole(
   return request<{ message: string }>(`/admin/users/${encodeURIComponent(id)}/role`, {
     method: "PUT",
     body: JSON.stringify({ role }),
+  });
+}
+
+export async function resetAdminUserPassword(
+  id: string,
+  newPassword: string
+): Promise<{ message: string }> {
+  return request<{ message: string }>(`/admin/users/${encodeURIComponent(id)}/reset-password`, {
+    method: "PUT",
+    body: JSON.stringify({ newPassword }),
   });
 }
 

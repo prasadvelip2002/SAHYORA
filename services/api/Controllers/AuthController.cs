@@ -2,8 +2,10 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
+using System.Net.Mail;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
@@ -32,7 +34,13 @@ public class AuthController : ControllerBase
         string? Error,
         DateTimeOffset ExpiresAtUtc);
 
+    private sealed record PasswordResetEntry(
+        string Code,
+        DateTimeOffset ExpiresAtUtc,
+        int Attempts);
+
     private static readonly ConcurrentDictionary<string, GoogleLoginSession> GoogleSessions = new();
+    private static readonly ConcurrentDictionary<string, PasswordResetEntry> PasswordResetTokens = new();
 
     private readonly AavoraDbContext _db;
     private readonly IJwtService _jwt;
@@ -70,7 +78,9 @@ public class AuthController : ControllerBase
             return Conflict(new { message = "An account with this email already exists." });
         }
 
-        string role = req.Role == "OrgMember" ? "OrgMember" : "Customer";
+        // Public sign-up creates Traveler (Customer) accounts only to prevent unverified/scam resort listings.
+        // Verified Resort Owner accounts are issued by Super Admin via POST /api/v1/admin/owners.
+        const string role = "Customer";
 
         var user = new User
         {
@@ -86,28 +96,6 @@ public class AuthController : ControllerBase
         };
 
         await _db.Users.AddAsync(user);
-
-        // If registering as accommodation owner, create their initial organization
-        if (role == "OrgMember")
-        {
-            var org = new Organization
-            {
-                Id = Guid.NewGuid(),
-                Name = $"{user.FullName}'s Stays",
-                Slug = $"{user.FullName.ToLowerInvariant().Replace(" ", "-")}-{Random.Shared.Next(100, 999)}",
-                ContactEmail = user.Email,
-                ContactPhone = user.PhoneNumber ?? "",
-                IsVerified = true
-            };
-            await _db.Organizations.AddAsync(org);
-            await _db.OrganizationMemberships.AddAsync(new OrganizationMembership
-            {
-                OrganizationId = org.Id,
-                UserId = user.Id,
-                Role = "Owner"
-            });
-        }
-
         await _db.SaveChangesAsync();
 
         var memberships = await _db.OrganizationMemberships
@@ -702,5 +690,144 @@ public class AuthController : ControllerBase
         var token = _jwt.GenerateToken(user, memberships.Select(m => m.OrganizationId));
         var profile = new UserProfileDto(user.Id, user.Email, user.FullName, user.PhoneNumber, user.Role, user.PreferredLanguage, memberships);
         return new AuthResponse(token, profile);
+    }
+
+    public record ForgotPasswordRequest(string Email);
+    public record ResetPasswordRequest(string Email, string Code, string NewPassword);
+
+    [HttpPost("forgot-password")]
+    public async Task<ActionResult> ForgotPassword([FromBody] ForgotPasswordRequest req)
+    {
+        if (string.IsNullOrWhiteSpace(req.Email))
+        {
+            return BadRequest(new { message = "Please enter your registered email address." });
+        }
+
+        string emailLower = req.Email.Trim().ToLowerInvariant();
+        var user = await _db.Users.FirstOrDefaultAsync(u => u.Email == emailLower && u.IsActive);
+
+        if (user != null)
+        {
+            string code = RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
+            PasswordResetTokens[emailLower] = new PasswordResetEntry(
+                code,
+                DateTimeOffset.UtcNow.AddMinutes(15),
+                0
+            );
+
+            bool emailSent = await TrySendResetEmailAsync(emailLower, user.FullName, code);
+
+            await _db.AuditLogs.AddAsync(new AuditLog
+            {
+                Id = Guid.NewGuid(),
+                UserId = user.Id,
+                Action = "PasswordResetRequest",
+                EntityName = "User",
+                EntityId = user.Id.ToString(),
+                Details = emailSent
+                    ? $"Password reset code emailed to {emailLower}."
+                    : $"Password reset verification code for {emailLower}: {code} (valid 15 min)",
+                TimestampUtc = DateTime.UtcNow
+            });
+            await _db.SaveChangesAsync();
+        }
+
+        return Ok(new
+        {
+            message = "If an account matches that email, a 6-digit verification code has been issued (valid for 15 minutes). If email delivery is not configured, request the code or a reset from KaravaliGo Admin."
+        });
+    }
+
+    [HttpPost("reset-password")]
+    public async Task<ActionResult> ResetPassword([FromBody] ResetPasswordRequest req)
+    {
+        if (string.IsNullOrWhiteSpace(req.Email) ||
+            string.IsNullOrWhiteSpace(req.Code) ||
+            string.IsNullOrWhiteSpace(req.NewPassword))
+        {
+            return BadRequest(new { message = "Email, verification code, and new password are required." });
+        }
+
+        if (!IsStrongPassword(req.NewPassword))
+        {
+            return BadRequest(new { message = "New password must be at least 8 characters and include uppercase, lowercase, number, and special character." });
+        }
+
+        string emailLower = req.Email.Trim().ToLowerInvariant();
+        if (!PasswordResetTokens.TryGetValue(emailLower, out var entry))
+        {
+            return BadRequest(new { message = "No active password reset code found. Please request a new code." });
+        }
+
+        if (entry.ExpiresAtUtc < DateTimeOffset.UtcNow)
+        {
+            PasswordResetTokens.TryRemove(emailLower, out _);
+            return BadRequest(new { message = "Verification code has expired. Please request a new code." });
+        }
+
+        if (entry.Attempts >= 5)
+        {
+            PasswordResetTokens.TryRemove(emailLower, out _);
+            return BadRequest(new { message = "Too many incorrect attempts. Please request a new verification code." });
+        }
+
+        var expectedBytes = Encoding.UTF8.GetBytes(entry.Code);
+        var actualBytes = Encoding.UTF8.GetBytes(req.Code.Trim());
+        bool validCode = expectedBytes.Length == actualBytes.Length &&
+                         CryptographicOperations.FixedTimeEquals(expectedBytes, actualBytes);
+
+        if (!validCode)
+        {
+            PasswordResetTokens[emailLower] = entry with { Attempts = entry.Attempts + 1 };
+            return BadRequest(new { message = "Invalid verification code." });
+        }
+
+        var user = await _db.Users.FirstOrDefaultAsync(u => u.Email == emailLower && u.IsActive);
+        if (user == null)
+        {
+            return NotFound(new { message = "Account not found." });
+        }
+
+        user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(req.NewPassword);
+        user.UpdatedAtUtc = DateTime.UtcNow;
+        PasswordResetTokens.TryRemove(emailLower, out _);
+        await _db.SaveChangesAsync();
+
+        return Ok(new { message = "Password updated successfully. You can now sign in with your new password." });
+    }
+
+    private async Task<bool> TrySendResetEmailAsync(string toEmail, string fullName, string code)
+    {
+        var host = _config["Smtp:Host"] ?? Environment.GetEnvironmentVariable("SMTP_HOST");
+        var user = _config["Smtp:User"] ?? Environment.GetEnvironmentVariable("SMTP_USER");
+        var pass = _config["Smtp:Pass"] ?? Environment.GetEnvironmentVariable("SMTP_PASS");
+        if (string.IsNullOrWhiteSpace(host) || string.IsNullOrWhiteSpace(user) || string.IsNullOrWhiteSpace(pass))
+        {
+            return false;
+        }
+
+        int port = int.TryParse(_config["Smtp:Port"] ?? Environment.GetEnvironmentVariable("SMTP_PORT"), out var p) ? p : 587;
+        var from = _config["Smtp:From"] ?? Environment.GetEnvironmentVariable("SMTP_FROM") ?? user;
+
+        try
+        {
+            using var client = new SmtpClient(host, port)
+            {
+                Credentials = new NetworkCredential(user, pass),
+                EnableSsl = true,
+                Timeout = 8000
+            };
+            using var msg = new MailMessage(from, toEmail)
+            {
+                Subject = "KaravaliGo Password Reset Verification Code",
+                Body = $"Hello {fullName},\n\nYour KaravaliGo password reset code is: {code}\nThis code expires in 15 minutes.\n\nIf you did not request this, you can safely ignore this email."
+            };
+            await client.SendMailAsync(msg);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
     }
 }
