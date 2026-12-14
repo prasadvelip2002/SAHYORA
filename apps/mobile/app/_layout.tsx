@@ -10,6 +10,7 @@ import { AuthProvider } from "../src/context/AuthContext";
 import { LanguageProvider } from "../src/context/LanguageContext";
 import { SavedProvider } from "../src/context/SavedContext";
 import { AppDownloadBanner } from "../src/components/AppDownloadBanner";
+import { LaunchSplashOverlay } from "../src/components/LaunchSplashOverlay";
 
 export { ErrorBoundary } from "expo-router";
 
@@ -79,6 +80,7 @@ export default function RootLayout() {
                 <Stack.Screen name="admin" options={{ headerShown: false }} />
                 <Stack.Screen name="owner" options={{ headerShown: false }} />
               </Stack>
+              <LaunchSplashOverlay />
             </View>
           </SavedProvider>
         </AuthProvider>
