@@ -117,6 +117,9 @@ export default function ResortOwnerPortalScreen() {
       ]);
       setDashboard(dash);
       setProperties(props);
+      if (props.length === 0) {
+        setTab("resorts");
+      }
       setReservations(resvs);
       setReports(rep);
       setDestinations(dests);
