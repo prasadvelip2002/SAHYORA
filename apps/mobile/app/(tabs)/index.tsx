@@ -19,19 +19,16 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   ArrowRight,
   ArrowUpRight,
-  Award,
   Bell,
   Calendar,
   Coffee,
   Compass,
   Globe,
   Leaf,
-  Lock,
   MapPin,
   Pause,
   Play,
   Search,
-  ShieldCheck,
   Sparkles,
   Trees,
   Users,
@@ -510,67 +507,6 @@ export default function HomeScreen() {
                 <Play size={13} color={Theme.colors.white} />
               )}
             </Pressable>
-          </View>
-        </View>
-      </View>
-
-      {/* 2. FOUR-PILLAR VALUE PROPOSITION WHITE CARD */}
-      <View style={[containerStyle, styles.sectionPad]}>
-        <View style={[styles.pillarsCard, isTablet ? styles.pillarsCardRow : styles.pillarsCardGrid]}>
-          <View style={[isTablet ? styles.pillarCol : styles.pillarColMobile]}>
-            <View style={styles.pillarIcon}>
-              <ShieldCheck size={15} color={Theme.colors.forestDeep} />
-            </View>
-            <View style={isTablet ? { flex: 1 } : undefined}>
-              <Text style={[styles.pillarTitle, !isTablet && styles.pillarTitleMobile]}>
-                {t.home.pillars.vettedTitle}
-              </Text>
-              <Text style={[styles.pillarDesc, !isTablet && styles.pillarDescMobile]} numberOfLines={isTablet ? undefined : 3}>
-                {t.home.pillars.vettedDesc}
-              </Text>
-            </View>
-          </View>
-
-          <View style={[isTablet ? styles.pillarCol : styles.pillarColMobile]}>
-            <View style={styles.pillarIcon}>
-              <Lock size={15} color={Theme.colors.forestDeep} />
-            </View>
-            <View style={isTablet ? { flex: 1 } : undefined}>
-              <Text style={[styles.pillarTitle, !isTablet && styles.pillarTitleMobile]}>
-                {t.home.pillars.dateLockTitle}
-              </Text>
-              <Text style={[styles.pillarDesc, !isTablet && styles.pillarDescMobile]} numberOfLines={isTablet ? undefined : 3}>
-                {t.home.pillars.dateLockDesc}
-              </Text>
-            </View>
-          </View>
-
-          <View style={[isTablet ? styles.pillarCol : styles.pillarColMobile]}>
-            <View style={styles.pillarIcon}>
-              <Award size={15} color={Theme.colors.forestDeep} />
-            </View>
-            <View style={isTablet ? { flex: 1 } : undefined}>
-              <Text style={[styles.pillarTitle, !isTablet && styles.pillarTitleMobile]}>
-                {t.home.pillars.directHostTitle}
-              </Text>
-              <Text style={[styles.pillarDesc, !isTablet && styles.pillarDescMobile]} numberOfLines={isTablet ? undefined : 3}>
-                {t.home.pillars.directHostDesc}
-              </Text>
-            </View>
-          </View>
-
-          <View style={[isTablet ? styles.pillarCol : styles.pillarColMobile, styles.pillarHighlight]}>
-            <View style={styles.pillarIconDark}>
-              <Sparkles size={15} color={Theme.colors.mintFresh} />
-            </View>
-            <View style={isTablet ? { flex: 1 } : undefined}>
-              <Text style={[styles.pillarTitle, !isTablet && styles.pillarTitleMobile]}>
-                {t.home.pillars.transparentPricingTitle}
-              </Text>
-              <Text style={[styles.pillarDesc, !isTablet && styles.pillarDescMobile]} numberOfLines={isTablet ? undefined : 3}>
-                {t.home.pillars.transparentPricingDesc}
-              </Text>
-            </View>
           </View>
         </View>
       </View>
@@ -1373,87 +1309,6 @@ const styles = StyleSheet.create({
   sectionPad: {
     paddingHorizontal: 14,
     marginTop: 28,
-  },
-  pillarsCard: {
-    backgroundColor: Theme.colors.white,
-    borderRadius: 24,
-    borderWidth: 1,
-    borderColor: Theme.colors.sageBorder,
-    padding: 14,
-    gap: 12,
-    shadowColor: "#0E241A",
-    shadowOpacity: 0.05,
-    shadowRadius: 12,
-    elevation: 2,
-  },
-  pillarsCardRow: {
-    flexDirection: "row",
-    padding: 18,
-  },
-  pillarsCardGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "space-between",
-    padding: 10,
-    gap: 8,
-  },
-  pillarCol: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 10,
-    padding: 10,
-    borderRadius: 16,
-  },
-  pillarColMobile: {
-    width: "48%",
-    flexDirection: "column",
-    alignItems: "flex-start",
-    gap: 6,
-    padding: 10,
-    backgroundColor: Theme.colors.warmIvory,
-    borderRadius: 14,
-  },
-  pillarTitleMobile: {
-    fontSize: 13,
-    marginBottom: 2,
-  },
-  pillarDescMobile: {
-    fontSize: 10.5,
-    lineHeight: 14,
-  },
-  pillarHighlight: {
-    backgroundColor: Theme.colors.warmIvory,
-    borderWidth: 1,
-    borderColor: Theme.colors.warmSand,
-  },
-  pillarIcon: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
-    backgroundColor: Theme.colors.mutedSage,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  pillarIconDark: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
-    backgroundColor: Theme.colors.forestDeep,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  pillarTitle: {
-    fontFamily: Theme.fonts.serif,
-    fontSize: 15,
-    fontWeight: "700",
-    color: Theme.colors.charcoal,
-    marginBottom: 3,
-  },
-  pillarDesc: {
-    fontSize: 11.5,
-    lineHeight: 16,
-    color: Theme.colors.slateMuted,
   },
   tourSection: {
     marginTop: 40,
