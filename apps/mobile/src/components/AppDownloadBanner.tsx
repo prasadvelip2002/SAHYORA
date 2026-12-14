@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import {
+  Image,
   Modal,
   Platform,
   Pressable,
@@ -13,7 +14,6 @@ import {
   Compass,
   Copy,
   Download,
-  Leaf,
   ShieldCheck,
   Smartphone,
   Sparkles,
@@ -121,9 +121,11 @@ export function AppDownloadBanner() {
         <View style={styles.banner}>
           <View style={styles.bannerInner}>
             <View style={styles.bannerLeft}>
-              <View style={styles.appBadge}>
-                <Leaf size={17} color={Theme.colors.mintFresh} />
-              </View>
+              <Image
+                source={require("../../assets/images/karavaligo-logo.png")}
+                style={styles.appBadgeImg}
+                resizeMode="contain"
+              />
               <View style={styles.bannerTextWrap}>
                 <View style={styles.bannerTitleRow}>
                   <Text
@@ -199,9 +201,11 @@ export function AppDownloadBanner() {
               contentContainerStyle={styles.modalBody}
             >
               <View style={styles.modalHeader}>
-                <View style={styles.modalLogo}>
-                  <Leaf size={24} color={Theme.colors.mintFresh} />
-                </View>
+                <Image
+                  source={require("../../assets/images/karavaligo-logo.png")}
+                  style={styles.modalLogoImg}
+                  resizeMode="contain"
+                />
                 <View style={{ flex: 1 }}>
                   <View style={styles.modalHeadingRow}>
                     <Text
@@ -401,15 +405,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 10,
   },
-  appBadge: {
-    width: 34,
-    height: 34,
+  appBadgeImg: {
+    width: 36,
+    height: 36,
     borderRadius: 10,
-    backgroundColor: Theme.colors.forestDeep,
-    borderWidth: 1,
-    borderColor: "rgba(101, 230, 181, 0.5)",
-    alignItems: "center",
-    justifyContent: "center",
   },
   bannerTextWrap: {
     flex: 1,
@@ -516,13 +515,10 @@ const styles = StyleSheet.create({
     gap: 12,
     paddingRight: 28,
   },
-  modalLogo: {
-    width: 48,
-    height: 48,
+  modalLogoImg: {
+    width: 52,
+    height: 52,
     borderRadius: 14,
-    backgroundColor: Theme.colors.forestDeep,
-    alignItems: "center",
-    justifyContent: "center",
   },
   modalHeadingRow: {
     flexDirection: "row",

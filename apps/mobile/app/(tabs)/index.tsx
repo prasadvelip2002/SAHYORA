@@ -24,7 +24,6 @@ import {
   Coffee,
   Compass,
   Globe,
-  Leaf,
   MapPin,
   Pause,
   Play,
@@ -292,9 +291,11 @@ export default function HomeScreen() {
       {!isWideWeb && (
         <View style={[styles.mobileHeader, { paddingTop: insets.top + 8 }]}>
           <View style={styles.mobileBrandRow}>
-            <View style={styles.mobileLogoBox}>
-              <Leaf size={16} color={Theme.colors.mintFresh} />
-            </View>
+            <Image
+              source={require("../../assets/images/karavaligo-logo.png")}
+              style={styles.mobileLogoImg}
+              resizeMode="contain"
+            />
             <View>
               <Text style={styles.mobileBrandName}>K A R A V A L I G O</Text>
               <Text style={styles.mobileBrandSub}>WESTERN GHATS SANCTUARIES</Text>
@@ -911,13 +912,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 9,
   },
-  mobileLogoBox: {
-    width: 32,
-    height: 32,
+  mobileLogoImg: {
+    width: 36,
+    height: 36,
     borderRadius: 9,
-    backgroundColor: Theme.colors.forestDeep,
-    alignItems: "center",
-    justifyContent: "center",
   },
   mobileBrandName: {
     fontFamily: Theme.fonts.serif,

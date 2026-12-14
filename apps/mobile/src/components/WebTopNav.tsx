@@ -1,7 +1,7 @@
 import React from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { usePathname, useRouter } from "expo-router";
-import { Bell, Building2, Heart, Leaf, ShieldCheck, User as UserIcon } from "lucide-react-native";
+import { Bell, Building2, Heart, ShieldCheck, User as UserIcon } from "lucide-react-native";
 import { Theme } from "../constants/theme";
 import { useAuth } from "../context/AuthContext";
 import { useLanguage } from "../context/LanguageContext";
@@ -34,9 +34,11 @@ export function WebTopNav() {
       <View style={styles.inner}>
         {/* Left: Brand */}
         <Pressable onPress={() => router.push("/(tabs)")} style={styles.brandRow}>
-          <View style={styles.logoBox}>
-            <Leaf size={17} color={Theme.colors.mintFresh} />
-          </View>
+          <Image
+            source={require("../../assets/images/karavaligo-logo.png")}
+            style={styles.logoImg}
+            resizeMode="contain"
+          />
           <View>
             <Text style={styles.brandName}>K A R A V A L I G O</Text>
             <Text style={styles.brandTag}>SANCTUARIES OF THE WESTERN GHATS</Text>
@@ -187,13 +189,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 10,
   },
-  logoBox: {
-    width: 34,
-    height: 34,
+  logoImg: {
+    width: 40,
+    height: 40,
     borderRadius: 10,
-    backgroundColor: Theme.colors.forestDeep,
-    alignItems: "center",
-    justifyContent: "center",
   },
   brandName: {
     fontFamily: Theme.fonts.serif,

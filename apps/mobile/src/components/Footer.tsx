@@ -1,7 +1,7 @@
 import React from "react";
-import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Image, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
-import { Download, Leaf, Mail, Phone, ShieldCheck, Trees } from "lucide-react-native";
+import { Download, Mail, Phone, ShieldCheck, Trees } from "lucide-react-native";
 import { Theme } from "../constants/theme";
 import { useLanguage } from "../context/LanguageContext";
 import { useAuth } from "../context/AuthContext";
@@ -26,9 +26,11 @@ export function Footer() {
           {/* Brand & Mission */}
           <View style={[styles.brandCol, isDesktop && { flex: 1.5 }]}>
             <View style={styles.brandRow}>
-              <View style={styles.logoBox}>
-                <Leaf size={17} color={Theme.colors.mintFresh} />
-              </View>
+              <Image
+                source={require("../../assets/images/karavaligo-logo.png")}
+                style={styles.logoImg}
+                resizeMode="contain"
+              />
               <View>
                 <Text style={styles.brandName}>K A R A V A L I G O</Text>
                 <Text style={styles.brandTag}>SANCTUARIES OF THE WESTERN GHATS</Text>
@@ -196,15 +198,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 10,
   },
-  logoBox: {
-    width: 34,
-    height: 34,
+  logoImg: {
+    width: 40,
+    height: 40,
     borderRadius: 10,
-    backgroundColor: Theme.colors.forestDeep,
-    borderWidth: 1,
-    borderColor: Theme.colors.forestEvergreen,
-    alignItems: "center",
-    justifyContent: "center",
   },
   brandName: {
     fontFamily: Theme.fonts.serif,

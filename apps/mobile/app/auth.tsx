@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Image,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -13,7 +14,7 @@ import {
 } from "react-native";
 import { useRouter } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
-import { Check, Eye, EyeOff, Leaf, X } from "lucide-react-native";
+import { Check, Eye, EyeOff, X } from "lucide-react-native";
 import Svg, { Path } from "react-native-svg";
 import { Theme } from "../src/constants/theme";
 import { useAuth } from "../src/context/AuthContext";
@@ -188,9 +189,11 @@ export default function AuthScreen() {
     >
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         <View style={styles.brandHeader}>
-          <View style={styles.logoBadge}>
-            <Leaf size={22} color={Theme.colors.mintFresh} />
-          </View>
+          <Image
+            source={require("../assets/images/karavaligo-logo.png")}
+            style={styles.logoBadgeImg}
+            resizeMode="contain"
+          />
           <View>
             <Text style={styles.brandTitle}>KaravaliGo</Text>
             <Text style={styles.brandTag}>WESTERN GHATS SANCTUARIES</Text>
@@ -654,13 +657,10 @@ const styles = StyleSheet.create({
     gap: 12,
     marginBottom: 20,
   },
-  logoBadge: {
-    width: 44,
-    height: 44,
+  logoBadgeImg: {
+    width: 50,
+    height: 50,
     borderRadius: 13,
-    backgroundColor: Theme.colors.forestDeep,
-    alignItems: "center",
-    justifyContent: "center",
   },
   brandTitle: {
     fontFamily: Theme.fonts.serif,
