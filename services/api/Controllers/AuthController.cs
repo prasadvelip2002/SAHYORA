@@ -35,13 +35,68 @@ public class AuthController : ControllerBase
         DateTimeOffset ExpiresAtUtc);
 
     private sealed record PasswordResetEntry(
-        string Code,
+        byte[] CodeHmac,
         DateTimeOffset ExpiresAtUtc,
+        DateTimeOffset CreatedAtUtc,
         int Attempts);
 
     private static readonly ConcurrentDictionary<string, GoogleLoginSession> GoogleSessions = new();
     private static readonly ConcurrentDictionary<string, PasswordResetEntry> PasswordResetTokens = new();
     private static readonly ConcurrentDictionary<string, PasswordResetEntry> SignupOtpTokens = new();
+
+    private byte[] ComputeOtpHmac(string emailLower, string rawCode)
+    {
+        var secret = _config["Otp:HmacSecret"]
+            ?? Environment.GetEnvironmentVariable("OTP_HMAC_SECRET")
+            ?? _config["Jwt:Secret"]
+            ?? Environment.GetEnvironmentVariable("JWT_SECRET")
+            ?? "AavoraMasterSecretKeyForAccommodationBooking2026SecureLongString!";
+        var keyBytes = Encoding.UTF8.GetBytes(secret.Trim());
+        var payload = Encoding.UTF8.GetBytes($"{emailLower.Trim().ToLowerInvariant()}:{rawCode.Trim()}");
+        using var hmac = new HMACSHA256(keyBytes);
+        return hmac.ComputeHash(payload);
+    }
+
+    private bool ValidateHashedOtp(
+        ConcurrentDictionary<string, PasswordResetEntry> store,
+        string emailLower,
+        string? rawCode,
+        string notFoundMessage,
+        out string errorMessage)
+    {
+        errorMessage = string.Empty;
+        if (!store.TryGetValue(emailLower, out var entry))
+        {
+            errorMessage = notFoundMessage;
+            return false;
+        }
+
+        if (entry.ExpiresAtUtc < DateTimeOffset.UtcNow)
+        {
+            store.TryRemove(emailLower, out _);
+            errorMessage = "Verification code has expired. Please request a new code.";
+            return false;
+        }
+
+        if (entry.Attempts >= 5)
+        {
+            store.TryRemove(emailLower, out _);
+            errorMessage = "Too many incorrect attempts. Please request a new verification code.";
+            return false;
+        }
+
+        var candidateHmac = ComputeOtpHmac(emailLower, rawCode ?? string.Empty);
+        if (candidateHmac.Length != entry.CodeHmac.Length ||
+            !CryptographicOperations.FixedTimeEquals(candidateHmac, entry.CodeHmac))
+        {
+            store[emailLower] = entry with { Attempts = entry.Attempts + 1 };
+            errorMessage = "Invalid verification code. Please check and try again.";
+            return false;
+        }
+
+        store.TryRemove(emailLower, out _);
+        return true;
+    }
 
     private static bool IsValidPhoneNumber(string? phone)
     {
@@ -105,10 +160,18 @@ public class AuthController : ControllerBase
             return Conflict(new { message = "An account with this email already exists. Please sign in instead." });
         }
 
+        if (SignupOtpTokens.TryGetValue(emailLower, out var existingOtp) &&
+            existingOtp.CreatedAtUtc.AddSeconds(30) > DateTimeOffset.UtcNow)
+        {
+            return BadRequest(new { message = "Please wait 30 seconds before requesting another OTP." });
+        }
+
         string code = RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
+        var nowUtc = DateTimeOffset.UtcNow;
         SignupOtpTokens[emailLower] = new PasswordResetEntry(
-            code,
-            DateTimeOffset.UtcNow.AddMinutes(15),
+            ComputeOtpHmac(emailLower, code),
+            nowUtc.AddMinutes(15),
+            nowUtc,
             0
         );
 
@@ -135,7 +198,7 @@ public class AuthController : ControllerBase
             EntityId = emailLower,
             Details = (smsSent || emailSent)
                 ? $"Sign-up OTP dispatched · SMS({smsSent}): {smsNote} · Email({emailSent}): {deliveryNote}."
-                : $"Sign-up OTP for {emailLower} / {MaskPhone(req.PhoneNumber)}: {code} (valid 15 min) · SMS: {smsNote} · Email: {deliveryNote}",
+                : $"Sign-up OTP issued (valid 15 min) for {MaskPhone(req.PhoneNumber)} · Delivery skipped/failed · SMS: {smsNote} · Email: {deliveryNote}",
             TimestampUtc = DateTime.UtcNow
         });
         await _db.SaveChangesAsync();
@@ -204,42 +267,22 @@ public class AuthController : ControllerBase
             }
             SignupOtpTokens.TryRemove(emailLower, out _);
         }
-        else if (SignupOtpTokens.TryGetValue(emailLower, out var otpEntry) || !string.IsNullOrWhiteSpace(req.OtpCode))
+        else if (SignupOtpTokens.ContainsKey(emailLower) || !string.IsNullOrWhiteSpace(req.OtpCode))
         {
             if (string.IsNullOrWhiteSpace(req.OtpCode))
             {
                 return BadRequest(new { message = "Please enter the 6-digit verification OTP sent to your email." });
             }
 
-            if (otpEntry == null)
+            if (!ValidateHashedOtp(
+                    SignupOtpTokens,
+                    emailLower,
+                    req.OtpCode,
+                    "No active sign-up OTP found. Please request a new OTP.",
+                    out var otpError))
             {
-                return BadRequest(new { message = "No active sign-up OTP found. Please request a new OTP." });
+                return BadRequest(new { message = otpError });
             }
-
-            if (otpEntry.ExpiresAtUtc < DateTimeOffset.UtcNow)
-            {
-                SignupOtpTokens.TryRemove(emailLower, out _);
-                return BadRequest(new { message = "Verification OTP has expired. Please request a new code." });
-            }
-
-            if (otpEntry.Attempts >= 5)
-            {
-                SignupOtpTokens.TryRemove(emailLower, out _);
-                return BadRequest(new { message = "Too many incorrect OTP attempts. Please request a new code." });
-            }
-
-            var expectedBytes = Encoding.UTF8.GetBytes(otpEntry.Code);
-            var actualBytes = Encoding.UTF8.GetBytes(req.OtpCode.Trim());
-            bool validOtp = expectedBytes.Length == actualBytes.Length &&
-                            CryptographicOperations.FixedTimeEquals(expectedBytes, actualBytes);
-
-            if (!validOtp)
-            {
-                SignupOtpTokens[emailLower] = otpEntry with { Attempts = otpEntry.Attempts + 1 };
-                return BadRequest(new { message = "Invalid verification OTP. Please check and try again." });
-            }
-
-            SignupOtpTokens.TryRemove(emailLower, out _);
         }
 
         // Public sign-up creates Traveler (Customer) accounts only to prevent unverified/scam resort listings.
@@ -872,10 +915,21 @@ public class AuthController : ControllerBase
 
         if (user != null)
         {
+            if (PasswordResetTokens.TryGetValue(emailLower, out var existingReset) &&
+                existingReset.CreatedAtUtc.AddSeconds(30) > DateTimeOffset.UtcNow)
+            {
+                return Ok(new
+                {
+                    message = "A verification code was just issued. Please wait 30 seconds before requesting another."
+                });
+            }
+
             string code = RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
+            var nowUtc = DateTimeOffset.UtcNow;
             PasswordResetTokens[emailLower] = new PasswordResetEntry(
-                code,
-                DateTimeOffset.UtcNow.AddMinutes(15),
+                ComputeOtpHmac(emailLower, code),
+                nowUtc.AddMinutes(15),
+                nowUtc,
                 0
             );
 
@@ -897,7 +951,7 @@ public class AuthController : ControllerBase
                 EntityId = user.Id.ToString(),
                 Details = (smsSent || emailSent)
                     ? $"Password reset code dispatched · SMS({smsSent}): {smsNote} · Email({emailSent}): {deliveryNote}."
-                    : $"OTP for {emailLower}: {code} (valid 15 min) · SMS: {smsNote} · Email: {deliveryNote}",
+                    : $"Password reset OTP issued (valid 15 min) · Delivery skipped/failed · SMS: {smsNote} · Email: {deliveryNote}",
                 TimestampUtc = DateTime.UtcNow
             });
             await _db.SaveChangesAsync();
@@ -947,32 +1001,14 @@ public class AuthController : ControllerBase
         }
 
         string emailLower = req.Email.Trim().ToLowerInvariant();
-        if (!PasswordResetTokens.TryGetValue(emailLower, out var entry))
+        if (!ValidateHashedOtp(
+                PasswordResetTokens,
+                emailLower,
+                req.Code,
+                "No active password reset code found. Please request a new code.",
+                out var resetOtpError))
         {
-            return BadRequest(new { message = "No active password reset code found. Please request a new code." });
-        }
-
-        if (entry.ExpiresAtUtc < DateTimeOffset.UtcNow)
-        {
-            PasswordResetTokens.TryRemove(emailLower, out _);
-            return BadRequest(new { message = "Verification code has expired. Please request a new code." });
-        }
-
-        if (entry.Attempts >= 5)
-        {
-            PasswordResetTokens.TryRemove(emailLower, out _);
-            return BadRequest(new { message = "Too many incorrect attempts. Please request a new verification code." });
-        }
-
-        var expectedBytes = Encoding.UTF8.GetBytes(entry.Code);
-        var actualBytes = Encoding.UTF8.GetBytes(req.Code.Trim());
-        bool validCode = expectedBytes.Length == actualBytes.Length &&
-                         CryptographicOperations.FixedTimeEquals(expectedBytes, actualBytes);
-
-        if (!validCode)
-        {
-            PasswordResetTokens[emailLower] = entry with { Attempts = entry.Attempts + 1 };
-            return BadRequest(new { message = "Invalid verification code." });
+            return BadRequest(new { message = resetOtpError });
         }
 
         var user = await _db.Users.FirstOrDefaultAsync(u => u.Email == emailLower && u.IsActive);

@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Diagnostics;
@@ -5,10 +6,13 @@ using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
+using Npgsql;
 using Aavora.Api.Data;
 using Aavora.Api.Services;
 
 var builder = WebApplication.CreateBuilder(args);
+
+ColumnCrypto.Configure(builder.Configuration);
 
 // Configure dynamic listening port for Render / Cloud hosting environments
 var port = Environment.GetEnvironmentVariable("PORT");
@@ -160,6 +164,19 @@ using (var scope = app.Services.CreateScope())
     {
         logger.LogError(ex, "An error occurred while initializing or seeding the database.");
     }
+
+    try
+    {
+        if (!ColumnCrypto.HasDedicatedKey)
+        {
+            logger.LogWarning("[Security] DATA_ENCRYPTION_KEY is not set; using transition key id {KeyId}. Set DATA_ENCRYPTION_KEY in Render environment variables for isolated secret management.", ColumnCrypto.ActiveKeyId);
+        }
+        await ColumnCrypto.BackfillPlaintextPiiAsync(db, logger);
+    }
+    catch (Exception ex)
+    {
+        logger.LogWarning("Column encryption backfill note: {Msg}", ex.Message);
+    }
 }
 
 // HTTP Pipeline
@@ -292,10 +309,11 @@ public partial class Program
     {
         if (string.IsNullOrWhiteSpace(rawConn)) return "";
         rawConn = rawConn.Trim();
-        if (rawConn.StartsWith("postgres://", StringComparison.OrdinalIgnoreCase) ||
-            rawConn.StartsWith("postgresql://", StringComparison.OrdinalIgnoreCase))
+        try
         {
-            try
+            string kvConn = rawConn;
+            if (rawConn.StartsWith("postgres://", StringComparison.OrdinalIgnoreCase) ||
+                rawConn.StartsWith("postgresql://", StringComparison.OrdinalIgnoreCase))
             {
                 var uri = new Uri(rawConn);
                 var userInfo = uri.UserInfo.Split(':');
@@ -304,13 +322,37 @@ public partial class Program
                 var db = uri.AbsolutePath.TrimStart('/');
                 if (string.IsNullOrWhiteSpace(db)) db = "neondb";
                 var port = uri.Port > 0 ? uri.Port : 5432;
-                return $"Host={uri.Host};Port={port};Database={db};Username={user};Password={pass};SSL Mode=Require;Trust Server Certificate=true;";
+                kvConn = $"Host={uri.Host};Port={port};Database={db};Username={user};Password={pass};";
             }
-            catch
+
+            var csb = new NpgsqlConnectionStringBuilder(kvConn);
+            var host = (csb.Host ?? "").Trim();
+            bool isLocal = string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase)
+                           || host == "127.0.0.1"
+                           || host == "::1";
+
+            if (!isLocal && !string.IsNullOrWhiteSpace(host))
             {
-                return rawConn;
+                if (host == "13.251.213.89" &&
+                    rawConn.Contains("ep-crimson-breeze-azxjwkvc", StringComparison.OrdinalIgnoreCase))
+                {
+                    csb.Host = "ep-crimson-breeze-azxjwkvc-pooler.ap-southeast-1.aws.neon.tech";
+                    csb.Remove("Options");
+                    host = csb.Host;
+                }
+
+                bool isRawIp = IPAddress.TryParse(host, out _);
+                csb.SslMode = isRawIp ? SslMode.VerifyCA : SslMode.VerifyFull;
+#pragma warning disable CS0618
+                csb.TrustServerCertificate = false;
+#pragma warning restore CS0618
             }
+
+            return csb.ConnectionString;
         }
-        return rawConn;
+        catch
+        {
+            return rawConn;
+        }
     }
 }

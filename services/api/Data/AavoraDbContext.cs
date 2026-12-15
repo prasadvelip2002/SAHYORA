@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Aavora.Api.Domain;
+using Aavora.Api.Services;
 
 namespace Aavora.Api.Data;
 
@@ -39,12 +40,16 @@ public class AavoraDbContext : DbContext
         modelBuilder.Entity<User>(entity =>
         {
             entity.HasIndex(u => u.Email).IsUnique();
+            entity.Property(u => u.PhoneNumber).HasConversion(ColumnCrypto.NullableStringConverter);
         });
 
         // Organization
         modelBuilder.Entity<Organization>(entity =>
         {
             entity.HasIndex(o => o.Slug).IsUnique();
+            entity.Property(o => o.ContactEmail).HasConversion(ColumnCrypto.RequiredStringConverter);
+            entity.Property(o => o.ContactPhone).HasConversion(ColumnCrypto.RequiredStringConverter);
+            entity.Property(o => o.TaxId).HasConversion(ColumnCrypto.NullableStringConverter);
         });
 
         // OrganizationMembership
@@ -158,6 +163,9 @@ public class AavoraDbContext : DbContext
 
             entity.Property(b => b.BaseAmount).HasPrecision(18, 2);
             entity.Property(b => b.TaxesAmount).HasPrecision(18, 2);
+            entity.Property(b => b.PrimaryGuestEmail).HasConversion(ColumnCrypto.RequiredStringConverter);
+            entity.Property(b => b.PrimaryGuestPhone).HasConversion(ColumnCrypto.RequiredStringConverter);
+            entity.Property(b => b.SpecialRequests).HasConversion(ColumnCrypto.NullableStringConverter);
             entity.Property(b => b.FeesAmount).HasPrecision(18, 2);
             entity.Property(b => b.TotalAmount).HasPrecision(18, 2);
 
