@@ -25,6 +25,7 @@ interface AuthContextType {
     phoneNumber?: string;
     role?: "Customer" | "OrgMember";
     preferredLanguage?: "en" | "kn";
+    otpCode?: string;
   }) => Promise<User>;
   loginWithGoogle: (preferredLanguage?: "en" | "kn") => Promise<User>;
   completeGoogleLogin: (jwtToken: string) => Promise<User>;
@@ -34,6 +35,10 @@ interface AuthContextType {
     fullName: string;
     phoneNumber?: string;
     preferredLanguage: "en" | "kn";
+    avatarUrl?: string;
+    gender?: string;
+    languagesSpoken?: string;
+    city?: string;
   }) => Promise<User>;
 }
 
@@ -90,6 +95,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     phoneNumber?: string;
     role?: "Customer" | "OrgMember";
     preferredLanguage?: "en" | "kn";
+    otpCode?: string;
   }): Promise<User> => {
     setIsLoading(true);
     try {
@@ -151,6 +157,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     fullName: string;
     phoneNumber?: string;
     preferredLanguage: "en" | "kn";
+    avatarUrl?: string;
+    gender?: string;
+    languagesSpoken?: string;
+    city?: string;
   }) => {
     const updated = await apiUpdateProfile(data);
     setUser(updated);

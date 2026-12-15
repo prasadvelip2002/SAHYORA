@@ -3,6 +3,10 @@ export interface User {
   email: string;
   fullName: string;
   phoneNumber?: string;
+  avatarUrl?: string;
+  gender?: string;
+  languagesSpoken?: string;
+  city?: string;
   role: "Customer" | "OrgMember" | "PlatformAdmin";
   preferredLanguage: "en" | "kn";
   memberships: OrgMembership[];

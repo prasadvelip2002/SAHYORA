@@ -20,6 +20,7 @@ import {
   Calendar,
   Check,
   CheckCircle2,
+  ChevronDown,
   Clock,
   Compass,
   Heart,
@@ -78,6 +79,7 @@ export default function ActivitiesScreen() {
   const [selectedRegion, setSelectedRegion] = useState<RegionFilter>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [sortBy, setSortBy] = useState<SortOption>("featured");
+  const [openDropdown, setOpenDropdown] = useState<"region" | "tribe" | "sort" | null>(null);
 
   const [detailsActivity, setDetailsActivity] = useState<ActivityItem | null>(null);
   const [activePhotoIndex, setActivePhotoIndex] = useState(0);
@@ -180,11 +182,48 @@ export default function ActivitiesScreen() {
     return sorted;
   }, [regionFilteredActivities, selectedTribe, sortBy]);
 
-  const cycleSort = () => {
-    const order: SortOption[] = ["featured", "price-asc", "price-desc", "rating"];
-    const next = order[(order.indexOf(sortBy) + 1) % order.length];
-    setSortBy(next);
-  };
+  const activeRegionOption = useMemo(
+    () => REGIONS.find((r) => r.id === selectedRegion) || REGIONS[0],
+    [selectedRegion]
+  );
+
+  const activeTribeOption = useMemo(
+    () => tribeOptions.find((t) => t.id === selectedTribe) || tribeOptions[0],
+    [tribeOptions, selectedTribe]
+  );
+
+  const regionCounts = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const counts: Record<RegionFilter, number> = {
+      all: 0,
+      dandeli: 0,
+      joida: 0,
+      gokarna: 0,
+      karwar: 0,
+    };
+    ACTIVITIES_DATA.forEach((item) => {
+      if (q) {
+        const hay = [
+          item.title,
+          item.titleKn,
+          item.destinationName,
+          item.destinationNameKn,
+          item.description,
+          item.badge,
+          item.provider || "",
+          item.tribeLabel,
+        ]
+          .join(" ")
+          .toLowerCase();
+        if (!hay.includes(q)) return;
+      }
+      counts.all += 1;
+      if (item.destination in counts) {
+        counts[item.destination as RegionFilter] += 1;
+      }
+    });
+    return counts;
+  }, [searchQuery]);
 
   const openDetails = (act: ActivityItem) => {
     setActivePhotoIndex(0);
@@ -369,82 +408,154 @@ export default function ActivitiesScreen() {
           )}
         </View>
 
-        {/* 2. CLEAN, LIGHTWEIGHT SEARCH & FILTERS */}
+        {/* 2. CLEAN SEARCH & DROPDOWN FILTERS */}
         <View style={[containerStyle, styles.sectionWrap, { gap: 10 }]}>
-          <View style={[styles.searchAndRegions, isDesktop && styles.searchAndRegionsRow]}>
-            <View style={[styles.searchBox, isDesktop && { flex: 1 }]}>
-              <Search size={16} color={Theme.colors.forestEvergreen} />
-              <TextInput
-                value={searchQuery}
-                onChangeText={setSearchQuery}
-                placeholder={
-                  isKn
-                    ? "ಸಾಹಸ, ರಾಫ್ಟಿಂಗ್, ಸ್ಥಳ ಹುಡುಕಿ..."
-                    : "Search rafting, treks, birding, or hub..."
-                }
-                placeholderTextColor={Theme.colors.slateMuted}
-                style={styles.searchInput}
-              />
-              {searchQuery.length > 0 && (
-                <Pressable onPress={() => setSearchQuery("")} hitSlop={8}>
-                  <X size={15} color={Theme.colors.slateMuted} />
-                </Pressable>
-              )}
-            </View>
-
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.pillsRow}
-            >
-              {REGIONS.map((reg) => {
-                const active = selectedRegion === reg.id;
-                return (
-                  <Pressable
-                    key={reg.id}
-                    onPress={() => setSelectedRegion(reg.id)}
-                    style={[styles.regionPill, active && styles.regionPillActive]}
-                  >
-                    <Text style={[styles.regionText, active && styles.regionTextActive]}>
-                      {isKn ? reg.labelKn : reg.label}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
+          <View style={[styles.searchBox]}>
+            <Search size={16} color={Theme.colors.forestEvergreen} />
+            <TextInput
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              placeholder={
+                isKn
+                  ? "ಸಾಹಸ, ರಾಫ್ಟಿಂಗ್, ಸ್ಥಳ ಹುಡುಕಿ..."
+                  : "Search rafting, treks, birding, or hub..."
+              }
+              placeholderTextColor={Theme.colors.slateMuted}
+              style={styles.searchInput}
+            />
+            {searchQuery.length > 0 && (
+              <Pressable onPress={() => setSearchQuery("")} hitSlop={8}>
+                <X size={15} color={Theme.colors.slateMuted} />
+              </Pressable>
+            )}
           </View>
 
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.pillsRow}
-          >
-            {tribeOptions.map((tr) => {
-              const active = selectedTribe === tr.id;
-              return (
-                <Pressable
-                  key={tr.id}
-                  onPress={() => setSelectedTribe(tr.id)}
-                  style={[styles.tribePill, active && styles.tribePillActive]}
+          <View style={styles.dropdownRow}>
+            <Pressable
+              onPress={() => setOpenDropdown("region")}
+              style={[
+                styles.dropdownTrigger,
+                selectedRegion !== "all" && styles.dropdownTriggerActive,
+              ]}
+            >
+              <MapPin
+                size={14}
+                color={
+                  selectedRegion !== "all"
+                    ? Theme.colors.white
+                    : Theme.colors.forestEvergreen
+                }
+              />
+              <View style={styles.dropdownLabelGroup}>
+                <Text
+                  style={[
+                    styles.dropdownPrefix,
+                    selectedRegion !== "all" && styles.dropdownPrefixActive,
+                  ]}
                 >
-                  {renderTribeIcon(tr.id, active)}
-                  <Text style={[styles.tribeText, active && styles.tribeTextActive]}>
-                    {tr.label}
-                  </Text>
-                  <View style={[styles.countBadge, active && styles.countBadgeActive]}>
-                    <Text
-                      style={[
-                        styles.countBadgeText,
-                        active && styles.countBadgeTextActive,
-                      ]}
-                    >
-                      {tr.count}
-                    </Text>
-                  </View>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
+                  {isKn ? "ಪ್ರದೇಶ" : "Region"}
+                </Text>
+                <Text
+                  style={[
+                    styles.dropdownValue,
+                    selectedRegion !== "all" && styles.dropdownValueActive,
+                  ]}
+                  numberOfLines={1}
+                >
+                  {isKn ? activeRegionOption.labelKn : activeRegionOption.label}
+                </Text>
+              </View>
+              <ChevronDown
+                size={15}
+                color={
+                  selectedRegion !== "all"
+                    ? Theme.colors.white
+                    : Theme.colors.forestDeep
+                }
+              />
+            </Pressable>
+
+            <Pressable
+              onPress={() => setOpenDropdown("tribe")}
+              style={[
+                styles.dropdownTrigger,
+                selectedTribe !== "all" && styles.dropdownTriggerActive,
+              ]}
+            >
+              {renderTribeIcon(selectedTribe, selectedTribe !== "all")}
+              <View style={styles.dropdownLabelGroup}>
+                <Text
+                  style={[
+                    styles.dropdownPrefix,
+                    selectedTribe !== "all" && styles.dropdownPrefixActive,
+                  ]}
+                >
+                  {isKn ? "ಗುಂಪು" : "Group"}
+                </Text>
+                <Text
+                  style={[
+                    styles.dropdownValue,
+                    selectedTribe !== "all" && styles.dropdownValueActive,
+                  ]}
+                  numberOfLines={1}
+                >
+                  {activeTribeOption.label} ({activeTribeOption.count})
+                </Text>
+              </View>
+              <ChevronDown
+                size={15}
+                color={
+                  selectedTribe !== "all"
+                    ? Theme.colors.white
+                    : Theme.colors.forestDeep
+                }
+              />
+            </Pressable>
+
+            <Pressable
+              onPress={() => setOpenDropdown("sort")}
+              style={[
+                styles.dropdownTrigger,
+                sortBy !== "featured" && styles.dropdownTriggerActive,
+              ]}
+            >
+              <ArrowUpDown
+                size={14}
+                color={
+                  sortBy !== "featured"
+                    ? Theme.colors.white
+                    : Theme.colors.forestEvergreen
+                }
+              />
+              <View style={styles.dropdownLabelGroup}>
+                <Text
+                  style={[
+                    styles.dropdownPrefix,
+                    sortBy !== "featured" && styles.dropdownPrefixActive,
+                  ]}
+                >
+                  {isKn ? "ವಿಂಗಡಣೆ" : "Sort"}
+                </Text>
+                <Text
+                  style={[
+                    styles.dropdownValue,
+                    sortBy !== "featured" && styles.dropdownValueActive,
+                  ]}
+                  numberOfLines={1}
+                >
+                  {isKn ? SORT_LABELS[sortBy].kn : SORT_LABELS[sortBy].en}
+                </Text>
+              </View>
+              <ChevronDown
+                size={15}
+                color={
+                  sortBy !== "featured"
+                    ? Theme.colors.white
+                    : Theme.colors.forestDeep
+                }
+              />
+            </Pressable>
+          </View>
         </View>
 
         {/* 3. COMPACT META BAR */}
@@ -455,12 +566,22 @@ export default function ActivitiesScreen() {
               : `${filteredActivities.length} pursuit${filteredActivities.length === 1 ? "" : "s"}`}
           </Text>
           <View style={styles.metaActions}>
-            <Pressable onPress={cycleSort} style={styles.sortBtn}>
-              <ArrowUpDown size={12} color={Theme.colors.forestDeep} />
-              <Text style={styles.sortValue}>
-                {isKn ? SORT_LABELS[sortBy].kn : SORT_LABELS[sortBy].en}
-              </Text>
-            </Pressable>
+            {(selectedRegion !== "all" || selectedTribe !== "all" || sortBy !== "featured" || searchQuery.trim() !== "") && (
+              <Pressable
+                onPress={() => {
+                  setSelectedRegion("all");
+                  setSelectedTribe("all");
+                  setSortBy("featured");
+                  setSearchQuery("");
+                }}
+                style={styles.sortBtn}
+              >
+                <X size={12} color={Theme.colors.forestDeep} />
+                <Text style={styles.sortValue}>
+                  {isKn ? "ಮರುಹೊಂದಿಸಿ" : "Reset"}
+                </Text>
+              </Pressable>
+            )}
             <Pressable onPress={() => router.push("/experiences")} style={styles.crossLinkBtn}>
               <Compass size={13} color={Theme.colors.forestDeep} />
               <Text style={styles.crossLinkText}>
@@ -1028,6 +1149,171 @@ export default function ActivitiesScreen() {
         </View>
       </Modal>
 
+      <Modal
+        visible={openDropdown !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setOpenDropdown(null)}
+      >
+        <Pressable
+          style={styles.dropdownBackdrop}
+          onPress={() => setOpenDropdown(null)}
+        >
+          <Pressable
+            style={styles.dropdownMenuCard}
+            onPress={(e) => e.stopPropagation()}
+          >
+            <View style={styles.dropdownMenuHeader}>
+              <Text style={styles.dropdownMenuTitle}>
+                {openDropdown === "region"
+                  ? isKn
+                    ? "ಪ್ರದೇಶ ಆಯ್ಕೆಮಾಡಿ"
+                    : "Choose Region"
+                  : openDropdown === "tribe"
+                  ? isKn
+                    ? "ಗುಂಪಿನ ವಿಧ ಆಯ್ಕೆಮಾಡಿ"
+                    : "Choose Group Type"
+                  : isKn
+                  ? "ವಿಂಗಡಣೆ ಆಯ್ಕೆಮಾಡಿ"
+                  : "Sort Pursuits"}
+              </Text>
+              <Pressable onPress={() => setOpenDropdown(null)} hitSlop={10}>
+                <X size={18} color={Theme.colors.forestDeep} />
+              </Pressable>
+            </View>
+
+            {openDropdown === "region" &&
+              REGIONS.map((reg) => {
+                const active = selectedRegion === reg.id;
+                return (
+                  <Pressable
+                    key={reg.id}
+                    onPress={() => {
+                      setSelectedRegion(reg.id);
+                      setOpenDropdown(null);
+                    }}
+                    style={[
+                      styles.dropdownOptionRow,
+                      active && styles.dropdownOptionRowActive,
+                    ]}
+                  >
+                    <View style={styles.dropdownOptionLeft}>
+                      <MapPin
+                        size={15}
+                        color={
+                          active
+                            ? Theme.colors.forestDeep
+                            : Theme.colors.slateMuted
+                        }
+                      />
+                      <Text
+                        style={[
+                          styles.dropdownOptionText,
+                          active && styles.dropdownOptionTextActive,
+                        ]}
+                      >
+                        {isKn ? reg.labelKn : reg.label}
+                      </Text>
+                    </View>
+                    <View style={styles.dropdownOptionRight}>
+                      <View style={styles.dropdownOptionCountPill}>
+                        <Text style={styles.dropdownOptionCountText}>
+                          {regionCounts[reg.id]}
+                        </Text>
+                      </View>
+                      {active && (
+                        <Check size={16} color={Theme.colors.forestDeep} />
+                      )}
+                    </View>
+                  </Pressable>
+                );
+              })}
+
+            {openDropdown === "tribe" &&
+              tribeOptions.map((tr) => {
+                const active = selectedTribe === tr.id;
+                return (
+                  <Pressable
+                    key={tr.id}
+                    onPress={() => {
+                      setSelectedTribe(tr.id);
+                      setOpenDropdown(null);
+                    }}
+                    style={[
+                      styles.dropdownOptionRow,
+                      active && styles.dropdownOptionRowActive,
+                    ]}
+                  >
+                    <View style={styles.dropdownOptionLeft}>
+                      {renderTribeIcon(tr.id, false)}
+                      <Text
+                        style={[
+                          styles.dropdownOptionText,
+                          active && styles.dropdownOptionTextActive,
+                        ]}
+                      >
+                        {tr.label}
+                      </Text>
+                    </View>
+                    <View style={styles.dropdownOptionRight}>
+                      <View style={styles.dropdownOptionCountPill}>
+                        <Text style={styles.dropdownOptionCountText}>
+                          {tr.count}
+                        </Text>
+                      </View>
+                      {active && (
+                        <Check size={16} color={Theme.colors.forestDeep} />
+                      )}
+                    </View>
+                  </Pressable>
+                );
+              })}
+
+            {openDropdown === "sort" &&
+              (["featured", "price-asc", "price-desc", "rating"] as SortOption[]).map(
+                (key) => {
+                  const active = sortBy === key;
+                  return (
+                    <Pressable
+                      key={key}
+                      onPress={() => {
+                        setSortBy(key);
+                        setOpenDropdown(null);
+                      }}
+                      style={[
+                        styles.dropdownOptionRow,
+                        active && styles.dropdownOptionRowActive,
+                      ]}
+                    >
+                      <View style={styles.dropdownOptionLeft}>
+                        <ArrowUpDown
+                          size={15}
+                          color={
+                            active
+                              ? Theme.colors.forestDeep
+                              : Theme.colors.slateMuted
+                          }
+                        />
+                        <Text
+                          style={[
+                            styles.dropdownOptionText,
+                            active && styles.dropdownOptionTextActive,
+                          ]}
+                        >
+                          {isKn ? SORT_LABELS[key].kn : SORT_LABELS[key].en}
+                        </Text>
+                      </View>
+                      {active && (
+                        <Check size={16} color={Theme.colors.forestDeep} />
+                      )}
+                    </Pressable>
+                  );
+                }
+              )}
+          </Pressable>
+        </Pressable>
+      </Modal>
+
       <CalendarPickerModal
         visible={calendarOpen}
         mode="single"
@@ -1220,6 +1506,132 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 7,
     paddingVertical: 1,
+  },
+  dropdownRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+  dropdownTrigger: {
+    flexGrow: 1,
+    flexBasis: "30%",
+    minWidth: 105,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 7,
+    backgroundColor: Theme.colors.white,
+    borderWidth: 1,
+    borderColor: Theme.colors.sageBorder,
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  dropdownTriggerActive: {
+    backgroundColor: Theme.colors.forestDeep,
+    borderColor: Theme.colors.forestDeep,
+  },
+  dropdownLabelGroup: {
+    flex: 1,
+    minWidth: 0,
+  },
+  dropdownPrefix: {
+    fontSize: 9.5,
+    fontWeight: "700",
+    color: Theme.colors.slateMuted,
+    textTransform: "uppercase",
+    letterSpacing: 0.4,
+  },
+  dropdownPrefixActive: {
+    color: Theme.colors.mintMuted,
+  },
+  dropdownValue: {
+    fontSize: 12.5,
+    fontWeight: "700",
+    color: Theme.colors.forestDeep,
+  },
+  dropdownValueActive: {
+    color: Theme.colors.white,
+  },
+  dropdownBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(10, 27, 20, 0.48)",
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 20,
+  },
+  dropdownMenuCard: {
+    width: "100%",
+    maxWidth: 380,
+    backgroundColor: Theme.colors.white,
+    borderRadius: 20,
+    padding: 14,
+    gap: 6,
+    borderWidth: 1,
+    borderColor: Theme.colors.sageBorder,
+    shadowColor: "#0E241A",
+    shadowOpacity: 0.22,
+    shadowRadius: 20,
+    elevation: 10,
+  },
+  dropdownMenuHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingHorizontal: 6,
+    paddingBottom: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: Theme.colors.sageBorder,
+    marginBottom: 4,
+  },
+  dropdownMenuTitle: {
+    fontFamily: Theme.fonts.serif,
+    fontSize: 17,
+    fontWeight: "700",
+    color: Theme.colors.forestDeep,
+  },
+  dropdownOptionRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+    borderRadius: 12,
+  },
+  dropdownOptionRowActive: {
+    backgroundColor: Theme.colors.mutedSage,
+  },
+  dropdownOptionLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  dropdownOptionRight: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  dropdownOptionText: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: Theme.colors.charcoal,
+  },
+  dropdownOptionTextActive: {
+    fontWeight: "800",
+    color: Theme.colors.forestDeep,
+  },
+  dropdownOptionCountPill: {
+    backgroundColor: Theme.colors.warmIvory,
+    borderWidth: 1,
+    borderColor: Theme.colors.sageBorder,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 999,
+  },
+  dropdownOptionCountText: {
+    fontSize: 11.5,
+    fontWeight: "700",
+    color: Theme.colors.forestDeep,
   },
   regionPill: {
     paddingHorizontal: 12,

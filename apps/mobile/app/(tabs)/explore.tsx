@@ -23,28 +23,28 @@ import { useLanguage } from "../../src/context/LanguageContext";
 import { useResponsiveLayout } from "../../src/components/ResponsiveWrap";
 
 const DEFAULT_DESTINATIONS = [
-  { slug: "all", label: "All Hubs" },
-  { slug: "joida", label: "Joida" },
-  { slug: "dandeli", label: "Dandeli" },
-  { slug: "sirsi", label: "Sirsi" },
-  { slug: "gokarna", label: "Gokarna" },
-  { slug: "karwar", label: "Karwar" },
+  { slug: "all", label: "All Hubs", labelKn: "ಎಲ್ಲಾ ತಾಣಗಳು" },
+  { slug: "joida", label: "Joida", labelKn: "ಜೋಯಿಡಾ" },
+  { slug: "dandeli", label: "Dandeli", labelKn: "ದಾಂಡೇಲಿ" },
+  { slug: "sirsi", label: "Sirsi", labelKn: "ಶಿರಸಿ" },
+  { slug: "gokarna", label: "Gokarna", labelKn: "ಗೋಕರ್ಣ" },
+  { slug: "karwar", label: "Karwar", labelKn: "ಕಾರವಾರ" },
 ];
 
 const CATEGORIES = [
-  { slug: "all", label: "All Styles" },
-  { slug: "cottages", label: "Cottages" },
-  { slug: "homestays", label: "Homestays" },
-  { slug: "glamping", label: "Glamping" },
-  { slug: "nature-stays", label: "Treehouses" },
+  { slug: "all", label: "All Styles", labelKn: "ಎಲ್ಲಾ ವಿಧಗಳು" },
+  { slug: "cottages", label: "Cottages", labelKn: "ಕಾಟೇಜ್‌ಗಳು" },
+  { slug: "homestays", label: "Homestays", labelKn: "ಹೋಂಸ್ಟೇಗಳು" },
+  { slug: "glamping", label: "Glamping", labelKn: "ಗ್ಲಾಂಪಿಂಗ್" },
+  { slug: "nature-stays", label: "Treehouses", labelKn: "ಟ್ರೀಹೌಸ್‌ಗಳು" },
 ];
 
 const SORTS = [
-  { key: "rating", label: "Top Rated" },
-  { key: "newest", label: "Newest" },
-  { key: "price_asc", label: "Price ↑" },
-  { key: "price_desc", label: "Price ↓" },
-  { key: "distance", label: "Nearest" },
+  { key: "rating", label: "Top Rated", labelKn: "ಅತ್ಯುತ್ತಮ ರೇಟಿಂಗ್" },
+  { key: "newest", label: "Newest", labelKn: "ಹೊಸದು" },
+  { key: "price_asc", label: "Price ↑", labelKn: "ಬೆಲೆ ↑" },
+  { key: "price_desc", label: "Price ↓", labelKn: "ಬೆಲೆ ↓" },
+  { key: "distance", label: "Nearest", labelKn: "ಹತ್ತಿರದ" },
 ];
 
 export default function ExploreScreen() {
@@ -65,15 +65,22 @@ export default function ExploreScreen() {
   const [locating, setLocating] = useState(false);
 
   const [properties, setProperties] = useState<PropertySummary[]>([]);
-  const [hubOptions, setHubOptions] = useState(DEFAULT_DESTINATIONS);
+  const [hubOptions, setHubOptions] = useState<{ slug: string; label: string; labelKn?: string }[]>(
+    DEFAULT_DESTINATIONS
+  );
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     getDestinations()
       .then((list: Destination[]) => {
         if (!list || list.length === 0) return;
-        const dynamic = list.map((d) => ({ slug: d.slug, label: d.name }));
-        setHubOptions([{ slug: "all", label: "All Hubs" }, ...dynamic]);
+        const knMap = new Map(DEFAULT_DESTINATIONS.map((d) => [d.slug, d.labelKn]));
+        const dynamic = list.map((d) => ({
+          slug: d.slug,
+          label: d.name,
+          labelKn: knMap.get(d.slug.toLowerCase()) || d.name,
+        }));
+        setHubOptions([DEFAULT_DESTINATIONS[0], ...dynamic]);
       })
       .catch(() => {});
   }, []);
@@ -141,7 +148,7 @@ export default function ExploreScreen() {
             <TextInput
               value={queryText}
               onChangeText={setQueryText}
-              placeholder="Search Joida, Sirsi, PIN..."
+              placeholder={isKn ? "ಜೋಯಿಡಾ, ಶಿರಸಿ, ಪಿನ್ ಹುಡುಕಿ..." : "Search Joida, Sirsi, PIN..."}
               placeholderTextColor={Theme.colors.slateMuted}
               style={styles.searchInput}
               returnKeyType="search"
@@ -193,7 +200,9 @@ export default function ExploreScreen() {
                 onPress={() => setDestination(d.slug)}
                 style={[styles.chip, active && styles.chipActive]}
               >
-                <Text style={[styles.chipText, active && styles.chipTextActive]}>{d.label}</Text>
+                <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                  {isKn ? d.labelKn || d.label : d.label}
+                </Text>
               </Pressable>
             );
           })}
@@ -219,7 +228,7 @@ export default function ExploreScreen() {
                     style={[styles.subChip, active && styles.subChipActive]}
                   >
                     <Text style={[styles.subChipText, active && styles.subChipTextActive]}>
-                      {c.label}
+                      {isKn ? c.labelKn : c.label}
                     </Text>
                   </Pressable>
                 );
@@ -245,7 +254,9 @@ export default function ExploreScreen() {
                     }}
                     style={[styles.sortPill, active && styles.sortPillActive]}
                   >
-                    <Text style={[styles.sortText, active && styles.sortTextActive]}>{s.label}</Text>
+                    <Text style={[styles.sortText, active && styles.sortTextActive]}>
+                      {isKn ? s.labelKn : s.label}
+                    </Text>
                   </Pressable>
                 );
               })}
@@ -257,7 +268,9 @@ export default function ExploreScreen() {
       {/* Slim Results + List/Map Bar */}
       <View style={[styles.metaBar, containerStyle]}>
         <Text style={[styles.countText, isKn && styles.countTextKn]}>
-          {formatNumber(properties.length)} sanctuaries available
+          {isKn
+            ? `${formatNumber(properties.length)} ತಾಣಗಳು ಲಭ್ಯವಿವೆ`
+            : `${formatNumber(properties.length)} sanctuaries available`}
         </Text>
 
         <View style={styles.viewToggle}>
@@ -270,7 +283,7 @@ export default function ExploreScreen() {
               color={viewMode === "list" ? Theme.colors.white : Theme.colors.forestDeep}
             />
             <Text style={[styles.toggleText, viewMode === "list" && styles.toggleTextActive]}>
-              List
+              {isKn ? "ಪಟ್ಟಿ" : "List"}
             </Text>
           </Pressable>
           <Pressable
@@ -282,7 +295,7 @@ export default function ExploreScreen() {
               color={viewMode === "map" ? Theme.colors.white : Theme.colors.forestDeep}
             />
             <Text style={[styles.toggleText, viewMode === "map" && styles.toggleTextActive]}>
-              Map
+              {isKn ? "ನಕ್ಷೆ" : "Map"}
             </Text>
           </Pressable>
         </View>
@@ -292,7 +305,9 @@ export default function ExploreScreen() {
       {loading ? (
         <View style={styles.center}>
           <ActivityIndicator size="large" color={Theme.colors.forestDeep} />
-          <Text style={styles.loadingText}>Discovering Western Ghats stays...</Text>
+          <Text style={styles.loadingText}>
+            {isKn ? "ಪಶ್ಚಿಮ ಘಟ್ಟದ ತಾಣಗಳನ್ನು ಹುಡುಕಲಾಗುತ್ತಿದೆ..." : "Discovering Western Ghats stays..."}
+          </Text>
         </View>
       ) : viewMode === "map" ? (
         <View style={[{ flex: 1, padding: 14 }, containerStyle]}>
@@ -325,9 +340,13 @@ export default function ExploreScreen() {
           )}
           ListEmptyComponent={
             <View style={styles.emptyBox}>
-              <Text style={styles.emptyTitle}>No stays match those filters</Text>
+              <Text style={styles.emptyTitle}>
+                {isKn ? "ಈ ಫಿಲ್ಟರ್‌ಗಳಿಗೆ ಯಾವುದೇ ತಾಣಗಳಿಲ್ಲ" : "No stays match those filters"}
+              </Text>
               <Text style={styles.emptySub}>
-                Try clearing your destination or category filter to view all sanctuaries.
+                {isKn
+                  ? "ಎಲ್ಲಾ ತಾಣಗಳನ್ನು ನೋಡಲು ದಯವಿಟ್ಟು ಫಿಲ್ಟರ್ ತೆರವುಗೊಳಿಸಿ."
+                  : "Try clearing your destination or category filter to view all sanctuaries."}
               </Text>
               <Pressable
                 onPress={() => {
@@ -337,7 +356,9 @@ export default function ExploreScreen() {
                 }}
                 style={styles.resetBtn}
               >
-                <Text style={styles.resetBtnText}>Reset Filters</Text>
+                <Text style={styles.resetBtnText}>
+                  {isKn ? "ಫಿಲ್ಟರ್ ಮರುಹೊಂದಿಸಿ" : "Reset Filters"}
+                </Text>
               </Pressable>
             </View>
           }

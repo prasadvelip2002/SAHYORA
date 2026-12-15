@@ -41,6 +41,14 @@ public class AuthController : ControllerBase
 
     private static readonly ConcurrentDictionary<string, GoogleLoginSession> GoogleSessions = new();
     private static readonly ConcurrentDictionary<string, PasswordResetEntry> PasswordResetTokens = new();
+    private static readonly ConcurrentDictionary<string, PasswordResetEntry> SignupOtpTokens = new();
+
+    private static bool IsValidPhoneNumber(string? phone)
+    {
+        if (string.IsNullOrWhiteSpace(phone)) return false;
+        int digits = phone.Count(char.IsDigit);
+        return digits >= 10 && digits <= 15;
+    }
 
     private readonly AavoraDbContext _db;
     private readonly IJwtService _jwt;
@@ -59,12 +67,86 @@ public class AuthController : ControllerBase
         _httpClientFactory = httpClientFactory;
     }
 
+    [HttpPost("send-signup-otp")]
+    public async Task<ActionResult> SendSignupOtp([FromBody] SendSignupOtpRequest req)
+    {
+        if (string.IsNullOrWhiteSpace(req.FullName))
+        {
+            return BadRequest(new { message = "Full name is required." });
+        }
+
+        if (!IsValidPhoneNumber(req.PhoneNumber))
+        {
+            return BadRequest(new { message = "A valid 10-digit phone number is required." });
+        }
+
+        if (string.IsNullOrWhiteSpace(req.Email))
+        {
+            return BadRequest(new { message = "Email address is required." });
+        }
+
+        string emailLower = req.Email.Trim().ToLowerInvariant();
+        if (await _db.Users.AnyAsync(u => u.Email == emailLower))
+        {
+            return Conflict(new { message = "An account with this email already exists. Please sign in instead." });
+        }
+
+        string code = RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
+        SignupOtpTokens[emailLower] = new PasswordResetEntry(
+            code,
+            DateTimeOffset.UtcNow.AddMinutes(15),
+            0
+        );
+
+        var subject = "KaravaliGo Account Verification OTP";
+        var bodyText =
+            $"Hello {req.FullName.Trim()},\n\nYour KaravaliGo sign-up verification code is: {code}\nThis code expires in 15 minutes.\n\nIf you did not request this, you can safely ignore this email.";
+
+        var (emailSent, deliveryNote) = await TrySendVerificationEmailAsync(
+            emailLower,
+            req.FullName.Trim(),
+            subject,
+            bodyText
+        );
+
+        await _db.AuditLogs.AddAsync(new AuditLog
+        {
+            Id = Guid.NewGuid(),
+            Action = "SignupOtpRequest",
+            EntityName = "User",
+            EntityId = emailLower,
+            Details = emailSent
+                ? $"Sign-up verification OTP emailed to {emailLower} via {deliveryNote}."
+                : $"Sign-up OTP for {emailLower}: {code} (valid 15 min) · Delivery skipped/failed: {deliveryNote}",
+            TimestampUtc = DateTime.UtcNow
+        });
+        await _db.SaveChangesAsync();
+
+        return Ok(new
+        {
+            emailSent,
+            message = emailSent
+                ? "A 6-digit verification OTP has been sent to your email (valid for 15 minutes). Check your Inbox and Spam folder."
+                : "A 6-digit verification OTP has been generated (valid for 15 minutes). Check Super Admin → Audit Logs if email delivery failed."
+        });
+    }
+
     [HttpPost("register")]
     public async Task<ActionResult<AuthResponse>> Register([FromBody] RegisterRequest req)
     {
         if (string.IsNullOrWhiteSpace(req.Email) || string.IsNullOrWhiteSpace(req.Password))
         {
             return BadRequest(new { message = "Email and password are required." });
+        }
+
+        if (string.IsNullOrWhiteSpace(req.FullName))
+        {
+            return BadRequest(new { message = "Full name is required." });
+        }
+
+        if (!IsValidPhoneNumber(req.PhoneNumber))
+        {
+            return BadRequest(new { message = "A valid 10-digit phone number is required." });
         }
 
         if (!IsStrongPassword(req.Password))
@@ -76,6 +158,44 @@ public class AuthController : ControllerBase
         if (await _db.Users.AnyAsync(u => u.Email == emailLower))
         {
             return Conflict(new { message = "An account with this email already exists." });
+        }
+
+        if (SignupOtpTokens.TryGetValue(emailLower, out var otpEntry) || !string.IsNullOrWhiteSpace(req.OtpCode))
+        {
+            if (string.IsNullOrWhiteSpace(req.OtpCode))
+            {
+                return BadRequest(new { message = "Please enter the 6-digit verification OTP sent to your email." });
+            }
+
+            if (otpEntry == null)
+            {
+                return BadRequest(new { message = "No active sign-up OTP found. Please request a new OTP." });
+            }
+
+            if (otpEntry.ExpiresAtUtc < DateTimeOffset.UtcNow)
+            {
+                SignupOtpTokens.TryRemove(emailLower, out _);
+                return BadRequest(new { message = "Verification OTP has expired. Please request a new code." });
+            }
+
+            if (otpEntry.Attempts >= 5)
+            {
+                SignupOtpTokens.TryRemove(emailLower, out _);
+                return BadRequest(new { message = "Too many incorrect OTP attempts. Please request a new code." });
+            }
+
+            var expectedBytes = Encoding.UTF8.GetBytes(otpEntry.Code);
+            var actualBytes = Encoding.UTF8.GetBytes(req.OtpCode.Trim());
+            bool validOtp = expectedBytes.Length == actualBytes.Length &&
+                            CryptographicOperations.FixedTimeEquals(expectedBytes, actualBytes);
+
+            if (!validOtp)
+            {
+                SignupOtpTokens[emailLower] = otpEntry with { Attempts = otpEntry.Attempts + 1 };
+                return BadRequest(new { message = "Invalid verification OTP. Please check and try again." });
+            }
+
+            SignupOtpTokens.TryRemove(emailLower, out _);
         }
 
         // Public sign-up creates Traveler (Customer) accounts only to prevent unverified/scam resort listings.
@@ -809,6 +929,15 @@ public class AuthController : ControllerBase
         string subject = "KaravaliGo Password Reset Verification Code";
         string bodyText =
             $"Hello {fullName},\n\nYour KaravaliGo password reset code is: {code}\nThis code expires in 15 minutes.\n\nIf you did not request this, you can safely ignore this email.";
+        return await TrySendVerificationEmailAsync(toEmail, fullName, subject, bodyText);
+    }
+
+    private async Task<(bool Sent, string Note)> TrySendVerificationEmailAsync(
+        string toEmail,
+        string fullName,
+        string subject,
+        string bodyText)
+    {
         var errors = new List<string>();
 
         // 1. Brevo HTTPS Email API (works for ANY recipient email with a free verified Gmail sender)

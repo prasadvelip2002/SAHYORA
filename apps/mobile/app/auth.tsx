@@ -19,7 +19,13 @@ import Svg, { Path } from "react-native-svg";
 import { Theme } from "../src/constants/theme";
 import { useAuth } from "../src/context/AuthContext";
 import { useLanguage } from "../src/context/LanguageContext";
-import { forgotPasswordApi, resetPasswordApi } from "../src/lib/api";
+import {
+  forgotPasswordApi,
+  registerUser,
+  resetPasswordApi,
+  sendSignupOtpApi,
+  warmUpBackend,
+} from "../src/lib/api";
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -48,7 +54,7 @@ function GoogleLogo({ size = 20 }: { size?: number }) {
 
 export default function AuthScreen() {
   const router = useRouter();
-  const { user, login, register, loginWithGoogle } = useAuth();
+  const { user, login, loginWithGoogle } = useAuth();
   const { language, t } = useLanguage();
 
   const [mode, setMode] = useState<"login" | "register">("login");
@@ -71,9 +77,17 @@ export default function AuthScreen() {
   const [submitting, setSubmitting] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [signupOtpStep, setSignupOtpStep] = useState(false);
+  const [signupOtpCode, setSignupOtpCode] = useState("");
+  const [signupOtpInfo, setSignupOtpInfo] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const hasNavigatedRef = useRef(false);
 
   const isKn = language === "kn";
+
+  useEffect(() => {
+    warmUpBackend();
+  }, []);
 
   const passwordChecks = [
     {
@@ -118,6 +132,7 @@ export default function AuthScreen() {
 
   const handleSubmit = async () => {
     setErrorMessage(null);
+    setSuccessMessage(null);
 
     if (!email.trim() || !password.trim()) {
       setErrorMessage(
@@ -126,20 +141,66 @@ export default function AuthScreen() {
       return;
     }
 
-    if (mode === "register" && !fullName.trim()) {
-      setErrorMessage(
-        isKn ? "ಖಾತೆ ತೆರೆಯಲು ನಿಮ್ಮ ಪೂರ್ಣ ಹೆಸರನ್ನು ನಮೂದಿಸಿ." : "Please enter your full name to sign up."
-      );
-      return;
-    }
+    if (mode === "register") {
+      if (!fullName.trim()) {
+        setErrorMessage(
+          isKn ? "ಖಾತೆ ತೆರೆಯಲು ನಿಮ್ಮ ಪೂರ್ಣ ಹೆಸರನ್ನು ನಮೂದಿಸಿ." : "Please enter your full name to sign up."
+        );
+        return;
+      }
 
-    if (mode === "register" && !isStrongPassword) {
-      setErrorMessage(
-        isKn
-          ? "ದಯವಿಟ್ಟು ಬಲವಾದ ಪಾಸ್‌ವರ್ಡ್ ಬಳಸಿ (ಕನಿಷ್ಠ 8 ಅಕ್ಷರಗಳು, ದೊಡ್ಡ ಅಕ್ಷರ, ಸಣ್ಣ ಅಕ್ಷರ, ಸಂಖ್ಯೆ ಮತ್ತು ವಿಶೇಷ ಚಿಹ್ನೆ)."
-          : "Please use a strong password (8+ chars with uppercase, lowercase, number, and special character)."
-      );
-      return;
+      const phoneDigits = phoneNumber.replace(/\D/g, "");
+      if (phoneDigits.length < 10 || phoneDigits.length > 15) {
+        setErrorMessage(
+          isKn
+            ? "ದಯವಿಟ್ಟು ಮಾನ್ಯವಾದ 10 ಅಂಕಿಯ ಫೋನ್ ಸಂಖ್ಯೆಯನ್ನು ನಮೂದಿಸಿ."
+            : "Please enter a valid 10-digit phone number."
+        );
+        return;
+      }
+
+      if (!isStrongPassword) {
+        setErrorMessage(
+          isKn
+            ? "ದಯವಿಟ್ಟು ಬಲವಾದ ಪಾಸ್‌ವರ್ಡ್ ಬಳಸಿ (ಕನಿಷ್ಠ 8 ಅಕ್ಷರಗಳು, ದೊಡ್ಡ ಅಕ್ಷರ, ಸಣ್ಣ ಅಕ್ಷರ, ಸಂಖ್ಯೆ ಮತ್ತು ವಿಶೇಷ ಚಿಹ್ನೆ)."
+            : "Please use a strong password (8+ chars with uppercase, lowercase, number, and special character)."
+        );
+        return;
+      }
+
+      if (!signupOtpStep) {
+        setSubmitting(true);
+        try {
+          const otpRes = await sendSignupOtpApi({
+            email: email.trim(),
+            fullName: fullName.trim(),
+            phoneNumber: phoneNumber.trim(),
+          });
+          setSignupOtpStep(true);
+          setSignupOtpCode("");
+          setSignupOtpInfo(otpRes.message);
+          return;
+        } catch (err: any) {
+          const msg = String(err?.message || "");
+          setErrorMessage(
+            msg.includes("404")
+              ? isKn
+                ? "ಸರ್ವರ್ OTP ಸೇವೆ ಅಪ್‌ಡೇಟ್ ಆಗುತ್ತಿದೆ — ಕೆಲವು ಕ್ಷಣಗಳಲ್ಲಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ."
+                : "OTP verification endpoint is deploying on server. Please try again in a few seconds."
+              : msg || "Could not send verification OTP. Please try again."
+          );
+          return;
+        } finally {
+          setSubmitting(false);
+        }
+      } else if (signupOtpCode.trim().length < 6) {
+        setErrorMessage(
+          isKn
+            ? "ನಿಮ್ಮ ಇಮೇಲ್‌ಗೆ ಬಂದ 6-ಅಂಕಿಯ OTP ಅನ್ನು ನಮೂದಿಸಿ."
+            : "Please enter the 6-digit verification OTP sent to your email."
+        );
+        return;
+      }
     }
 
     setSubmitting(true);
@@ -147,17 +208,48 @@ export default function AuthScreen() {
       if (mode === "login") {
         await login(email.trim(), password);
       } else {
-        await register({
-          email: email.trim(),
-          password,
-          fullName: fullName.trim(),
-          phoneNumber: phoneNumber.trim() || undefined,
-          role: "Customer",
-          preferredLanguage: language,
-        });
+        await registerUser(
+          {
+            email: email.trim(),
+            password,
+            fullName: fullName.trim(),
+            phoneNumber: phoneNumber.trim(),
+            role: "Customer",
+            preferredLanguage: language,
+            otpCode: signupOtpCode.trim(),
+          },
+          false
+        );
+        setSignupOtpStep(false);
+        setSignupOtpCode("");
+        setSignupOtpInfo(null);
+        setPassword("");
+        setMode("login");
+        setSuccessMessage(
+          isKn
+            ? "ಖಾತೆ ಪರಿಶೀಲನೆ ಪೂರ್ಣಗೊಂಡಿದೆ ಮತ್ತು ರಚಿಸಲಾಗಿದೆ! ದಯವಿಟ್ಟು ಕೆಳಗೆ ಸೈನ್ ಇನ್ ಮಾಡಿ."
+            : "Account verified & created! You can now sign in with your email and password."
+        );
       }
     } catch (err: any) {
       setErrorMessage(err?.message || "Could not sign in. Please check your credentials.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleResendSignupOtp = async () => {
+    setErrorMessage(null);
+    setSubmitting(true);
+    try {
+      const otpRes = await sendSignupOtpApi({
+        email: email.trim(),
+        fullName: fullName.trim(),
+        phoneNumber: phoneNumber.trim(),
+      });
+      setSignupOtpInfo(otpRes.message);
+    } catch (err: any) {
+      setErrorMessage(err?.message || "Could not resend OTP right now.");
     } finally {
       setSubmitting(false);
     }
@@ -177,6 +269,10 @@ export default function AuthScreen() {
 
   const toggleMode = () => {
     setErrorMessage(null);
+    setSuccessMessage(null);
+    setSignupOtpStep(false);
+    setSignupOtpCode("");
+    setSignupOtpInfo(null);
     setMode((prev) => (prev === "login" ? "register" : "login"));
   };
 
@@ -210,6 +306,46 @@ export default function AuthScreen() {
                 ? "ಹೊಸ KaravaliGo ಖಾತೆ ರಚಿಸಿ"
                 : "Create KaravaliGo Account"}
           </Text>
+          {mode === "register" && signupOtpStep && (
+            <View style={styles.otpVerifyBox}>
+              <Text style={styles.otpVerifyTitle}>
+                {isKn ? "6-ಅಂಕಿಯ ಇಮೇಲ್ OTP ಪರಿಶೀಲಿಸಿ *" : "Verify 6-Digit Email OTP *"}
+              </Text>
+              {signupOtpInfo ? (
+                <Text style={styles.otpVerifyInfo}>{signupOtpInfo}</Text>
+              ) : null}
+              <TextInput
+                value={signupOtpCode}
+                onChangeText={setSignupOtpCode}
+                placeholder={isKn ? "6-ಅಂಕಿಯ OTP ನಮೂದಿಸಿ" : "Enter 6-digit OTP"}
+                keyboardType="number-pad"
+                maxLength={6}
+                placeholderTextColor={Theme.colors.slateMuted}
+                style={styles.input}
+                editable={!busy}
+              />
+              <View style={styles.otpActionsRow}>
+                <Pressable onPress={() => void handleResendSignupOtp()} disabled={busy}>
+                  <Text style={styles.otpActionLink}>
+                    {isKn ? "OTP ಮರುಕಳುಹಿಸಿ" : "Resend OTP"}
+                  </Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => {
+                    setSignupOtpStep(false);
+                    setSignupOtpCode("");
+                    setErrorMessage(null);
+                  }}
+                  disabled={busy}
+                >
+                  <Text style={styles.otpActionLink}>
+                    {isKn ? "ವಿವರಗಳನ್ನು ಬದಲಿಸಿ" : "Edit Details"}
+                  </Text>
+                </Pressable>
+              </View>
+            </View>
+          )}
+
           {mode === "login" && (
             <Text style={{ fontSize: 12, color: Theme.colors.slateMuted, marginBottom: 12, lineHeight: 17 }}>
               {isKn
@@ -231,7 +367,7 @@ export default function AuthScreen() {
               />
 
               <Text style={styles.label}>
-                {isKn ? "ಫೋನ್ ಸಂಖ್ಯೆ (ಐಚ್ಛಿಕ)" : "Phone Number (Optional)"}
+                {isKn ? "ಫೋನ್ ಸಂಖ್ಯೆ *" : "Phone Number *"}
               </Text>
               <TextInput
                 value={phoneNumber}
@@ -240,7 +376,7 @@ export default function AuthScreen() {
                 keyboardType="phone-pad"
                 placeholderTextColor={Theme.colors.slateMuted}
                 style={styles.input}
-                editable={!busy}
+                editable={!busy && !signupOtpStep}
               />
             </>
           )}
@@ -359,6 +495,46 @@ export default function AuthScreen() {
             </View>
           )}
 
+          {mode === "register" && signupOtpStep && (
+            <View style={styles.otpVerifyBox}>
+              <Text style={styles.otpVerifyTitle}>
+                {isKn ? "6-ಅಂಕಿಯ ಇಮೇಲ್ OTP ಪರಿಶೀಲಿಸಿ *" : "Verify 6-Digit Email OTP *"}
+              </Text>
+              {signupOtpInfo ? (
+                <Text style={styles.otpVerifyInfo}>{signupOtpInfo}</Text>
+              ) : null}
+              <TextInput
+                value={signupOtpCode}
+                onChangeText={setSignupOtpCode}
+                placeholder={isKn ? "6-ಅಂಕಿಯ OTP ನಮೂದಿಸಿ" : "Enter 6-digit OTP"}
+                keyboardType="number-pad"
+                maxLength={6}
+                placeholderTextColor={Theme.colors.slateMuted}
+                style={styles.input}
+                editable={!busy}
+              />
+              <View style={styles.otpActionsRow}>
+                <Pressable onPress={() => void handleResendSignupOtp()} disabled={busy}>
+                  <Text style={styles.otpActionLink}>
+                    {isKn ? "OTP ಮರುಕಳುಹಿಸಿ" : "Resend OTP"}
+                  </Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => {
+                    setSignupOtpStep(false);
+                    setSignupOtpCode("");
+                    setErrorMessage(null);
+                  }}
+                  disabled={busy}
+                >
+                  <Text style={styles.otpActionLink}>
+                    {isKn ? "ವಿವರಗಳನ್ನು ಬದಲಿಸಿ" : "Edit Details"}
+                  </Text>
+                </Pressable>
+              </View>
+            </View>
+          )}
+
           {mode === "login" && (
             <Pressable
               onPress={() => {
@@ -382,6 +558,19 @@ export default function AuthScreen() {
               ? "ಮುಂದುವರಿಯುವ ಮೂಲಕ, ನೀವು KaravaliGo ನಿಯಮಗಳು ಮತ್ತು ಗೌಪ್ಯತಾ ನೀತಿಯನ್ನು ಒಪ್ಪುತ್ತೀರಿ."
               : "By continuing, you agree to the KaravaliGo Terms & Conditions and Privacy Policy."}
           </Text>
+
+          {successMessage && (
+            <View
+              style={[
+                styles.errorBox,
+                { backgroundColor: "#E5F4EC", borderColor: "#A7DFC1" },
+              ]}
+            >
+              <Text style={[styles.errorText, { color: Theme.colors.forestDeep }]}>
+                {successMessage}
+              </Text>
+            </View>
+          )}
 
           {errorMessage && (
             <View style={styles.errorBox}>
@@ -407,9 +596,13 @@ export default function AuthScreen() {
                   ? isKn
                     ? "ಲಾಗಿನ್"
                     : "Login"
-                  : isKn
-                    ? "ಸೈನ್ ಅಪ್"
-                    : "Sign Up"}
+                  : signupOtpStep
+                    ? isKn
+                      ? "OTP ಪರಿಶೀಲಿಸಿ & ಖಾತೆ ರಚಿಸಿ"
+                      : "Verify OTP & Create Account"
+                    : isKn
+                      ? "OTP ಕಳುಹಿಸಿ & ಸೈನ್ ಅಪ್"
+                      : "Send OTP & Sign Up"}
               </Text>
             )}
           </Pressable>
@@ -547,18 +740,44 @@ export default function AuthScreen() {
               </Pressable>
             ) : (
               <>
-                <Text style={styles.label}>6-Digit Verification Code *</Text>
+                <Text style={styles.label}>
+                  {isKn ? "6-ಅಂಕಿಯ ಪರಿಶೀಲನಾ ಕೋಡ್ *" : "6-Digit Verification Code *"}
+                </Text>
                 <TextInput
                   value={resetCode}
                   onChangeText={setResetCode}
-                  placeholder="Enter 6-digit code"
+                  placeholder={isKn ? "6-ಅಂಕಿಯ ಕೋಡ್ ನಮೂದಿಸಿ" : "Enter 6-digit code"}
                   keyboardType="number-pad"
                   maxLength={6}
                   placeholderTextColor={Theme.colors.slateMuted}
                   style={styles.input}
                 />
 
-                <Text style={styles.label}>New Strong Password *</Text>
+                <Pressable
+                  disabled={resetBusy}
+                  onPress={async () => {
+                    if (!resetEmail.trim()) return;
+                    setResetBusy(true);
+                    setResetStatus(null);
+                    try {
+                      const res = await forgotPasswordApi(resetEmail);
+                      setResetStatus({ ok: true, text: res.message });
+                    } catch (err: any) {
+                      setResetStatus({ ok: false, text: err?.message || "Could not resend code." });
+                    } finally {
+                      setResetBusy(false);
+                    }
+                  }}
+                  style={{ alignSelf: "flex-end", marginTop: 6 }}
+                >
+                  <Text style={styles.otpActionLink}>
+                    {isKn ? "ಕೋಡ್ ಮರುಕಳುಹಿಸಿ" : "Resend Code"}
+                  </Text>
+                </Pressable>
+
+                <Text style={styles.label}>
+                  {isKn ? "ಹೊಸ ಬಲವಾದ ಪಾಸ್‌ವರ್ಡ್ *" : "New Strong Password *"}
+                </Text>
                 <View style={styles.passwordWrap}>
                   <TextInput
                     value={resetNewPass}
@@ -668,6 +887,37 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     color: Theme.colors.forestDeep,
     letterSpacing: 1.8,
+  },
+  otpVerifyBox: {
+    marginTop: 12,
+    padding: 12,
+    borderRadius: 12,
+    backgroundColor: Theme.colors.mutedSage,
+    borderWidth: 1,
+    borderColor: Theme.colors.sageBorder,
+  },
+  otpVerifyTitle: {
+    fontSize: 12.5,
+    fontWeight: "800",
+    color: Theme.colors.forestDeep,
+    marginBottom: 4,
+  },
+  otpVerifyInfo: {
+    fontSize: 11.5,
+    lineHeight: 16,
+    color: Theme.colors.forestEvergreen,
+    marginBottom: 8,
+  },
+  otpActionsRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginTop: 8,
+  },
+  otpActionLink: {
+    fontSize: 12,
+    fontWeight: "800",
+    color: Theme.colors.forestDeep,
   },
   brandTag: {
     fontSize: 9,

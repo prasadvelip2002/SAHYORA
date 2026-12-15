@@ -23,8 +23,9 @@ export default function TripsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
-  const { t, formatPrice, formatNumber } = useLanguage();
+  const { language, t, formatPrice, formatNumber } = useLanguage();
   const { containerStyle } = useResponsiveLayout();
+  const isKn = language === "kn";
 
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [statusFilter, setStatusFilter] = useState<"all" | "confirmed" | "pending" | "cancelled">("all");
@@ -83,11 +84,13 @@ export default function TripsScreen() {
           <Text style={styles.title} numberOfLines={2}>
             {t.myBookings.title}
           </Text>
-          <Text style={styles.subtitle}>Vouchers, check-in passes & stay status</Text>
+          <Text style={styles.subtitle}>
+            {isKn ? "ವೋಚರ್‌ಗಳು, ಚೆಕ್-ಇನ್ ಪಾಸ್ ಮತ್ತು ಸ್ಥಿತಿ" : "Vouchers, check-in passes & stay status"}
+          </Text>
         </View>
         <Pressable onPress={() => router.push("/enquiries")} style={styles.enqBtn}>
           <MessageSquare size={16} color={Theme.colors.forestDeep} />
-          <Text style={styles.enqBtnText}>Enquiries</Text>
+          <Text style={styles.enqBtnText}>{t.nav.enquiries}</Text>
         </Pressable>
       </View>
 
@@ -108,10 +111,10 @@ export default function TripsScreen() {
             <View style={[styles.filterBar, containerStyle]}>
               {(
                 [
-                  { id: "all", label: `All (${bookings.length})` },
-                  { id: "confirmed", label: "Confirmed" },
-                  { id: "pending", label: "Pending" },
-                  { id: "cancelled", label: "Cancelled" },
+                  { id: "all", label: isKn ? `ಎಲ್ಲಾ (${formatNumber(bookings.length)})` : `All (${bookings.length})` },
+                  { id: "confirmed", label: isKn ? "ದೃಢೀಕರಿಸಿದ" : "Confirmed" },
+                  { id: "pending", label: isKn ? "ಬಾಕಿ ಇರುವ" : "Pending" },
+                  { id: "cancelled", label: isKn ? "ರದ್ದಾದ" : "Cancelled" },
                 ] as const
               ).map((tab) => {
                 const active = statusFilter === tab.id;

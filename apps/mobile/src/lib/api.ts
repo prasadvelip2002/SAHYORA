@@ -554,6 +554,57 @@ export async function clearSessionScopedStorage(): Promise<void> {
   }
 }
 
+type ProfileExtras = {
+  avatarUrl?: string;
+  gender?: string;
+  languagesSpoken?: string;
+  city?: string;
+};
+
+async function getStoredProfileExtras(userId?: string): Promise<ProfileExtras> {
+  if (!userId) return {};
+  try {
+    const raw = await AsyncStorage.getItem(`karavaligo_profile_extras:${userId}`);
+    if (raw) {
+      return JSON.parse(raw) as ProfileExtras;
+    }
+    const legacyAvatar = await AsyncStorage.getItem(`karavaligo_user_avatar:${userId}`);
+    return legacyAvatar ? { avatarUrl: legacyAvatar } : {};
+  } catch {
+    return {};
+  }
+}
+
+async function saveStoredProfileExtras(userId: string, extras: ProfileExtras): Promise<void> {
+  if (!userId) return;
+  try {
+    await AsyncStorage.setItem(`karavaligo_profile_extras:${userId}`, JSON.stringify(extras));
+    const trimmedAvatar = (extras.avatarUrl || "").trim();
+    if (trimmedAvatar) {
+      await AsyncStorage.setItem(`karavaligo_user_avatar:${userId}`, trimmedAvatar);
+    } else {
+      await AsyncStorage.removeItem(`karavaligo_user_avatar:${userId}`);
+    }
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+async function withStoredAvatar(user: User): Promise<User> {
+  const extras = await getStoredProfileExtras(user.id);
+  return {
+    ...user,
+    avatarUrl: user.avatarUrl || extras.avatarUrl || undefined,
+    gender: user.gender || extras.gender || undefined,
+    languagesSpoken: user.languagesSpoken || extras.languagesSpoken || undefined,
+    city: user.city || extras.city || undefined,
+  };
+}
+
+export function warmUpBackend(): void {
+  fetch(`${API_BASE_URL}/health`).catch(() => {});
+}
+
 async function saveAuthenticatedSession(token: string, user: User): Promise<void> {
   try {
     const prevRaw = await AsyncStorage.getItem(STORAGE_KEYS.currentUser);
@@ -570,8 +621,9 @@ async function saveAuthenticatedSession(token: string, user: User): Promise<void
   } catch {
     await clearSessionScopedStorage();
   }
+  const mergedUser = await withStoredAvatar(user);
   await setStoredToken(token);
-  await AsyncStorage.setItem(STORAGE_KEYS.currentUser, JSON.stringify(user));
+  await AsyncStorage.setItem(STORAGE_KEYS.currentUser, JSON.stringify(mergedUser));
 }
 
 async function getScopedActivityStorageKey(): Promise<{ key: string; email: string } | null> {
@@ -822,17 +874,41 @@ export async function loginUser(
     10000
   );
   await saveAuthenticatedSession(res.token, res.user);
-  return res;
+  const mergedUser = await withStoredAvatar(res.user);
+  return { ...res, user: mergedUser };
 }
 
-export async function registerUser(data: {
+export async function sendSignupOtpApi(data: {
   email: string;
-  password: string;
   fullName: string;
-  phoneNumber?: string;
-  role?: "Customer" | "OrgMember";
-  preferredLanguage?: "en" | "kn";
-}): Promise<{ token: string; user: User }> {
+  phoneNumber: string;
+}): Promise<{ emailSent: boolean; message: string }> {
+  return request<{ emailSent: boolean; message: string }>(
+    "/auth/send-signup-otp",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        email: data.email.trim(),
+        fullName: data.fullName.trim(),
+        phoneNumber: data.phoneNumber.trim(),
+      }),
+    },
+    45000
+  );
+}
+
+export async function registerUser(
+  data: {
+    email: string;
+    password: string;
+    fullName: string;
+    phoneNumber?: string;
+    role?: "Customer" | "OrgMember";
+    preferredLanguage?: "en" | "kn";
+    otpCode?: string;
+  },
+  autoLogin = true
+): Promise<{ token: string; user: User }> {
   const res = await request<{ token: string; user: User }>(
     "/auth/register",
     {
@@ -844,11 +920,14 @@ export async function registerUser(data: {
         phoneNumber: data.phoneNumber?.trim() || undefined,
         role: data.role || "Customer",
         preferredLanguage: data.preferredLanguage || "en",
+        otpCode: data.otpCode?.trim() || undefined,
       }),
     },
-    10000
+    15000
   );
-  await saveAuthenticatedSession(res.token, res.user);
+  if (autoLogin) {
+    await saveAuthenticatedSession(res.token, res.user);
+  }
   return res;
 }
 
@@ -897,13 +976,14 @@ export async function getCurrentUser(): Promise<User> {
   if (token) {
     try {
       const user = await request<User>("/auth/me");
-      await AsyncStorage.setItem(STORAGE_KEYS.currentUser, JSON.stringify(user));
-      return user;
+      const merged = await withStoredAvatar(user);
+      await AsyncStorage.setItem(STORAGE_KEYS.currentUser, JSON.stringify(merged));
+      return merged;
     } catch {
       const saved = await AsyncStorage.getItem(STORAGE_KEYS.currentUser);
-      if (saved) return JSON.parse(saved) as User;
+      if (saved) return withStoredAvatar(JSON.parse(saved) as User);
       const decoded = userFromJwt(token);
-      if (decoded) return decoded;
+      if (decoded) return withStoredAvatar(decoded);
     }
   }
   throw new Error("No active session");
@@ -913,20 +993,51 @@ export async function updateProfile(data: {
   fullName: string;
   phoneNumber?: string;
   preferredLanguage: "en" | "kn";
+  avatarUrl?: string;
+  gender?: string;
+  languagesSpoken?: string;
+  city?: string;
 }): Promise<User> {
+  let baseUser: User;
   try {
-    const updated = await request<User>("/auth/profile", {
+    baseUser = await request<User>("/auth/profile", {
       method: "PUT",
-      body: JSON.stringify(data),
+      body: JSON.stringify({
+        fullName: data.fullName,
+        phoneNumber: data.phoneNumber,
+        preferredLanguage: data.preferredLanguage,
+      }),
     });
-    await AsyncStorage.setItem(STORAGE_KEYS.currentUser, JSON.stringify(updated));
-    return updated;
   } catch {
     const current = await getCurrentUser();
-    const updated: User = { ...current, ...data };
-    await AsyncStorage.setItem(STORAGE_KEYS.currentUser, JSON.stringify(updated));
-    return updated;
+    baseUser = {
+      ...current,
+      fullName: data.fullName,
+      phoneNumber: data.phoneNumber,
+      preferredLanguage: data.preferredLanguage,
+    };
   }
+
+  const prevExtras = await getStoredProfileExtras(baseUser.id);
+  const nextExtras: ProfileExtras = {
+    avatarUrl:
+      data.avatarUrl !== undefined ? data.avatarUrl.trim() || undefined : prevExtras.avatarUrl,
+    gender: data.gender !== undefined ? data.gender.trim() || undefined : prevExtras.gender,
+    languagesSpoken:
+      data.languagesSpoken !== undefined
+        ? data.languagesSpoken.trim() || undefined
+        : prevExtras.languagesSpoken,
+    city: data.city !== undefined ? data.city.trim() || undefined : prevExtras.city,
+  };
+  await saveStoredProfileExtras(baseUser.id, nextExtras);
+
+  baseUser = {
+    ...baseUser,
+    ...nextExtras,
+  };
+
+  await AsyncStorage.setItem(STORAGE_KEYS.currentUser, JSON.stringify(baseUser));
+  return baseUser;
 }
 
 // --- Bookings & Quotes ---

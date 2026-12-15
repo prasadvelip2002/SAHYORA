@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Image,
@@ -21,12 +21,12 @@ import {
   ArrowUpRight,
   Bell,
   Calendar,
+  ChevronLeft,
+  ChevronRight,
   Coffee,
   Compass,
   Globe,
   MapPin,
-  Pause,
-  Play,
   Search,
   Sparkles,
   Trees,
@@ -151,11 +151,11 @@ export default function HomeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { language, setLanguage, t, formatNumber } = useLanguage();
-  const { isTablet, isDesktop, isWideWeb, columns, containerStyle } = useResponsiveLayout();
+  const { width, isTablet, isDesktop, isWideWeb, columns, containerStyle } = useResponsiveLayout();
   const isKn = language === "kn";
+  const mobileFeaturedCardWidth = Math.min(308, Math.max(264, Math.round(width * 0.8)));
 
   const [videoIdx, setVideoIdx] = useState(0);
-  const [isPlaying, setIsPlaying] = useState(true);
   const [centerCatIdx, setCenterCatIdx] = useState(2);
   const [activeCategory, setActiveCategory] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
@@ -168,6 +168,8 @@ export default function HomeScreen() {
   const [allStays, setAllStays] = useState<PropertySummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const tourScrollRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null);
+  const tourScrollX = useRef(0);
 
   const currentVideo = HERO_VIDEOS[videoIdx];
   const checkInLabel = useMemo(() => {
@@ -180,12 +182,11 @@ export default function HomeScreen() {
   }, [checkOutIso]);
 
   useEffect(() => {
-    if (!isPlaying) return;
     const timer = setInterval(() => {
       setVideoIdx((prev) => (prev + 1) % HERO_VIDEOS.length);
     }, 14000);
     return () => clearInterval(timer);
-  }, [isPlaying]);
+  }, []);
 
   const loadData = useCallback(async () => {
     try {
@@ -339,7 +340,7 @@ export default function HomeScreen() {
             key={currentVideo.src}
             videoUrl={currentVideo.src}
             posterUrl={currentVideo.poster}
-            isPlaying={isPlaying}
+            isPlaying
           />
 
           {/* Top-Left Scene Pill */}
@@ -501,25 +502,7 @@ export default function HomeScreen() {
             </View>
           </View>
 
-          {/* Bottom-Right Scene Dots & Play/Pause */}
-          <View style={styles.videoControls}>
-            <View style={styles.videoDots}>
-              {HERO_VIDEOS.map((v, idx) => (
-                <Pressable
-                  key={v.src}
-                  onPress={() => setVideoIdx(idx)}
-                  style={[styles.vDot, idx === videoIdx && styles.vDotActive]}
-                />
-              ))}
-            </View>
-            <Pressable onPress={() => setIsPlaying((p) => !p)} style={styles.vControlBtn}>
-              {isPlaying ? (
-                <Pause size={13} color={Theme.colors.white} />
-              ) : (
-                <Play size={13} color={Theme.colors.white} />
-              )}
-            </Pressable>
-          </View>
+          {/* Videos auto-advance via the 14s interval; bottom-right dot controls hidden */}
         </View>
       </View>
 
@@ -533,82 +516,115 @@ export default function HomeScreen() {
         </Text>
         <View style={[styles.titleRule, !isTablet && { marginBottom: 12 }]} />
 
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={[
-            styles.tourTrack,
-            isDesktop && { justifyContent: "center", width: "100%" },
-          ]}
-        >
-          {t.home.curatedCategories.items.map((cat, idx) => {
-            const Icon = CURATED_STYLE_ICONS[idx % CURATED_STYLE_ICONS.length];
-            const img = CURATED_STYLE_IMAGES[idx % CURATED_STYLE_IMAGES.length];
-            const diff = idx - centerCatIdx;
-            const isCenter = diff === 0;
-
-            return (
-              <AnimatedHoverCard
-                key={cat.title}
-                onPress={() => {
-                  setCenterCatIdx(idx);
-                  router.push({
-                    pathname: "/(tabs)/explore",
-                    params: { category: cat.slug || "all" },
-                  });
-                }}
-                style={[styles.tourCard, !isTablet && styles.tourCardMobile]}
-                hoveredStyle={styles.tourCardHovered}
-                baseRotateDeg={isDesktop ? diff * 2.5 : 0}
-                hoverRotateDeg={0}
-                baseTranslateY={isDesktop ? (isCenter ? -10 : Math.abs(diff) * 7) : 0}
-                hoverTranslateY={isDesktop ? -18 : -6}
-                baseScale={isDesktop ? (isCenter ? 1.04 : 0.96) : 1}
-                hoverScale={isDesktop ? 1.07 : 1.03}
-                baseZIndex={isDesktop ? (isCenter ? 10 : 5 - Math.abs(diff)) : 1}
-                hoverZIndex={30}
-              >
-                <View style={styles.tourCardInner}>
-                  <Image source={{ uri: img }} style={StyleSheet.absoluteFill} />
-                  <LinearGradient
-                    colors={["rgba(0,0,0,0.22)", "rgba(10,27,20,0.35)", "rgba(10,27,20,0.95)"]}
-                    style={StyleSheet.absoluteFill}
-                  />
-                  <View style={styles.tourTopRow}>
-                    <View style={styles.tourBadge}>
-                      <Text style={[styles.tourBadgeText, !isTablet && { fontSize: 8.5 }]}>{cat.badge}</Text>
-                    </View>
-                    <View style={styles.tourIconCircle}>
-                      <Icon size={13} color={Theme.colors.white} />
-                    </View>
-                  </View>
-
-                  <View>
-                    <Text style={[styles.tourCardTitle, !isTablet && { fontSize: 16 }]} numberOfLines={2}>
-                      {cat.title}
-                    </Text>
-                    <Text style={[styles.tourCardSub, !isTablet && { fontSize: 10.5 }]} numberOfLines={2}>
-                      {cat.subtitle}
-                    </Text>
-                    <View style={styles.readMoreRow}>
-                      <Text style={styles.readMoreText}>Read More</Text>
-                      <ArrowRight size={12} color={Theme.colors.mintFresh} />
-                    </View>
-                  </View>
-                </View>
-              </AnimatedHoverCard>
-            );
-          })}
-        </ScrollView>
-
-        <View style={styles.tourDots}>
-          {t.home.curatedCategories.items.map((_, idx) => (
+        <View style={styles.tourSliderWrap}>
+          {!isDesktop && (
             <Pressable
-              key={idx}
-              onPress={() => setCenterCatIdx(idx)}
-              style={[styles.tourDot, idx === centerCatIdx && styles.tourDotActive]}
-            />
-          ))}
+              onPress={() => {
+                const step = isTablet ? 231 : 186;
+                const nextX = Math.max(0, tourScrollX.current - step);
+                tourScrollX.current = nextX;
+                tourScrollRef.current?.scrollTo({ x: nextX, animated: true });
+              }}
+              style={[styles.tourArrowBtn, styles.tourArrowLeft]}
+              accessibilityLabel="Previous tour category"
+            >
+              <ChevronLeft size={16} color={Theme.colors.forestDeep} />
+            </Pressable>
+          )}
+
+          <ScrollView
+            ref={tourScrollRef}
+            horizontal
+            nestedScrollEnabled
+            decelerationRate="fast"
+            snapToInterval={isTablet ? 231 : 186}
+            snapToAlignment="start"
+            showsHorizontalScrollIndicator={false}
+            onScroll={(e) => {
+              tourScrollX.current = e.nativeEvent.contentOffset.x;
+            }}
+            scrollEventThrottle={16}
+            style={{ width: "100%" }}
+            contentContainerStyle={[
+              styles.tourTrack,
+              isDesktop && { justifyContent: "center", width: "100%" },
+            ]}
+          >
+            {t.home.curatedCategories.items.map((cat, idx) => {
+              const Icon = CURATED_STYLE_ICONS[idx % CURATED_STYLE_ICONS.length];
+              const img = CURATED_STYLE_IMAGES[idx % CURATED_STYLE_IMAGES.length];
+              const diff = idx - centerCatIdx;
+              const isCenter = diff === 0;
+
+              return (
+                <AnimatedHoverCard
+                  key={cat.title}
+                  onPress={() => {
+                    setCenterCatIdx(idx);
+                    router.push({
+                      pathname: "/(tabs)/explore",
+                      params: { category: cat.slug || "all" },
+                    });
+                  }}
+                  style={[styles.tourCard, !isTablet && styles.tourCardMobile]}
+                  hoveredStyle={styles.tourCardHovered}
+                  baseRotateDeg={isDesktop ? diff * 2.5 : 0}
+                  hoverRotateDeg={0}
+                  baseTranslateY={isDesktop ? (isCenter ? -10 : Math.abs(diff) * 7) : 0}
+                  hoverTranslateY={isDesktop ? -18 : -6}
+                  baseScale={isDesktop ? (isCenter ? 1.04 : 0.96) : 1}
+                  hoverScale={isDesktop ? 1.07 : 1.03}
+                  baseZIndex={isDesktop ? (isCenter ? 10 : 5 - Math.abs(diff)) : 1}
+                  hoverZIndex={30}
+                >
+                  <View style={[styles.tourCardInner, !isTablet && styles.tourCardInnerMobile]}>
+                    <Image source={{ uri: img }} style={StyleSheet.absoluteFill} />
+                    <LinearGradient
+                      colors={["rgba(0,0,0,0.22)", "rgba(10,27,20,0.35)", "rgba(10,27,20,0.95)"]}
+                      style={StyleSheet.absoluteFill}
+                    />
+                    <View style={styles.tourTopRow}>
+                      <View style={styles.tourBadge}>
+                        <Text style={[styles.tourBadgeText, !isTablet && { fontSize: 8.5 }]}>{cat.badge}</Text>
+                      </View>
+                      <View style={styles.tourIconCircle}>
+                        <Icon size={13} color={Theme.colors.white} />
+                      </View>
+                    </View>
+
+                    <View>
+                      <Text style={[styles.tourCardTitle, !isTablet && { fontSize: 16 }]} numberOfLines={2}>
+                        {cat.title}
+                      </Text>
+                      <Text style={[styles.tourCardSub, !isTablet && { fontSize: 10.5 }]} numberOfLines={2}>
+                        {cat.subtitle}
+                      </Text>
+                      <View style={styles.readMoreRow}>
+                        <Text style={styles.readMoreText}>Read More</Text>
+                        <ArrowRight size={12} color={Theme.colors.mintFresh} />
+                      </View>
+                    </View>
+                  </View>
+                </AnimatedHoverCard>
+              );
+            })}
+          </ScrollView>
+
+          {!isDesktop && (
+            <Pressable
+              onPress={() => {
+                const step = isTablet ? 231 : 186;
+                const maxOffset = step * Math.max(0, t.home.curatedCategories.items.length - 1);
+                const nextX = Math.min(maxOffset, tourScrollX.current + step);
+                tourScrollX.current = nextX;
+                tourScrollRef.current?.scrollTo({ x: nextX, animated: true });
+              }}
+              style={[styles.tourArrowBtn, styles.tourArrowRight]}
+              accessibilityLabel="Next tour category"
+            >
+              <ChevronRight size={16} color={Theme.colors.forestDeep} />
+            </Pressable>
+          )}
         </View>
       </View>
 
@@ -656,9 +672,9 @@ export default function HomeScreen() {
 
         {loading ? (
           <ActivityIndicator size="large" color={Theme.colors.forestDeep} style={{ marginTop: 28 }} />
-        ) : (
-          <View style={[columns > 1 && styles.cardsGrid]}>
-            {filteredStays.slice(0, columns >= 4 ? 4 : columns > 1 ? 6 : 5).map((prop) => (
+        ) : columns > 1 ? (
+          <View style={styles.cardsGrid}>
+            {filteredStays.slice(0, columns >= 4 ? 4 : 6).map((prop) => (
               <View
                 key={prop.id}
                 style={
@@ -666,9 +682,7 @@ export default function HomeScreen() {
                     ? styles.gridItem4
                     : columns === 3
                     ? styles.gridItem3
-                    : columns === 2
-                    ? styles.gridItem2
-                    : undefined
+                    : styles.gridItem2
                 }
               >
                 <PropertyCard
@@ -680,6 +694,28 @@ export default function HomeScreen() {
               </View>
             ))}
           </View>
+        ) : (
+          <ScrollView
+            horizontal
+            nestedScrollEnabled
+            showsHorizontalScrollIndicator={false}
+            decelerationRate="fast"
+            snapToInterval={mobileFeaturedCardWidth + 14}
+            snapToAlignment="start"
+            style={{ width: "100%" }}
+            contentContainerStyle={styles.featuredTrackMobile}
+          >
+            {filteredStays.slice(0, 6).map((prop) => (
+              <PropertyCard
+                key={prop.id}
+                property={prop}
+                style={{ width: mobileFeaturedCardWidth, marginBottom: 6 }}
+                onPress={() =>
+                  router.push({ pathname: "/stay/[slug]", params: { slug: prop.slug } })
+                }
+              />
+            ))}
+          </ScrollView>
         )}
 
         <Pressable
@@ -694,9 +730,15 @@ export default function HomeScreen() {
       {/* 5. TOP REGIONAL DESTINATIONS */}
       <View style={[containerStyle, styles.sectionPad]}>
         <View style={styles.destHeaderRow}>
-          <View>
+          <View style={styles.destHeaderTextWrap}>
             <Text style={styles.tourEyebrowLeft}>{t.home.destinationsSection.badge}</Text>
-            <Text style={[styles.featuredHeading, isKn && { fontFamily: Theme.fonts.kannada, fontSize: isTablet ? 21 : 17.5, lineHeight: isTablet ? 31 : 26 }]}>
+            <Text
+              style={[
+                styles.featuredHeading,
+                !isTablet && { fontSize: 21, lineHeight: 27 },
+                isKn && { fontFamily: Theme.fonts.kannada, fontSize: isTablet ? 21 : 17.5, lineHeight: isTablet ? 31 : 26 },
+              ]}
+            >
               {t.home.destinationsSection.title}
             </Text>
           </View>
@@ -1297,38 +1339,6 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
     color: Theme.colors.white,
   },
-  videoControls: {
-    flexDirection: "row",
-    justifyContent: "flex-end",
-    alignItems: "center",
-    gap: 10,
-    zIndex: 10,
-  },
-  videoDots: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-  },
-  vDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: "rgba(255,255,255,0.45)",
-  },
-  vDotActive: {
-    width: 22,
-    backgroundColor: Theme.colors.mintFresh,
-  },
-  vControlBtn: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: "rgba(10, 27, 20, 0.55)",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.22)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
   sectionPad: {
     paddingHorizontal: 14,
     marginTop: 28,
@@ -1365,9 +1375,38 @@ const styles = StyleSheet.create({
     marginTop: 8,
     marginBottom: 24,
   },
+  tourSliderWrap: {
+    width: "100%",
+    position: "relative",
+    justifyContent: "center",
+  },
+  tourArrowBtn: {
+    position: "absolute",
+    top: "50%",
+    marginTop: -17,
+    zIndex: 40,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: "rgba(255,255,255,0.94)",
+    borderWidth: 1,
+    borderColor: Theme.colors.sageBorder,
+    alignItems: "center",
+    justifyContent: "center",
+    shadowColor: "#0E241A",
+    shadowOpacity: 0.16,
+    shadowRadius: 8,
+    elevation: 5,
+  },
+  tourArrowLeft: {
+    left: 6,
+  },
+  tourArrowRight: {
+    right: 6,
+  },
   tourTrack: {
     paddingHorizontal: 18,
-    paddingVertical: 18,
+    paddingVertical: 14,
     gap: 16,
   },
   tourCard: {
@@ -1388,6 +1427,9 @@ const styles = StyleSheet.create({
     padding: 16,
     justifyContent: "space-between",
   },
+  tourCardInnerMobile: {
+    padding: 13,
+  },
   tourCardHovered: {
     borderColor: Theme.colors.mintFresh,
     shadowOpacity: 0.32,
@@ -1398,7 +1440,6 @@ const styles = StyleSheet.create({
     width: 170,
     height: 222,
     borderRadius: 20,
-    padding: 12,
   },
   tourTopRow: {
     flexDirection: "row",
@@ -1450,21 +1491,6 @@ const styles = StyleSheet.create({
     fontSize: 11.5,
     fontWeight: "700",
     color: Theme.colors.mintFresh,
-  },
-  tourDots: {
-    flexDirection: "row",
-    gap: 6,
-    marginTop: 8,
-  },
-  tourDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: Theme.colors.sageBorder,
-  },
-  tourDotActive: {
-    width: 24,
-    backgroundColor: Theme.colors.forestDeep,
   },
   handpickedPill: {
     alignSelf: "flex-start",
@@ -1541,6 +1567,11 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
     gap: 16,
   },
+  featuredTrackMobile: {
+    gap: 14,
+    paddingRight: 14,
+    paddingVertical: 4,
+  },
   gridItem2: {
     width: "48.5%",
   },
@@ -1572,12 +1603,19 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "flex-end",
+    gap: 12,
     marginBottom: 16,
+  },
+  destHeaderTextWrap: {
+    flex: 1,
+    minWidth: 0,
   },
   viewAllLink: {
     flexDirection: "row",
     alignItems: "center",
+    flexShrink: 0,
     gap: 4,
+    paddingBottom: 2,
   },
   viewAllLinkText: {
     fontSize: 12.5,

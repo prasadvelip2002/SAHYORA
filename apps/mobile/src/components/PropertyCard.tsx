@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { Image, Pressable, StyleProp, StyleSheet, Text, View, ViewStyle } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { ArrowUpRight, Heart, MapPin, ShieldCheck, Star, Trees, Zap } from "lucide-react-native";
 import { PropertySummary } from "../types";
@@ -12,9 +12,10 @@ interface PropertyCardProps {
   property: PropertySummary;
   onPress: () => void;
   compact?: boolean;
+  style?: StyleProp<ViewStyle>;
 }
 
-export function PropertyCard({ property, onPress, compact = false }: PropertyCardProps) {
+export function PropertyCard({ property, onPress, compact = false, style }: PropertyCardProps) {
   const { language, formatPrice, formatNumber } = useLanguage();
   const { savedIds, toggleSaved } = useSaved();
   const [imgError, setImgError] = useState(false);
@@ -27,7 +28,7 @@ export function PropertyCard({ property, onPress, compact = false }: PropertyCar
   return (
     <AnimatedHoverCard
       onPress={onPress}
-      style={[styles.card, compact && styles.cardCompact]}
+      style={[styles.card, compact && styles.cardCompact, style]}
       hoveredStyle={styles.cardHovered}
       hoverTranslateY={-6}
       hoverScale={1.015}
