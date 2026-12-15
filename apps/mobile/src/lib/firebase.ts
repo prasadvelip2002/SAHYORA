@@ -61,17 +61,17 @@ export function maskE164Phone(rawPhone: string): string {
 
 export function clearFirebasePhoneSession(): void {
   activeConfirmation = null;
-  if (activeVerifier) {
-    try {
-      activeVerifier.clear();
-    } catch {
-      // Ignore clear errors
-    }
-    activeVerifier = null;
-  }
-  if (typeof document !== "undefined") {
-    const host = document.getElementById("kg-firebase-recaptcha-host");
-    if (host) host.innerHTML = "";
+  const staleVerifier = activeVerifier;
+  activeVerifier = null;
+  if (staleVerifier) {
+    // Defer cleanup so in-flight Google recaptcha__en.js style callbacks never touch a removed node
+    setTimeout(() => {
+      try {
+        staleVerifier.clear();
+      } catch {
+        // Ignore clear errors
+      }
+    }, 3000);
   }
 }
 
@@ -89,6 +89,9 @@ function getFriendlyFirebasePhoneError(err: any): string {
   }
   if (code.includes("quota-exceeded")) {
     return "Daily SMS OTP quota reached on Firebase Spark tier. Use a test phone number in Firebase Console or check back tomorrow.";
+  }
+  if (code.includes("operation-not-allowed")) {
+    return "SMS for this country (+91 India) is disabled in Firebase Console. Open Firebase Console → Authentication → Settings → SMS region policy and add India (+91) to Allowed regions (or use Email OTP below).";
   }
   if (code.includes("billing-not-enabled")) {
     return "Firebase SMS requires Billing enabled for live India SMS, OR add your number under Firebase Console → Authentication → Sign-in method → Phone → Phone numbers for testing.";
@@ -125,9 +128,12 @@ export async function sendFirebasePhoneOtp(rawPhone: string): Promise<{ maskedPh
     host.style.zIndex = "9999";
     document.body.appendChild(host);
   }
-  const slotId = `kg-recaptcha-${Date.now()}`;
+  const slotId = `kg-recaptcha-${Date.now()}-${Math.floor(Math.random() * 10000)}`;
   const slot = document.createElement("div");
   slot.id = slotId;
+  slot.style.width = "0px";
+  slot.style.height = "0px";
+  slot.style.overflow = "hidden";
   host.appendChild(slot);
 
   try {
