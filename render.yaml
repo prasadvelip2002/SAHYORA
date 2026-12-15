@@ -30,6 +30,10 @@ services:
         value: rzp_live_Tng3rrjcSfesuW
       - key: Razorpay__KeySecret
         sync: false
+      - key: Razorpay__WebhookSecret
+        sync: false
+      - key: ENABLE_SWAGGER
+        value: "false"
       - key: TWOFACTOR_API_KEY
         sync: false
       - key: TWOFACTOR_TEMPLATE

@@ -1,6 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import Constants from "expo-constants";
 import * as Linking from "expo-linking";
+import * as SecureStore from "expo-secure-store";
 import * as WebBrowser from "expo-web-browser";
 import { NativeModules, Platform } from "react-native";
 import { calculateDistanceKm, KN_PINCODE_DIRECTORY } from "./geoUtils";
@@ -95,6 +96,19 @@ function userFromJwt(token: string): User | null {
 
 export async function getStoredToken(): Promise<string | null> {
   try {
+    if (Platform.OS !== "web") {
+      const secureToken = await SecureStore.getItemAsync(STORAGE_KEYS.token);
+      if (secureToken) return secureToken;
+
+      // Transparent one-time migration from legacy AsyncStorage to encrypted SecureStore
+      const legacyToken = await AsyncStorage.getItem(STORAGE_KEYS.token);
+      if (legacyToken) {
+        await SecureStore.setItemAsync(STORAGE_KEYS.token, legacyToken);
+        await AsyncStorage.removeItem(STORAGE_KEYS.token);
+        return legacyToken;
+      }
+      return null;
+    }
     return await AsyncStorage.getItem(STORAGE_KEYS.token);
   } catch {
     return null;
@@ -103,6 +117,18 @@ export async function getStoredToken(): Promise<string | null> {
 
 export async function setStoredToken(token: string | null): Promise<void> {
   try {
+    if (Platform.OS !== "web") {
+      if (token) {
+        await SecureStore.setItemAsync(STORAGE_KEYS.token, token);
+        await AsyncStorage.removeItem(STORAGE_KEYS.token);
+      } else {
+        await SecureStore.deleteItemAsync(STORAGE_KEYS.token);
+        await AsyncStorage.removeItem(STORAGE_KEYS.token);
+        await AsyncStorage.removeItem(STORAGE_KEYS.currentUser);
+      }
+      return;
+    }
+
     if (token) {
       await AsyncStorage.setItem(STORAGE_KEYS.token, token);
     } else {
@@ -2106,6 +2132,21 @@ export async function deleteAdminReview(id: string): Promise<{ message: string }
 
 export async function getAdminAuditLogs(limit = 50): Promise<AdminAuditLogItem[]> {
   return request<AdminAuditLogItem[]>(`/admin/audit-logs?limit=${limit}`, {}, 12000);
+}
+
+export interface AdminCacheStats {
+  hits: number;
+  misses: number;
+  hitRatePercent: number;
+  catalogVersion: number;
+}
+
+export async function getAdminCacheStats(): Promise<AdminCacheStats> {
+  return request<AdminCacheStats>("/admin/cache/stats", {}, 8000);
+}
+
+export async function getAdminBackupSnapshot(): Promise<any> {
+  return request<any>("/admin/backup/snapshot", {}, 30000);
 }
 
 export async function getAdminPropertyDetail(id: string): Promise<any> {

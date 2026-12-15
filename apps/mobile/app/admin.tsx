@@ -2,9 +2,11 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Modal,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
+  Share,
   StyleSheet,
   Text,
   TextInput,
@@ -19,6 +21,7 @@ import {
   Building2,
   CalendarCheck,
   CheckCircle2,
+  Download,
   ExternalLink,
   Eye,
   EyeOff,
@@ -48,6 +51,7 @@ import { Category, Destination } from "../src/types";
 import {
   AdminAuditLogItem,
   AdminBookingItem,
+  AdminCacheStats,
   AdminDashboardStats,
   AdminOrgItem,
   AdminPropertyItem,
@@ -61,7 +65,9 @@ import {
   deleteAdminReview,
   deleteAdminUser,
   getAdminAuditLogs,
+  getAdminBackupSnapshot,
   getAdminBookings,
+  getAdminCacheStats,
   getAdminDashboard,
   getAdminOrganizations,
   getAdminProperties,
@@ -113,6 +119,8 @@ export default function SuperAdminScreen() {
   const [users, setUsers] = useState<AdminUserItem[]>([]);
   const [reviews, setReviews] = useState<AdminReviewItem[]>([]);
   const [logs, setLogs] = useState<AdminAuditLogItem[]>([]);
+  const [cacheStats, setCacheStats] = useState<AdminCacheStats | null>(null);
+  const [exportingBackup, setExportingBackup] = useState(false);
   const [destinations, setDestinations] = useState<Destination[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
 
@@ -172,7 +180,7 @@ export default function SuperAdminScreen() {
     }
     setLoadError(null);
     try {
-      const [s, p, b, o, u, r, l, d, c] = await Promise.all([
+      const [s, p, b, o, u, r, l, d, c, cs] = await Promise.all([
         getAdminDashboard(),
         getAdminProperties(),
         getAdminBookings(),
@@ -182,6 +190,7 @@ export default function SuperAdminScreen() {
         getAdminAuditLogs(50),
         getDestinations(),
         getCategories(),
+        getAdminCacheStats().catch(() => null),
       ]);
       setStats(s);
       setProperties(p);
@@ -192,6 +201,7 @@ export default function SuperAdminScreen() {
       setLogs(l);
       setDestinations(d);
       setCategories(c);
+      setCacheStats(cs);
     } catch (err: any) {
       setLoadError(err?.message || "Failed to load Super Admin data.");
     } finally {
@@ -1250,18 +1260,77 @@ export default function SuperAdminScreen() {
                   filteredReviews.map(renderReviewCard)
                 ))}
 
-              {tab === "logs" &&
-                logs.map((l) => (
-                  <View key={l.id} style={styles.itemCard}>
-                    <Text style={styles.itemTitle}>
-                      {l.action} · {l.entityName}
-                    </Text>
-                    <Text style={styles.itemSub}>{l.details}</Text>
-                    <Text style={[styles.itemSub, { fontSize: 11, marginTop: 4 }]}>
-                      {new Date(l.timestampUtc).toLocaleString()}
-                    </Text>
+              {tab === "logs" && (
+                <>
+                  <View style={[styles.itemCard, { gap: 10 }]}>
+                    <View style={styles.toolbarRow}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.itemTitle}>Server Cache &amp; Disaster Recovery</Text>
+                        <Text style={styles.itemSub}>
+                          {cacheStats
+                            ? `IMemoryCache · Hits: ${cacheStats.hits} · Misses: ${cacheStats.misses} (${cacheStats.hitRatePercent}% hit rate) · Catalog v${cacheStats.catalogVersion}`
+                            : "IMemoryCache active on catalog endpoints; live bookings & payments remain real-time."}
+                        </Text>
+                      </View>
+                      <Pressable
+                        disabled={exportingBackup}
+                        onPress={async () => {
+                          setExportingBackup(true);
+                          try {
+                            const snapshot = await getAdminBackupSnapshot();
+                            const jsonText = JSON.stringify(snapshot, null, 2);
+                            const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+                            const fileName = `karavaligo-backup-${stamp}.json`;
+
+                            if (Platform.OS === "web" && typeof document !== "undefined") {
+                              const blob = new Blob([jsonText], { type: "application/json" });
+                              const url = URL.createObjectURL(blob);
+                              const link = document.createElement("a");
+                              link.href = url;
+                              link.download = fileName;
+                              document.body.appendChild(link);
+                              link.click();
+                              document.body.removeChild(link);
+                              URL.revokeObjectURL(url);
+                            } else {
+                              await Share.share({ title: fileName, message: jsonText });
+                            }
+
+                            const counts = snapshot?.counts || {};
+                            showAlert(
+                              "Backup Exported",
+                              `Snapshot saved (${counts.users ?? 0} users, ${counts.properties ?? 0} resorts, ${counts.bookings ?? 0} bookings). Passwords and binary secrets are excluded.`
+                            );
+                            await loadAll();
+                          } catch (err: any) {
+                            showAlert("Backup Export Failed", err?.message || "Could not export backup snapshot.");
+                          } finally {
+                            setExportingBackup(false);
+                          }
+                        }}
+                        style={styles.approveBtn}
+                      >
+                        <Download size={13} color={Theme.colors.white} />
+                        <Text style={styles.approveBtnText}>
+                          {exportingBackup ? "Exporting..." : "Download DB Backup"}
+                        </Text>
+                      </Pressable>
+                    </View>
                   </View>
-                ))}
+
+                  {logs.map((l) => (
+                    <View key={l.id} style={styles.itemCard}>
+                      <Text style={styles.itemTitle}>
+                        {l.action} · {l.entityName}
+                      </Text>
+                      <Text style={styles.itemSub}>{l.details}</Text>
+                      <Text style={[styles.itemSub, { fontSize: 11, marginTop: 4 }]}>
+                        {new Date(l.timestampUtc).toLocaleString()}
+                      </Text>
+                    </View>
+                  ))}
+                </>
+              )}
             </View>
           )}
         </View>

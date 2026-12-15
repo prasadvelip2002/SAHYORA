@@ -130,9 +130,19 @@ public record RazorpayOrderResult(
     string Receipt
 );
 
+public record RazorpayWebhookOutcome(
+    bool SignatureValid,
+    bool IsConfigured,
+    bool Processed,
+    bool AlreadyProcessed,
+    string EventName,
+    string Message
+);
+
 public interface IRazorpayService
 {
     bool IsConfigured { get; }
+    bool IsWebhookConfigured { get; }
     string KeyId { get; }
     Task<RazorpayOrderResult> CreateOrderAsync(
         decimal amountInr,
@@ -140,6 +150,8 @@ public interface IRazorpayService
         string receipt,
         Dictionary<string, string>? notes = null);
     bool VerifySignature(string orderId, string paymentId, string signature);
+    bool VerifyWebhookSignature(string rawBody, string signature);
+    Task<RazorpayWebhookOutcome> ProcessWebhookAsync(string rawBody, string signature);
     Task<RazorpayOrderResult> CreateBookingOrderAsync(Guid bookingId, Guid currentUserId);
     Task<Booking> VerifyBookingPaymentAsync(
         Guid bookingId,
@@ -156,6 +168,7 @@ public class RazorpayService : IRazorpayService
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly string _keyId;
     private readonly string _keySecret;
+    private readonly string _webhookSecret;
 
     public RazorpayService(
         AavoraDbContext db,
@@ -170,10 +183,16 @@ public class RazorpayService : IRazorpayService
         _keySecret = (configuration["Razorpay:KeySecret"]
             ?? Environment.GetEnvironmentVariable("Razorpay__KeySecret")
             ?? string.Empty).Trim();
+        _webhookSecret = (configuration["Razorpay:WebhookSecret"]
+            ?? Environment.GetEnvironmentVariable("Razorpay__WebhookSecret")
+            ?? Environment.GetEnvironmentVariable("RAZORPAY_WEBHOOK_SECRET")
+            ?? string.Empty).Trim();
     }
 
     public bool IsConfigured =>
         !string.IsNullOrWhiteSpace(_keyId) && !string.IsNullOrWhiteSpace(_keySecret);
+
+    public bool IsWebhookConfigured => !string.IsNullOrWhiteSpace(_webhookSecret);
 
     public string KeyId => _keyId;
 
@@ -252,18 +271,17 @@ public class RazorpayService : IRazorpayService
         return new RazorpayOrderResult(orderId, amountPaise, safeCurrency, _keyId, safeReceipt);
     }
 
-    public bool VerifySignature(string orderId, string paymentId, string signature)
+    private static bool VerifyHmacSha256Hex(string payload, string secret, string signature)
     {
-        if (string.IsNullOrWhiteSpace(_keySecret) ||
-            string.IsNullOrWhiteSpace(orderId) ||
-            string.IsNullOrWhiteSpace(paymentId) ||
+        if (string.IsNullOrWhiteSpace(secret) ||
+            string.IsNullOrEmpty(payload) ||
             string.IsNullOrWhiteSpace(signature))
         {
             return false;
         }
 
-        var messageBytes = Encoding.UTF8.GetBytes($"{orderId}|{paymentId}");
-        var secretBytes = Encoding.UTF8.GetBytes(_keySecret);
+        var messageBytes = Encoding.UTF8.GetBytes(payload);
+        var secretBytes = Encoding.UTF8.GetBytes(secret);
         using var hmac = new HMACSHA256(secretBytes);
         var expectedBytes = Encoding.UTF8.GetBytes(
             Convert.ToHexStringLower(hmac.ComputeHash(messageBytes)));
@@ -271,6 +289,226 @@ public class RazorpayService : IRazorpayService
 
         return expectedBytes.Length == actualBytes.Length &&
                CryptographicOperations.FixedTimeEquals(expectedBytes, actualBytes);
+    }
+
+    public bool VerifySignature(string orderId, string paymentId, string signature)
+    {
+        if (string.IsNullOrWhiteSpace(orderId) || string.IsNullOrWhiteSpace(paymentId))
+        {
+            return false;
+        }
+
+        return VerifyHmacSha256Hex($"{orderId}|{paymentId}", _keySecret, signature);
+    }
+
+    public bool VerifyWebhookSignature(string rawBody, string signature) =>
+        VerifyHmacSha256Hex(rawBody, _webhookSecret, signature);
+
+    public async Task<RazorpayWebhookOutcome> ProcessWebhookAsync(string rawBody, string signature)
+    {
+        if (!IsWebhookConfigured)
+        {
+            return new RazorpayWebhookOutcome(
+                SignatureValid: false,
+                IsConfigured: false,
+                Processed: false,
+                AlreadyProcessed: false,
+                EventName: string.Empty,
+                Message: "RAZORPAY_WEBHOOK_SECRET is not configured on the backend.");
+        }
+
+        if (!VerifyWebhookSignature(rawBody, signature))
+        {
+            return new RazorpayWebhookOutcome(
+                SignatureValid: false,
+                IsConfigured: true,
+                Processed: false,
+                AlreadyProcessed: false,
+                EventName: string.Empty,
+                Message: "Invalid X-Razorpay-Signature.");
+        }
+
+        using var doc = JsonDocument.Parse(rawBody);
+        var root = doc.RootElement;
+        string eventName = root.TryGetProperty("event", out var evtProp)
+            ? evtProp.GetString() ?? string.Empty
+            : string.Empty;
+
+        string? orderId = null;
+        string? paymentId = null;
+        string? method = null;
+        long? amountPaise = null;
+        string? currency = null;
+        Guid? noteBookingId = null;
+
+        if (root.TryGetProperty("payload", out var payloadEl))
+        {
+            if (payloadEl.TryGetProperty("payment", out var paymentWrap) &&
+                paymentWrap.TryGetProperty("entity", out var payEntity))
+            {
+                if (payEntity.TryGetProperty("id", out var pid)) paymentId = pid.GetString();
+                if (payEntity.TryGetProperty("order_id", out var oid)) orderId = oid.GetString();
+                if (payEntity.TryGetProperty("method", out var mProp)) method = mProp.GetString();
+                if (payEntity.TryGetProperty("amount", out var amtProp) && amtProp.TryGetInt64(out var parsedAmt))
+                    amountPaise = parsedAmt;
+                if (payEntity.TryGetProperty("currency", out var curProp)) currency = curProp.GetString();
+                if (payEntity.TryGetProperty("notes", out var notesEl) &&
+                    notesEl.TryGetProperty("bookingId", out var bidProp) &&
+                    Guid.TryParse(bidProp.GetString(), out var parsedBid))
+                {
+                    noteBookingId = parsedBid;
+                }
+            }
+
+            if (payloadEl.TryGetProperty("order", out var orderWrap) &&
+                orderWrap.TryGetProperty("entity", out var ordEntity))
+            {
+                if (string.IsNullOrWhiteSpace(orderId) && ordEntity.TryGetProperty("id", out var oid))
+                    orderId = oid.GetString();
+                if (!noteBookingId.HasValue &&
+                    ordEntity.TryGetProperty("notes", out var ordNotes) &&
+                    ordNotes.TryGetProperty("bookingId", out var bidProp) &&
+                    Guid.TryParse(bidProp.GetString(), out var parsedBid))
+                {
+                    noteBookingId = parsedBid;
+                }
+            }
+        }
+
+        if (eventName != "payment.captured" && eventName != "order.paid" && eventName != "payment.failed")
+        {
+            return new RazorpayWebhookOutcome(true, true, false, false, eventName, $"Event '{eventName}' acknowledged.");
+        }
+
+        Booking? booking = null;
+        if (!string.IsNullOrWhiteSpace(orderId))
+        {
+            booking = await _db.Bookings
+                .Include(b => b.Payment)
+                .FirstOrDefaultAsync(b => b.Payment != null &&
+                    (b.Payment.GatewayOrderId == orderId || b.Payment.PaymentReference == orderId));
+        }
+
+        if (booking == null && noteBookingId.HasValue)
+        {
+            booking = await _db.Bookings
+                .Include(b => b.Payment)
+                .FirstOrDefaultAsync(b => b.Id == noteBookingId.Value);
+        }
+
+        if (booking == null)
+        {
+            return new RazorpayWebhookOutcome(true, true, false, false, eventName, "No matching booking found for webhook order.");
+        }
+
+        var now = DateTime.UtcNow;
+
+        if (eventName == "payment.failed")
+        {
+            if (booking.Payment != null && string.Equals(booking.Payment.Status, "Success", StringComparison.OrdinalIgnoreCase))
+            {
+                return new RazorpayWebhookOutcome(true, true, false, true, eventName, "Booking is already marked paid; failed webhook ignored.");
+            }
+
+            if (booking.Payment != null)
+            {
+                booking.Payment.Status = "Failed";
+                if (!string.IsNullOrWhiteSpace(paymentId)) booking.Payment.GatewayPaymentId = paymentId;
+            }
+
+            await _db.AuditLogs.AddAsync(new AuditLog
+            {
+                Id = Guid.NewGuid(),
+                UserId = booking.CustomerId,
+                Action = "RazorpayWebhookFailed",
+                EntityName = "Booking",
+                EntityId = booking.Id.ToString(),
+                Details = $"Webhook {eventName} recorded for order {orderId ?? "n/a"}, payment {paymentId ?? "n/a"}.",
+                TimestampUtc = now
+            });
+            await _db.SaveChangesAsync();
+            return new RazorpayWebhookOutcome(true, true, true, false, eventName, "Payment failure recorded.");
+        }
+
+        // payment.captured or order.paid
+        if (booking.Payment != null &&
+            string.Equals(booking.Payment.Status, "Success", StringComparison.OrdinalIgnoreCase) &&
+            (string.IsNullOrWhiteSpace(paymentId) || string.Equals(booking.Payment.GatewayPaymentId, paymentId, StringComparison.Ordinal)))
+        {
+            return new RazorpayWebhookOutcome(true, true, true, true, eventName, "Payment already confirmed (idempotent webhook).");
+        }
+
+        long expectedPaise = (long)Math.Round(booking.TotalAmount * 100m, MidpointRounding.AwayFromZero);
+        if (amountPaise.HasValue && Math.Abs(amountPaise.Value - expectedPaise) > 100)
+        {
+            await _db.AuditLogs.AddAsync(new AuditLog
+            {
+                Id = Guid.NewGuid(),
+                UserId = booking.CustomerId,
+                Action = "RazorpayWebhookAmountMismatch",
+                EntityName = "Booking",
+                EntityId = booking.Id.ToString(),
+                Details = $"Rejected {eventName}: webhook amount {amountPaise.Value} paise != expected {expectedPaise} paise.",
+                TimestampUtc = now
+            });
+            await _db.SaveChangesAsync();
+            return new RazorpayWebhookOutcome(true, true, false, false, eventName, "Payment amount mismatch detected.");
+        }
+
+        if (!string.IsNullOrWhiteSpace(currency) &&
+            !string.Equals(currency.Trim(), booking.Currency, StringComparison.OrdinalIgnoreCase))
+        {
+            return new RazorpayWebhookOutcome(true, true, false, false, eventName, "Payment currency mismatch.");
+        }
+
+        var providerLabel = string.IsNullOrWhiteSpace(method) ? "Razorpay" : $"Razorpay ({method})";
+        var effectiveOrderId = orderId ?? booking.Payment?.GatewayOrderId ?? string.Empty;
+        var effectivePaymentId = paymentId ?? effectiveOrderId;
+
+        if (booking.Payment == null)
+        {
+            await _db.Payments.AddAsync(new Payment
+            {
+                Id = Guid.NewGuid(),
+                BookingId = booking.Id,
+                PaymentReference = effectivePaymentId,
+                Provider = providerLabel,
+                Amount = booking.TotalAmount,
+                Currency = booking.Currency,
+                Status = "Success",
+                GatewayOrderId = effectiveOrderId,
+                GatewayPaymentId = effectivePaymentId,
+                CreatedAtUtc = now,
+                CompletedAtUtc = now
+            });
+        }
+        else
+        {
+            booking.Payment.PaymentReference = effectivePaymentId;
+            booking.Payment.Provider = providerLabel;
+            booking.Payment.Status = "Success";
+            if (!string.IsNullOrWhiteSpace(effectiveOrderId)) booking.Payment.GatewayOrderId = effectiveOrderId;
+            if (!string.IsNullOrWhiteSpace(paymentId)) booking.Payment.GatewayPaymentId = paymentId;
+            booking.Payment.CompletedAtUtc = now;
+        }
+
+        booking.Status = "Confirmed";
+        booking.HoldExpiresAtUtc = null;
+        booking.UpdatedAtUtc = now;
+
+        await _db.AuditLogs.AddAsync(new AuditLog
+        {
+            Id = Guid.NewGuid(),
+            UserId = booking.CustomerId,
+            Action = "RazorpayWebhookConfirmed",
+            EntityName = "Booking",
+            EntityId = booking.Id.ToString(),
+            Details = $"Verified {eventName} confirmed booking {booking.BookingReference} ({effectivePaymentId}).",
+            TimestampUtc = now
+        });
+
+        await _db.SaveChangesAsync();
+        return new RazorpayWebhookOutcome(true, true, true, false, eventName, "Booking payment confirmed via webhook.");
     }
 
     public async Task<RazorpayOrderResult> CreateBookingOrderAsync(Guid bookingId, Guid currentUserId)

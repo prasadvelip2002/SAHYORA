@@ -13,6 +13,7 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -136,6 +137,7 @@ public class AuthController : ControllerBase
         _httpClientFactory = httpClientFactory;
     }
 
+    [EnableRateLimiting("auth")]
     [HttpPost("send-signup-otp")]
     public async Task<ActionResult> SendSignupOtp([FromBody] SendSignupOtpRequest req)
     {
@@ -229,6 +231,7 @@ public class AuthController : ControllerBase
         });
     }
 
+    [EnableRateLimiting("auth")]
     [HttpPost("register")]
     public async Task<ActionResult<AuthResponse>> Register([FromBody] RegisterRequest req)
     {
@@ -317,6 +320,7 @@ public class AuthController : ControllerBase
         return Ok(new AuthResponse(token, profile));
     }
 
+    [EnableRateLimiting("auth")]
     [HttpPost("login")]
     public async Task<ActionResult<AuthResponse>> Login([FromBody] LoginRequest req)
     {
@@ -902,6 +906,7 @@ public class AuthController : ControllerBase
     public record ForgotPasswordRequest(string Email);
     public record ResetPasswordRequest(string Email, string Code, string NewPassword);
 
+    [EnableRateLimiting("auth")]
     [HttpPost("forgot-password")]
     public async Task<ActionResult> ForgotPassword([FromBody] ForgotPasswordRequest req)
     {
@@ -985,6 +990,7 @@ public class AuthController : ControllerBase
         });
     }
 
+    [EnableRateLimiting("auth")]
     [HttpPost("reset-password")]
     public async Task<ActionResult> ResetPassword([FromBody] ResetPasswordRequest req)
     {

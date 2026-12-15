@@ -1,8 +1,10 @@
 using System.Net;
 using System.Text;
+using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
@@ -56,6 +58,8 @@ builder.Services.AddDbContext<AavoraDbContext>(options =>
 
 // 2. Application Services
 builder.Services.AddHttpClient();
+builder.Services.AddMemoryCache(options => options.SizeLimit = 2048);
+builder.Services.AddSingleton<IAppCacheService, AppCacheService>();
 builder.Services.AddScoped<IJwtService, JwtService>();
 builder.Services.AddScoped<INotificationService, NotificationService>();
 builder.Services.AddScoped<IPaymentService, DevelopmentPaymentService>();
@@ -87,6 +91,55 @@ builder.Services.AddAuthentication(options =>
 });
 
 builder.Services.AddAuthorization();
+
+// 3b. API Rate Limiting (Auth / Payment / Global IP Limits)
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = async (context, cancellationToken) =>
+    {
+        context.HttpContext.Response.ContentType = "application/json";
+        await context.HttpContext.Response.WriteAsJsonAsync(
+            new { message = "Too many requests. Please slow down and try again shortly." },
+            cancellationToken);
+    };
+
+    options.AddPolicy("auth", httpContext =>
+    {
+        var ip = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        return RateLimitPartition.GetFixedWindowLimiter(ip, _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 15,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0,
+            AutoReplenishment = true
+        });
+    });
+
+    options.AddPolicy("payment", httpContext =>
+    {
+        var ip = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        return RateLimitPartition.GetFixedWindowLimiter(ip, _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 25,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0,
+            AutoReplenishment = true
+        });
+    });
+
+    options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(httpContext =>
+    {
+        var ip = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        return RateLimitPartition.GetFixedWindowLimiter(ip, _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 200,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 2,
+            AutoReplenishment = true
+        });
+    });
+});
 
 // 4. Controllers & JSON Options
 builder.Services.AddControllers()
@@ -208,7 +261,10 @@ app.UseExceptionHandler(errApp =>
     });
 });
 
-if (app.Environment.IsDevelopment() || true)
+var enableSwagger = app.Environment.IsDevelopment() ||
+    string.Equals(Environment.GetEnvironmentVariable("ENABLE_SWAGGER"), "true", StringComparison.OrdinalIgnoreCase);
+
+if (enableSwagger)
 {
     app.UseSwagger();
     app.UseSwaggerUI(c =>
@@ -218,7 +274,21 @@ if (app.Environment.IsDevelopment() || true)
     });
 }
 
+// Security Headers
+app.Use(async (context, next) =>
+{
+    context.Response.Headers["X-Content-Type-Options"] = "nosniff";
+    context.Response.Headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
+    context.Response.Headers["Permissions-Policy"] = "camera=(), microphone=()";
+    if (!context.Request.Path.StartsWithSegments("/swagger"))
+    {
+        context.Response.Headers["X-Frame-Options"] = "DENY";
+    }
+    await next();
+});
+
 app.UseCors("AavoraCorsPolicy");
+app.UseRateLimiter();
 
 app.UseAuthentication();
 app.UseAuthorization();
@@ -235,7 +305,7 @@ var healthResult = () => Results.Ok(new
     version = "1.0.0"
 });
 
-app.MapGet("/", () => Results.Redirect("/swagger"));
+app.MapGet("/", () => enableSwagger ? Results.Redirect("/swagger") : healthResult());
 app.MapGet("/health", healthResult);
 app.MapGet("/api/v1/health", healthResult);
 

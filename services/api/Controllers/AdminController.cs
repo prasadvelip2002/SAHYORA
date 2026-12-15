@@ -10,6 +10,7 @@ using Microsoft.EntityFrameworkCore;
 using Aavora.Api.Data;
 using Aavora.Api.Domain;
 using Aavora.Api.DTOs;
+using Aavora.Api.Services;
 
 namespace Aavora.Api.Controllers;
 
@@ -19,10 +20,12 @@ namespace Aavora.Api.Controllers;
 public class AdminController : ControllerBase
 {
     private readonly AavoraDbContext _db;
+    private readonly IAppCacheService _cache;
 
-    public AdminController(AavoraDbContext db)
+    public AdminController(AavoraDbContext db, IAppCacheService cache)
     {
         _db = db;
+        _cache = cache;
     }
 
     [HttpGet("dashboard")]
@@ -224,6 +227,7 @@ public class AdminController : ControllerBase
 
         await _db.Properties.AddAsync(property);
         await _db.SaveChangesAsync();
+        _cache.InvalidateCatalog();
 
         return Ok(new { id = property.Id, slug = property.Slug, status = property.Status, isPublished = property.IsPublished });
     }
@@ -285,6 +289,7 @@ public class AdminController : ControllerBase
         }
 
         await _db.SaveChangesAsync();
+        _cache.InvalidateCatalog();
         return Ok(new { id = property.Id, slug = property.Slug, status = property.Status, isPublished = property.IsPublished });
     }
 
@@ -360,6 +365,7 @@ public class AdminController : ControllerBase
         if (!ok) return BadRequest(new { message = err });
 
         await _db.SaveChangesAsync();
+        _cache.InvalidateCatalog();
         return Ok(new { message = $"Resort '{property.Name}' deleted." });
     }
 
@@ -394,6 +400,7 @@ public class AdminController : ControllerBase
         });
 
         await _db.SaveChangesAsync();
+        _cache.InvalidateCatalog();
 
         return Ok(new { message = $"Property status updated to {req.Status}." });
     }
@@ -424,6 +431,7 @@ public class AdminController : ControllerBase
 
         await _db.Destinations.AddAsync(destination);
         await _db.SaveChangesAsync();
+        _cache.InvalidateCatalog();
 
         return Ok(new DestinationDto(
             destination.Id,
@@ -475,6 +483,7 @@ public class AdminController : ControllerBase
 
         _db.Destinations.Remove(dest);
         await _db.SaveChangesAsync();
+        _cache.InvalidateCatalog();
         return Ok(new { message = $"Destination '{dest.Name}' deleted successfully." });
     }
 
@@ -834,6 +843,7 @@ public class AdminController : ControllerBase
 
         property.IsFeatured = !property.IsFeatured;
         await _db.SaveChangesAsync();
+        _cache.InvalidateCatalog();
 
         return Ok(new { isFeatured = property.IsFeatured, message = $"Property featured status updated to {property.IsFeatured}." });
     }
@@ -858,6 +868,7 @@ public class AdminController : ControllerBase
 
         review.Status = req.Status;
         await _db.SaveChangesAsync();
+        _cache.InvalidateCatalog();
 
         return Ok(new { message = $"Review status updated to {req.Status}." });
     }
@@ -870,8 +881,232 @@ public class AdminController : ControllerBase
 
         _db.Reviews.Remove(review);
         await _db.SaveChangesAsync();
+        _cache.InvalidateCatalog();
 
         return Ok(new { message = "Review deleted permanently." });
+    }
+
+    [HttpGet("cache/stats")]
+    public ActionResult GetCacheStats()
+    {
+        var (hits, misses, version) = _cache.GetStats();
+        long total = hits + misses;
+        double hitRate = total > 0 ? Math.Round(hits * 100.0 / total, 1) : 0.0;
+        return Ok(new
+        {
+            hits,
+            misses,
+            hitRatePercent = hitRate,
+            catalogVersion = version
+        });
+    }
+
+    [HttpGet("backup/snapshot")]
+    public async Task<ActionResult> GetDatabaseBackupSnapshot()
+    {
+        var exportedAtUtc = DateTime.UtcNow;
+
+        var destinations = await _db.Destinations.AsNoTracking()
+            .Select(d => new
+            {
+                d.Id,
+                d.Name,
+                d.Slug,
+                d.District,
+                d.State,
+                d.Country,
+                d.Description,
+                d.ImageUrl,
+                d.Latitude,
+                d.Longitude,
+                d.IsFeatured,
+                d.DisplayOrder,
+                d.CreatedAtUtc
+            })
+            .ToListAsync();
+
+        var categories = await _db.Categories.AsNoTracking()
+            .Select(c => new { c.Id, c.Name, c.Slug, c.Description, c.IconName, c.DisplayOrder })
+            .ToListAsync();
+
+        var organizations = await _db.Organizations.AsNoTracking()
+            .Select(o => new
+            {
+                o.Id,
+                o.Name,
+                o.Slug,
+                o.Description,
+                o.ContactEmail,
+                o.ContactPhone,
+                o.TaxId,
+                o.IsVerified,
+                o.CreatedAtUtc
+            })
+            .ToListAsync();
+
+        // PasswordHash is intentionally omitted from disaster-recovery exports.
+        var users = await _db.Users.AsNoTracking()
+            .Select(u => new
+            {
+                u.Id,
+                u.Email,
+                u.FullName,
+                u.PhoneNumber,
+                u.Role,
+                u.PreferredLanguage,
+                u.IsActive,
+                u.CreatedAtUtc,
+                u.UpdatedAtUtc
+            })
+            .ToListAsync();
+
+        var properties = await _db.Properties.AsNoTracking()
+            .Select(p => new
+            {
+                p.Id,
+                p.OrganizationId,
+                p.DestinationId,
+                p.CategoryId,
+                p.Name,
+                p.Slug,
+                p.Tagline,
+                p.Description,
+                p.AddressLine,
+                p.Latitude,
+                p.Longitude,
+                p.CheckInTime,
+                p.CheckOutTime,
+                p.IsInstantBookable,
+                p.Status,
+                p.IsPublished,
+                p.IsFeatured,
+                p.OfficialWebsiteUrl,
+                p.ContactPhone,
+                p.CreatedAtUtc,
+                p.UpdatedAtUtc
+            })
+            .ToListAsync();
+
+        var bookings = await _db.Bookings.AsNoTracking()
+            .OrderByDescending(b => b.CreatedAtUtc)
+            .Select(b => new
+            {
+                b.Id,
+                b.BookingReference,
+                b.CustomerId,
+                b.PropertyId,
+                b.CheckInDate,
+                b.CheckOutDate,
+                b.TotalNights,
+                b.TotalGuests,
+                b.PrimaryGuestName,
+                b.PrimaryGuestEmail,
+                b.PrimaryGuestPhone,
+                b.SpecialRequests,
+                b.BaseAmount,
+                b.TaxesAmount,
+                b.FeesAmount,
+                b.TotalAmount,
+                b.Currency,
+                b.Status,
+                b.BookingType,
+                b.CreatedAtUtc
+            })
+            .ToListAsync();
+
+        var payments = await _db.Payments.AsNoTracking()
+            .OrderByDescending(p => p.CreatedAtUtc)
+            .Select(p => new
+            {
+                p.Id,
+                p.BookingId,
+                p.PaymentReference,
+                p.Provider,
+                p.Amount,
+                p.Currency,
+                p.Status,
+                p.GatewayOrderId,
+                p.GatewayPaymentId,
+                p.CreatedAtUtc,
+                p.CompletedAtUtc
+            })
+            .ToListAsync();
+
+        var reviews = await _db.Reviews.AsNoTracking()
+            .OrderByDescending(r => r.CreatedAtUtc)
+            .Select(r => new
+            {
+                r.Id,
+                r.BookingId,
+                r.CustomerId,
+                r.PropertyId,
+                r.Rating,
+                r.Comment,
+                r.OwnerResponse,
+                r.Status,
+                r.CreatedAtUtc
+            })
+            .ToListAsync();
+
+        var enquiries = await _db.Enquiries.AsNoTracking()
+            .OrderByDescending(e => e.CreatedAtUtc)
+            .Select(e => new
+            {
+                e.Id,
+                e.CustomerId,
+                e.PropertyId,
+                e.RequestedCheckIn,
+                e.RequestedCheckOut,
+                e.GuestsCount,
+                e.InitialMessage,
+                e.Status,
+                e.CreatedAtUtc
+            })
+            .ToListAsync();
+
+        var adminIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+        Guid.TryParse(adminIdStr, out var adminId);
+        await _db.AuditLogs.AddAsync(new AuditLog
+        {
+            Id = Guid.NewGuid(),
+            UserId = adminId,
+            Action = "DatabaseBackupExport",
+            EntityName = "Database",
+            EntityId = "snapshot",
+            Details = $"Exported JSON disaster-recovery snapshot ({users.Count} users, {properties.Count} resorts, {bookings.Count} bookings).",
+            TimestampUtc = exportedAtUtc
+        });
+        await _db.SaveChangesAsync();
+
+        return Ok(new
+        {
+            schemaVersion = "karavaligo-backup-v1",
+            exportedAtUtc,
+            counts = new
+            {
+                destinations = destinations.Count,
+                categories = categories.Count,
+                organizations = organizations.Count,
+                users = users.Count,
+                properties = properties.Count,
+                bookings = bookings.Count,
+                payments = payments.Count,
+                reviews = reviews.Count,
+                enquiries = enquiries.Count
+            },
+            data = new
+            {
+                destinations,
+                categories,
+                organizations,
+                users,
+                properties,
+                bookings,
+                payments,
+                reviews,
+                enquiries
+            }
+        });
     }
 }
 

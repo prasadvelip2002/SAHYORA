@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Aavora.Api.Data;
 using Aavora.Api.DTOs;
+using Aavora.Api.Services;
 
 namespace Aavora.Api.Controllers;
 
@@ -15,28 +16,33 @@ namespace Aavora.Api.Controllers;
 public class DiscoveryController : ControllerBase
 {
     private readonly AavoraDbContext _db;
+    private readonly IAppCacheService _cache;
 
-    public DiscoveryController(AavoraDbContext db)
+    public DiscoveryController(AavoraDbContext db, IAppCacheService cache)
     {
         _db = db;
+        _cache = cache;
     }
 
     [HttpGet("destinations")]
     public async Task<ActionResult<List<DestinationDto>>> GetDestinations()
     {
-        var destinations = await _db.Destinations
-            .OrderBy(d => d.DisplayOrder)
-            .Select(d => new DestinationDto(
-                d.Id,
-                d.Name,
-                d.Slug,
-                d.District,
-                d.State,
-                d.Description,
-                d.ImageUrl,
-                d.Properties.Count(p => p.IsPublished && p.Status == "Approved")
-            ))
-            .ToListAsync();
+        var key = $"dests:v{_cache.CatalogVersion}";
+        var destinations = await _cache.GetOrCreateAsync(key, TimeSpan.FromHours(24), async () =>
+            await _db.Destinations
+                .AsNoTracking()
+                .OrderBy(d => d.DisplayOrder)
+                .Select(d => new DestinationDto(
+                    d.Id,
+                    d.Name,
+                    d.Slug,
+                    d.District,
+                    d.State,
+                    d.Description,
+                    d.ImageUrl,
+                    d.Properties.Count(p => p.IsPublished && p.Status == "Approved")
+                ))
+                .ToListAsync());
 
         return Ok(destinations);
     }
@@ -44,17 +50,20 @@ public class DiscoveryController : ControllerBase
     [HttpGet("categories")]
     public async Task<ActionResult<List<CategoryDto>>> GetCategories()
     {
-        var categories = await _db.Categories
-            .OrderBy(c => c.DisplayOrder)
-            .Select(c => new CategoryDto(
-                c.Id,
-                c.Name,
-                c.Slug,
-                c.Description,
-                c.IconName,
-                c.Properties.Count(p => p.IsPublished && p.Status == "Approved")
-            ))
-            .ToListAsync();
+        var key = $"cats:v{_cache.CatalogVersion}";
+        var categories = await _cache.GetOrCreateAsync(key, TimeSpan.FromHours(24), async () =>
+            await _db.Categories
+                .AsNoTracking()
+                .OrderBy(c => c.DisplayOrder)
+                .Select(c => new CategoryDto(
+                    c.Id,
+                    c.Name,
+                    c.Slug,
+                    c.Description,
+                    c.IconName,
+                    c.Properties.Count(p => p.IsPublished && p.Status == "Approved")
+                ))
+                .ToListAsync());
 
         return Ok(categories);
     }
@@ -62,13 +71,30 @@ public class DiscoveryController : ControllerBase
     [HttpGet("properties")]
     public async Task<ActionResult<object>> SearchProperties([FromQuery] SearchPropertiesQuery query)
     {
-        var baseQuery = _db.Properties
-            .Include(p => p.Destination)
-            .Include(p => p.Category)
-            .Include(p => p.Images)
-            .Include(p => p.Units)
-            .Include(p => p.Reviews)
-            .Where(p => p.IsPublished && p.Status == "Approved");
+        var searchKey = string.Join("|",
+            $"v{_cache.CatalogVersion}",
+            (query.Destination ?? "").Trim().ToLowerInvariant(),
+            (query.Category ?? "").Trim().ToLowerInvariant(),
+            query.Guests?.ToString() ?? "",
+            query.InstantOnly?.ToString() ?? "",
+            query.MinPrice?.ToString() ?? "",
+            query.MaxPrice?.ToString() ?? "",
+            (query.Amenities ?? "").Trim().ToLowerInvariant(),
+            (query.SortBy ?? "").Trim().ToLowerInvariant(),
+            Math.Max(1, query.Page).ToString(),
+            Math.Clamp(query.PageSize, 1, 100).ToString());
+
+        var result = await _cache.GetOrCreateAsync($"props:{searchKey}", TimeSpan.FromMinutes(5), async () =>
+        {
+            var baseQuery = _db.Properties
+                .AsNoTracking()
+                .AsSplitQuery()
+                .Include(p => p.Destination)
+                .Include(p => p.Category)
+                .Include(p => p.Images)
+                .Include(p => p.Units)
+                .Include(p => p.Reviews)
+                .Where(p => p.IsPublished && p.Status == "Approved");
 
         // Destination filter
         if (!string.IsNullOrWhiteSpace(query.Destination))
@@ -199,94 +225,109 @@ public class DiscoveryController : ControllerBase
             );
         }).ToList();
 
-        return Ok(new
-        {
-            total = totalCount,
-            page = page,
-            pageSize = pageSize,
-            totalPages = (int)Math.Ceiling((double)totalCount / pageSize),
-            items = dtos
+            return new
+            {
+                total = totalCount,
+                page = page,
+                pageSize = pageSize,
+                totalPages = (int)Math.Ceiling((double)totalCount / pageSize),
+                items = dtos
+            };
         });
+
+        return Ok(result);
     }
 
     [HttpGet("properties/{slug}")]
     public async Task<ActionResult<PropertyDetailDto>> GetPropertyDetail(string slug)
     {
-        var property = await _db.Properties
-            .Include(p => p.Organization)
-            .Include(p => p.Destination)
-            .Include(p => p.Category)
-            .Include(p => p.Images.OrderBy(i => i.DisplayOrder))
-            .Include(p => p.Units.Where(u => u.IsActive))
-            .Include(p => p.Reviews.Where(r => r.Status == "Approved"))
-                .ThenInclude(r => r.Customer)
-            .FirstOrDefaultAsync(p => p.Slug.ToLower() == slug.ToLower() && p.IsPublished && p.Status == "Approved");
+        var normalizedSlug = (slug ?? string.Empty).Trim().ToLowerInvariant();
+        var cacheKey = $"prop:v{_cache.CatalogVersion}:{normalizedSlug}";
 
-        if (property == null)
+        var dto = await _cache.GetOrCreateAsync(cacheKey, TimeSpan.FromMinutes(10), async () =>
+        {
+            var property = await _db.Properties
+                .AsNoTracking()
+                .AsSplitQuery()
+                .Include(p => p.Organization)
+                .Include(p => p.Destination)
+                .Include(p => p.Category)
+                .Include(p => p.Images.OrderBy(i => i.DisplayOrder))
+                .Include(p => p.Units.Where(u => u.IsActive))
+                .Include(p => p.Reviews.Where(r => r.Status == "Approved"))
+                    .ThenInclude(r => r.Customer)
+                .FirstOrDefaultAsync(p => p.Slug.ToLower() == normalizedSlug && p.IsPublished && p.Status == "Approved");
+
+            if (property == null) return (PropertyDetailDto?)null;
+
+            var amenities = JsonSerializer.Deserialize<List<string>>(property.AmenitiesJson) ?? new List<string>();
+            var approvedReviews = property.Reviews.ToList();
+            double avgRating = approvedReviews.Any() ? Math.Round(approvedReviews.Average(r => r.Rating), 1) : 0;
+
+            var imageDtos = property.Images
+                .OrderByDescending(i => i.IsPrimary)
+                .ThenBy(i => i.DisplayOrder)
+                .Select(i => new PropertyImageDto(i.Id, i.ImageUrl, i.Caption, i.IsPrimary))
+                .ToList();
+
+            var unitDtos = property.Units.Select(u => new AccommodationUnitDto(
+                u.Id,
+                u.Name,
+                u.UnitType,
+                u.MaxGuests,
+                u.BedConfiguration,
+                u.BaseNightlyRate,
+                u.TotalUnits,
+                JsonSerializer.Deserialize<List<string>>(u.AmenitiesJson) ?? new List<string>(),
+                u.IsActive
+            )).ToList();
+
+            var reviewDtos = approvedReviews.OrderByDescending(r => r.CreatedAtUtc).Select(r => new ReviewDto(
+                r.Id,
+                r.Customer.FullName,
+                r.Rating,
+                r.Comment,
+                r.OwnerResponse,
+                r.CreatedAtUtc
+            )).ToList();
+
+            return new PropertyDetailDto(
+                property.Id,
+                property.OrganizationId,
+                property.Organization.Name,
+                property.Name,
+                property.Slug,
+                property.Tagline,
+                property.Description,
+                property.AddressLine,
+                property.Latitude,
+                property.Longitude,
+                property.CheckInTime,
+                property.CheckOutTime,
+                property.HouseRules,
+                property.CancellationPolicy,
+                property.IsInstantBookable,
+                property.Category.Name,
+                property.Destination.Name,
+                amenities,
+                imageDtos,
+                unitDtos,
+                reviewDtos,
+                avgRating,
+                approvedReviews.Count,
+                property.OfficialWebsiteUrl,
+                property.ContactPhone,
+                property.GooglePlaceId,
+                property.GoogleMapsUri,
+                property.GoogleAttributionRequired
+            );
+        });
+
+        if (dto == null)
         {
             return NotFound(new { message = "Property not found." });
         }
 
-        var amenities = JsonSerializer.Deserialize<List<string>>(property.AmenitiesJson) ?? new List<string>();
-        var approvedReviews = property.Reviews.ToList();
-        double avgRating = approvedReviews.Any() ? Math.Round(approvedReviews.Average(r => r.Rating), 1) : 0;
-
-        var imageDtos = property.Images
-            .OrderByDescending(i => i.IsPrimary)
-            .ThenBy(i => i.DisplayOrder)
-            .Select(i => new PropertyImageDto(i.Id, i.ImageUrl, i.Caption, i.IsPrimary))
-            .ToList();
-
-        var unitDtos = property.Units.Select(u => new AccommodationUnitDto(
-            u.Id,
-            u.Name,
-            u.UnitType,
-            u.MaxGuests,
-            u.BedConfiguration,
-            u.BaseNightlyRate,
-            u.TotalUnits,
-            JsonSerializer.Deserialize<List<string>>(u.AmenitiesJson) ?? new List<string>(),
-            u.IsActive
-        )).ToList();
-
-        var reviewDtos = approvedReviews.OrderByDescending(r => r.CreatedAtUtc).Select(r => new ReviewDto(
-            r.Id,
-            r.Customer.FullName,
-            r.Rating,
-            r.Comment,
-            r.OwnerResponse,
-            r.CreatedAtUtc
-        )).ToList();
-
-        return Ok(new PropertyDetailDto(
-            property.Id,
-            property.OrganizationId,
-            property.Organization.Name,
-            property.Name,
-            property.Slug,
-            property.Tagline,
-            property.Description,
-            property.AddressLine,
-            property.Latitude,
-            property.Longitude,
-            property.CheckInTime,
-            property.CheckOutTime,
-            property.HouseRules,
-            property.CancellationPolicy,
-            property.IsInstantBookable,
-            property.Category.Name,
-            property.Destination.Name,
-            amenities,
-            imageDtos,
-            unitDtos,
-            reviewDtos,
-            avgRating,
-            approvedReviews.Count,
-            property.OfficialWebsiteUrl,
-            property.ContactPhone,
-            property.GooglePlaceId,
-            property.GoogleMapsUri,
-            property.GoogleAttributionRequired
-        ));
+        return Ok(dto);
     }
 }

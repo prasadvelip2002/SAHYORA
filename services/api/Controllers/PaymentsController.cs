@@ -1,9 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using System.Security.Claims;
+using System.Text;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Aavora.Api.DTOs;
 using Aavora.Api.Services;
 
@@ -32,6 +36,7 @@ public class PaymentsController : ControllerBase
     }
 
     [Authorize]
+    [EnableRateLimiting("payment")]
     [HttpPost("razorpay/order")]
     public async Task<ActionResult> CreateOrder([FromBody] CreateRazorpayOrderRequest req)
     {
@@ -99,6 +104,7 @@ public class PaymentsController : ControllerBase
     }
 
     [Authorize]
+    [EnableRateLimiting("payment")]
     [HttpPost("razorpay/verify")]
     public async Task<ActionResult> VerifyPayment([FromBody] VerifyRazorpayPaymentRequest req)
     {
@@ -155,5 +161,35 @@ public class PaymentsController : ControllerBase
         {
             return BadRequest(new { verified = false, message = ex.Message });
         }
+    }
+
+    [AllowAnonymous]
+    [EnableRateLimiting("payment")]
+    [HttpPost("razorpay/webhook")]
+    public async Task<ActionResult> HandleRazorpayWebhook()
+    {
+        using var reader = new StreamReader(Request.Body, Encoding.UTF8, detectEncodingFromByteOrderMarks: false);
+        var rawBody = await reader.ReadToEndAsync();
+        var signature = Request.Headers["X-Razorpay-Signature"].FirstOrDefault() ?? string.Empty;
+
+        var outcome = await _razorpayService.ProcessWebhookAsync(rawBody, signature);
+        if (!outcome.IsConfigured)
+        {
+            return StatusCode(503, new { received = false, message = outcome.Message });
+        }
+
+        if (!outcome.SignatureValid)
+        {
+            return Unauthorized(new { received = false, message = outcome.Message });
+        }
+
+        return Ok(new
+        {
+            received = true,
+            processed = outcome.Processed,
+            alreadyProcessed = outcome.AlreadyProcessed,
+            eventName = outcome.EventName,
+            message = outcome.Message
+        });
     }
 }

@@ -21,11 +21,16 @@ public class CustomerActionsController : ControllerBase
 {
     private readonly AavoraDbContext _db;
     private readonly INotificationService _notifications;
+    private readonly IAppCacheService _cache;
 
-    public CustomerActionsController(AavoraDbContext db, INotificationService notifications)
+    public CustomerActionsController(
+        AavoraDbContext db,
+        INotificationService notifications,
+        IAppCacheService cache)
     {
         _db = db;
         _notifications = notifications;
+        _cache = cache;
     }
 
     [HttpGet("saved")]
@@ -161,6 +166,7 @@ public class CustomerActionsController : ControllerBase
 
         await _db.Reviews.AddAsync(review);
         await _db.SaveChangesAsync();
+        _cache.InvalidateCatalog();
 
         return Ok(new { message = "Review submitted successfully. Thank you for sharing your experience!" });
     }

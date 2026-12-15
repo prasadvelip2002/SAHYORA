@@ -24,15 +24,18 @@ public class OwnerController : ControllerBase
     private readonly AavoraDbContext _db;
     private readonly IPropertyImportService _importService;
     private readonly IIcalSyncService _icalSyncService;
+    private readonly IAppCacheService _cache;
 
     public OwnerController(
         AavoraDbContext db,
         IPropertyImportService importService,
-        IIcalSyncService icalSyncService)
+        IIcalSyncService icalSyncService,
+        IAppCacheService cache)
     {
         _db = db;
         _importService = importService;
         _icalSyncService = icalSyncService;
+        _cache = cache;
     }
 
     private async Task<List<Guid>> GetUserOrgIdsAsync(Guid userId)
@@ -272,10 +275,20 @@ public class OwnerController : ControllerBase
     [HttpGet("/api/v1/media/{id:guid}")]
     public async Task<IActionResult> GetUploadedMedia(Guid id)
     {
+        var etag = $"\"media-{id:N}\"";
+        Response.Headers.CacheControl = "public, max-age=31536000, immutable";
+        Response.Headers.ETag = etag;
+
+        if (Request.Headers.IfNoneMatch.Any(v =>
+                string.Equals(v?.Trim(), etag, StringComparison.Ordinal) ||
+                string.Equals(v?.Trim(), "*", StringComparison.Ordinal)))
+        {
+            return StatusCode(StatusCodes.Status304NotModified);
+        }
+
         var media = await _db.UploadedMedia.AsNoTracking().FirstOrDefaultAsync(m => m.Id == id);
         if (media == null || media.Data.Length == 0) return NotFound();
 
-        Response.Headers.CacheControl = "public, max-age=31536000";
         return File(media.Data, media.ContentType);
     }
 
@@ -376,6 +389,7 @@ public class OwnerController : ControllerBase
 
         await _db.Properties.AddAsync(property);
         await _db.SaveChangesAsync();
+        _cache.InvalidateCatalog();
 
         return CreatedAtAction("GetOwnerProperties", new { id = property.Id }, new
         {
@@ -453,6 +467,7 @@ public class OwnerController : ControllerBase
         }
 
         await _db.SaveChangesAsync();
+        _cache.InvalidateCatalog();
         return Ok(new { id = property.Id, slug = property.Slug, status = property.Status, isPublished = property.IsPublished });
     }
 
@@ -472,6 +487,7 @@ public class OwnerController : ControllerBase
         property.IsPublished = true;
         property.UpdatedAtUtc = DateTime.UtcNow;
         await _db.SaveChangesAsync();
+        _cache.InvalidateCatalog();
 
         return Ok(new { message = "Property reviewed, approved, and published!", id = property.Id, status = property.Status, isPublished = property.IsPublished });
     }
@@ -506,6 +522,7 @@ public class OwnerController : ControllerBase
 
         await _db.AccommodationUnits.AddAsync(unit);
         await _db.SaveChangesAsync();
+        _cache.InvalidateCatalog();
 
         return Ok(new AccommodationUnitDto(
             unit.Id,
@@ -966,6 +983,7 @@ public class OwnerController : ControllerBase
         }
 
         await _db.SaveChangesAsync();
+        _cache.InvalidateCatalog();
         return Ok(new { message = "Custom nightly rates saved successfully." });
     }
 
