@@ -798,6 +798,44 @@ public class AuthController : ControllerBase
 
     private async Task<bool> TrySendResetEmailAsync(string toEmail, string fullName, string code)
     {
+        string subject = "KaravaliGo Password Reset Verification Code";
+        string bodyText =
+            $"Hello {fullName},\n\nYour KaravaliGo password reset code is: {code}\nThis code expires in 15 minutes.\n\nIf you did not request this, you can safely ignore this email.";
+
+        // 1. Prefer HTTPS Email API (Resend) so Render free tier never blocks SMTP ports
+        var resendKey = _config["Resend:ApiKey"] ?? Environment.GetEnvironmentVariable("RESEND_API_KEY");
+        if (!string.IsNullOrWhiteSpace(resendKey))
+        {
+            try
+            {
+                var fromEmail = _config["Resend:From"]
+                    ?? Environment.GetEnvironmentVariable("RESEND_FROM")
+                    ?? "KaravaliGo <onboarding@resend.dev>";
+                var client = _httpClientFactory.CreateClient();
+                client.Timeout = TimeSpan.FromSeconds(6);
+                using var httpReq = new HttpRequestMessage(HttpMethod.Post, "https://api.resend.com/emails");
+                httpReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", resendKey.Trim());
+                httpReq.Content = new StringContent(
+                    JsonSerializer.Serialize(new
+                    {
+                        from = fromEmail,
+                        to = new[] { toEmail },
+                        subject,
+                        text = bodyText
+                    }),
+                    Encoding.UTF8,
+                    "application/json"
+                );
+                using var resp = await client.SendAsync(httpReq);
+                if (resp.IsSuccessStatusCode) return true;
+            }
+            catch
+            {
+                // Fall back to SMTP or AuditLog
+            }
+        }
+
+        // 2. Fallback to SMTP with strict 5-second cancellation timeout so SendMailAsync never hangs
         var host = _config["Smtp:Host"] ?? Environment.GetEnvironmentVariable("SMTP_HOST");
         var user = _config["Smtp:User"] ?? Environment.GetEnvironmentVariable("SMTP_USER");
         var pass = _config["Smtp:Pass"] ?? Environment.GetEnvironmentVariable("SMTP_PASS");
@@ -811,18 +849,19 @@ public class AuthController : ControllerBase
 
         try
         {
+            using var cts = new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(5));
             using var client = new SmtpClient(host, port)
             {
                 Credentials = new NetworkCredential(user, pass),
                 EnableSsl = true,
-                Timeout = 8000
+                Timeout = 5000
             };
             using var msg = new MailMessage(from, toEmail)
             {
-                Subject = "KaravaliGo Password Reset Verification Code",
-                Body = $"Hello {fullName},\n\nYour KaravaliGo password reset code is: {code}\nThis code expires in 15 minutes.\n\nIf you did not request this, you can safely ignore this email."
+                Subject = subject,
+                Body = bodyText
             };
-            await client.SendMailAsync(msg);
+            await client.SendMailAsync(msg, cts.Token);
             return true;
         }
         catch

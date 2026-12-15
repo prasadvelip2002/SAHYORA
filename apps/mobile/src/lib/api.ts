@@ -869,7 +869,7 @@ export async function forgotPasswordApi(email: string): Promise<{ message: strin
   return request<{ message: string }>(
     "/auth/forgot-password",
     { method: "POST", body: JSON.stringify({ email: email.trim() }) },
-    15000
+    45000
   );
 }
 
@@ -888,7 +888,7 @@ export async function resetPasswordApi(data: {
         newPassword: data.newPassword,
       }),
     },
-    15000
+    45000
   );
 }
 
