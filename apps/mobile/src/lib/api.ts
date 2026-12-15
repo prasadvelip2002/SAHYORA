@@ -1919,10 +1919,19 @@ export async function deleteAdminUser(
   id: string,
   force = false
 ): Promise<{ message: string }> {
-  return request<{ message: string }>(
-    `/admin/users/${encodeURIComponent(id)}?force=${force ? "true" : "false"}`,
-    { method: "DELETE" }
-  );
+  try {
+    return await request<{ message: string }>(
+      `/admin/users/${encodeURIComponent(id)}?force=${force ? "true" : "false"}`,
+      { method: "DELETE" }
+    );
+  } catch (err: any) {
+    if (String(err?.message || "").includes("404")) {
+      throw new Error(
+        "The Delete User API on Render is still finishing deployment (or the user was already removed). Please wait ~2 minutes, refresh, and try again."
+      );
+    }
+    throw err;
+  }
 }
 
 export async function getAdminOrganizations(): Promise<AdminOrgItem[]> {

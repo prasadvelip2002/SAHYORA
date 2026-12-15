@@ -68,6 +68,21 @@ const PAYMENT_METHODS: {
   { id: "Wallet", label: "Karavali Go Travel Wallet", icon: Wallet },
 ];
 
+const RAZORPAY_SITE_URL =
+  process.env.EXPO_PUBLIC_RAZORPAY_SITE_URL || "https://aavora.onrender.com";
+
+function formatRazorpayError(rawMsg?: string): string {
+  const msg = String(rawMsg || "").trim();
+  if (/registered website/i.test(msg)) {
+    const activeOrigin =
+      Platform.OS === "web" && typeof window !== "undefined"
+        ? window.location.origin
+        : RAZORPAY_SITE_URL;
+    return `Razorpay Live blocked checkout because "${activeOrigin}" is not whitelisted in your Razorpay Dashboard (Account & Settings → Website and App Details). Add this URL there (or use a Razorpay Test key for localhost).`;
+  }
+  return msg || "Unable to complete Razorpay checkout. Please try again.";
+}
+
 const NativeWebView: React.ComponentType<any> | null =
   Platform.OS !== "web"
     ? // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -216,7 +231,7 @@ export function CheckoutModal({
       setProcessing(false);
     } catch (err: any) {
       setProcessing(false);
-      setErrorMsg(err?.message || "Unable to complete Razorpay checkout. Please try again.");
+      setErrorMsg(formatRazorpayError(err?.message));
     }
   };
 
@@ -230,7 +245,7 @@ export function CheckoutModal({
       }
       if (payload.type === "failed") {
         setWebviewHtml(null);
-        setErrorMsg(payload.message || "Payment declined by Razorpay.");
+        setErrorMsg(formatRazorpayError(payload.message || "Payment declined by Razorpay."));
         return;
       }
       if (payload.type === "success") {
@@ -297,7 +312,7 @@ export function CheckoutModal({
             </View>
             <NativeWebView
               originWhitelist={["*"]}
-              source={{ html: webviewHtml, baseUrl: "https://aavora.onrender.com" }}
+              source={{ html: webviewHtml, baseUrl: RAZORPAY_SITE_URL }}
               onMessage={handleWebViewMessage}
               javaScriptEnabled
               domStorageEnabled

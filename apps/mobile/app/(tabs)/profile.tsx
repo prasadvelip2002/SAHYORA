@@ -80,8 +80,8 @@ export default function ProfileScreen() {
       <View style={styles.card}>
         <View style={styles.cardRow}>
           <View style={styles.rowLeft}>
-            <Globe size={18} color={Theme.colors.forestDeep} />
-            <View>
+            <Globe size={18} color={Theme.colors.forestDeep} style={{ flexShrink: 0 }} />
+            <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={styles.rowTitle}>App Language / ಭಾಷೆ</Text>
               <Text style={styles.rowSub}>Switch between English & Kannada</Text>
             </View>
@@ -309,8 +309,9 @@ const styles = StyleSheet.create({
   rowLeft: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
+    gap: 10,
     flex: 1,
+    minWidth: 0,
   },
   rowTitle: {
     fontSize: 14,
@@ -329,6 +330,7 @@ const styles = StyleSheet.create({
   },
   langToggle: {
     flexDirection: "row",
+    flexShrink: 0,
     backgroundColor: Theme.colors.mutedSage,
     borderRadius: Theme.radius.sm,
     padding: 3,
