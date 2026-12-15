@@ -715,7 +715,7 @@ public class AuthController : ControllerBase
                 0
             );
 
-            bool emailSent = await TrySendResetEmailAsync(emailLower, user.FullName, code);
+            var (emailSent, deliveryNote) = await TrySendResetEmailAsync(emailLower, user.FullName, code);
 
             await _db.AuditLogs.AddAsync(new AuditLog
             {
@@ -725,16 +725,24 @@ public class AuthController : ControllerBase
                 EntityName = "User",
                 EntityId = user.Id.ToString(),
                 Details = emailSent
-                    ? $"Password reset code emailed to {emailLower}."
-                    : $"Password reset verification code for {emailLower}: {code} (valid 15 min)",
+                    ? $"Password reset code emailed to {emailLower} via {deliveryNote}."
+                    : $"OTP for {emailLower}: {code} (valid 15 min) · Delivery skipped/failed: {deliveryNote}",
                 TimestampUtc = DateTime.UtcNow
             });
             await _db.SaveChangesAsync();
+
+            if (emailSent)
+            {
+                return Ok(new
+                {
+                    message = "A 6-digit verification code has been sent to your email (valid for 15 minutes). Check your Inbox and Spam folder."
+                });
+            }
         }
 
         return Ok(new
         {
-            message = "If an account matches that email, a 6-digit verification code has been issued (valid for 15 minutes). If email delivery is not configured, request the code or a reset from KaravaliGo Admin."
+            message = "If an account matches that email, a 6-digit verification code has been issued (valid for 15 minutes). Check your Inbox/Spam or Super Admin → Audit Logs if email delivery failed."
         });
     }
 
@@ -796,13 +804,50 @@ public class AuthController : ControllerBase
         return Ok(new { message = "Password updated successfully. You can now sign in with your new password." });
     }
 
-    private async Task<bool> TrySendResetEmailAsync(string toEmail, string fullName, string code)
+    private async Task<(bool Sent, string Note)> TrySendResetEmailAsync(string toEmail, string fullName, string code)
     {
         string subject = "KaravaliGo Password Reset Verification Code";
         string bodyText =
             $"Hello {fullName},\n\nYour KaravaliGo password reset code is: {code}\nThis code expires in 15 minutes.\n\nIf you did not request this, you can safely ignore this email.";
+        var errors = new List<string>();
 
-        // 1. Prefer HTTPS Email API (Resend) so Render free tier never blocks SMTP ports
+        // 1. Brevo HTTPS Email API (works for ANY recipient email with a free verified Gmail sender)
+        var brevoKey = _config["Brevo:ApiKey"] ?? Environment.GetEnvironmentVariable("BREVO_API_KEY");
+        if (!string.IsNullOrWhiteSpace(brevoKey))
+        {
+            try
+            {
+                var brevoFrom = _config["Brevo:From"]
+                    ?? Environment.GetEnvironmentVariable("BREVO_FROM")
+                    ?? Environment.GetEnvironmentVariable("SMTP_USER")
+                    ?? "care@karavaligo.in";
+                var client = _httpClientFactory.CreateClient();
+                client.Timeout = TimeSpan.FromSeconds(6);
+                using var httpReq = new HttpRequestMessage(HttpMethod.Post, "https://api.brevo.com/v3/smtp/email");
+                httpReq.Headers.TryAddWithoutValidation("api-key", brevoKey.Trim());
+                httpReq.Content = new StringContent(
+                    JsonSerializer.Serialize(new
+                    {
+                        sender = new { name = "KaravaliGo", email = brevoFrom.Trim() },
+                        to = new[] { new { email = toEmail, name = fullName } },
+                        subject,
+                        textContent = bodyText
+                    }),
+                    Encoding.UTF8,
+                    "application/json"
+                );
+                using var resp = await client.SendAsync(httpReq);
+                if (resp.IsSuccessStatusCode) return (true, "Brevo");
+                string errBody = await resp.Content.ReadAsStringAsync();
+                errors.Add($"Brevo {(int)resp.StatusCode}: {errBody}");
+            }
+            catch (Exception ex)
+            {
+                errors.Add($"Brevo error: {ex.Message}");
+            }
+        }
+
+        // 2. Resend HTTPS Email API (note: onboarding@resend.dev only sends to your own Resend account email unless a domain is verified)
         var resendKey = _config["Resend:ApiKey"] ?? Environment.GetEnvironmentVariable("RESEND_API_KEY");
         if (!string.IsNullOrWhiteSpace(resendKey))
         {
@@ -827,46 +872,48 @@ public class AuthController : ControllerBase
                     "application/json"
                 );
                 using var resp = await client.SendAsync(httpReq);
-                if (resp.IsSuccessStatusCode) return true;
+                if (resp.IsSuccessStatusCode) return (true, "Resend");
+                string errBody = await resp.Content.ReadAsStringAsync();
+                errors.Add($"Resend {(int)resp.StatusCode}: {errBody}");
             }
-            catch
+            catch (Exception ex)
             {
-                // Fall back to SMTP or AuditLog
+                errors.Add($"Resend error: {ex.Message}");
             }
         }
 
-        // 2. Fallback to SMTP with strict 5-second cancellation timeout so SendMailAsync never hangs
+        // 3. Fallback to SMTP with strict 5-second cancellation timeout so SendMailAsync never hangs
         var host = _config["Smtp:Host"] ?? Environment.GetEnvironmentVariable("SMTP_HOST");
         var user = _config["Smtp:User"] ?? Environment.GetEnvironmentVariable("SMTP_USER");
         var pass = _config["Smtp:Pass"] ?? Environment.GetEnvironmentVariable("SMTP_PASS");
-        if (string.IsNullOrWhiteSpace(host) || string.IsNullOrWhiteSpace(user) || string.IsNullOrWhiteSpace(pass))
+        if (!string.IsNullOrWhiteSpace(host) && !string.IsNullOrWhiteSpace(user) && !string.IsNullOrWhiteSpace(pass))
         {
-            return false;
+            int port = int.TryParse(_config["Smtp:Port"] ?? Environment.GetEnvironmentVariable("SMTP_PORT"), out var p) ? p : 587;
+            var from = _config["Smtp:From"] ?? Environment.GetEnvironmentVariable("SMTP_FROM") ?? user;
+
+            try
+            {
+                using var cts = new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(5));
+                using var client = new SmtpClient(host, port)
+                {
+                    Credentials = new NetworkCredential(user, pass),
+                    EnableSsl = true,
+                    Timeout = 5000
+                };
+                using var msg = new MailMessage(from, toEmail)
+                {
+                    Subject = subject,
+                    Body = bodyText
+                };
+                await client.SendMailAsync(msg, cts.Token);
+                return (true, "SMTP");
+            }
+            catch (Exception ex)
+            {
+                errors.Add($"SMTP error: {ex.Message}");
+            }
         }
 
-        int port = int.TryParse(_config["Smtp:Port"] ?? Environment.GetEnvironmentVariable("SMTP_PORT"), out var p) ? p : 587;
-        var from = _config["Smtp:From"] ?? Environment.GetEnvironmentVariable("SMTP_FROM") ?? user;
-
-        try
-        {
-            using var cts = new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(5));
-            using var client = new SmtpClient(host, port)
-            {
-                Credentials = new NetworkCredential(user, pass),
-                EnableSsl = true,
-                Timeout = 5000
-            };
-            using var msg = new MailMessage(from, toEmail)
-            {
-                Subject = subject,
-                Body = bodyText
-            };
-            await client.SendMailAsync(msg, cts.Token);
-            return true;
-        }
-        catch
-        {
-            return false;
-        }
+        return (false, errors.Count > 0 ? string.Join(" | ", errors) : "No email provider configured");
     }
 }
