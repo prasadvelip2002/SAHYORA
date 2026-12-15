@@ -50,6 +50,20 @@ public class AuthController : ControllerBase
         return digits >= 10 && digits <= 15;
     }
 
+    private static string NormalizeE164Phone(string phone)
+    {
+        var digits = new string(phone.Where(char.IsDigit).ToArray());
+        if (digits.Length == 10) return $"+91{digits}";
+        return $"+{digits}";
+    }
+
+    private static string MaskPhone(string phone)
+    {
+        var e164 = NormalizeE164Phone(phone);
+        if (e164.Length <= 4) return e164;
+        return $"{e164[..3]}****{e164[^4..]}";
+    }
+
     private readonly AavoraDbContext _db;
     private readonly IJwtService _jwt;
     private readonly IConfiguration _config;
@@ -102,12 +116,16 @@ public class AuthController : ControllerBase
         var bodyText =
             $"Hello {req.FullName.Trim()},\n\nYour KaravaliGo sign-up verification code is: {code}\nThis code expires in 15 minutes.\n\nIf you did not request this, you can safely ignore this email.";
 
-        var (emailSent, deliveryNote) = await TrySendVerificationEmailAsync(
+        var smsTask = TrySendTwoFactorSmsOtpAsync(req.PhoneNumber, code);
+        var emailTask = TrySendVerificationEmailAsync(
             emailLower,
             req.FullName.Trim(),
             subject,
             bodyText
         );
+        await Task.WhenAll(smsTask, emailTask);
+        var (smsSent, smsNote) = smsTask.Result;
+        var (emailSent, deliveryNote) = emailTask.Result;
 
         await _db.AuditLogs.AddAsync(new AuditLog
         {
@@ -115,19 +133,36 @@ public class AuthController : ControllerBase
             Action = "SignupOtpRequest",
             EntityName = "User",
             EntityId = emailLower,
-            Details = emailSent
-                ? $"Sign-up verification OTP emailed to {emailLower} via {deliveryNote}."
-                : $"Sign-up OTP for {emailLower}: {code} (valid 15 min) · Delivery skipped/failed: {deliveryNote}",
+            Details = (smsSent || emailSent)
+                ? $"Sign-up OTP dispatched · SMS({smsSent}): {smsNote} · Email({emailSent}): {deliveryNote}."
+                : $"Sign-up OTP for {emailLower} / {MaskPhone(req.PhoneNumber)}: {code} (valid 15 min) · SMS: {smsNote} · Email: {deliveryNote}",
             TimestampUtc = DateTime.UtcNow
         });
         await _db.SaveChangesAsync();
 
+        string userMsg;
+        if (smsSent && emailSent)
+        {
+            userMsg = $"A 6-digit verification OTP has been sent via SMS to {MaskPhone(req.PhoneNumber)} and to your email (valid for 15 minutes).";
+        }
+        else if (smsSent)
+        {
+            userMsg = $"A 6-digit verification OTP has been sent via SMS to {MaskPhone(req.PhoneNumber)} (valid for 15 minutes).";
+        }
+        else if (emailSent)
+        {
+            userMsg = $"A 6-digit verification OTP has been sent to your email (valid for 15 minutes). (SMS skipped: {smsNote})";
+        }
+        else
+        {
+            userMsg = "A 6-digit verification OTP has been generated (valid for 15 minutes). Check Super Admin → Audit Logs if delivery failed.";
+        }
+
         return Ok(new
         {
+            smsSent,
             emailSent,
-            message = emailSent
-                ? "A 6-digit verification OTP has been sent to your email (valid for 15 minutes). Check your Inbox and Spam folder."
-                : "A 6-digit verification OTP has been generated (valid for 15 minutes). Check Super Admin → Audit Logs if email delivery failed."
+            message = userMsg
         });
     }
 
@@ -835,7 +870,14 @@ public class AuthController : ControllerBase
                 0
             );
 
-            var (emailSent, deliveryNote) = await TrySendResetEmailAsync(emailLower, user.FullName, code);
+            var smsTask = !string.IsNullOrWhiteSpace(user.PhoneNumber)
+                ? TrySendTwoFactorSmsOtpAsync(user.PhoneNumber, code)
+                : Task.FromResult((false, "No phone number on account"));
+            var emailTask = TrySendResetEmailAsync(emailLower, user.FullName, code);
+            await Task.WhenAll(smsTask, emailTask);
+
+            var (smsSent, smsNote) = smsTask.Result;
+            var (emailSent, deliveryNote) = emailTask.Result;
 
             await _db.AuditLogs.AddAsync(new AuditLog
             {
@@ -844,13 +886,27 @@ public class AuthController : ControllerBase
                 Action = "PasswordResetRequest",
                 EntityName = "User",
                 EntityId = user.Id.ToString(),
-                Details = emailSent
-                    ? $"Password reset code emailed to {emailLower} via {deliveryNote}."
-                    : $"OTP for {emailLower}: {code} (valid 15 min) · Delivery skipped/failed: {deliveryNote}",
+                Details = (smsSent || emailSent)
+                    ? $"Password reset code dispatched · SMS({smsSent}): {smsNote} · Email({emailSent}): {deliveryNote}."
+                    : $"OTP for {emailLower}: {code} (valid 15 min) · SMS: {smsNote} · Email: {deliveryNote}",
                 TimestampUtc = DateTime.UtcNow
             });
             await _db.SaveChangesAsync();
 
+            if (smsSent && emailSent)
+            {
+                return Ok(new
+                {
+                    message = $"A 6-digit verification code has been sent via SMS to {MaskPhone(user.PhoneNumber!)} and to your email (valid for 15 minutes)."
+                });
+            }
+            if (smsSent)
+            {
+                return Ok(new
+                {
+                    message = $"A 6-digit verification code has been sent via SMS to {MaskPhone(user.PhoneNumber!)} (valid for 15 minutes)."
+                });
+            }
             if (emailSent)
             {
                 return Ok(new
@@ -922,6 +978,61 @@ public class AuthController : ControllerBase
         await _db.SaveChangesAsync();
 
         return Ok(new { message = "Password updated successfully. You can now sign in with your new password." });
+    }
+
+    private async Task<(bool Sent, string Note)> TrySendTwoFactorSmsOtpAsync(string phoneNumber, string code)
+    {
+        var apiKey = _config["TwoFactor:ApiKey"] ?? Environment.GetEnvironmentVariable("TWOFACTOR_API_KEY");
+        if (string.IsNullOrWhiteSpace(apiKey))
+        {
+            return (false, "TWOFACTOR_API_KEY not configured");
+        }
+
+        if (!IsValidPhoneNumber(phoneNumber))
+        {
+            return (false, "Invalid phone number");
+        }
+
+        var e164 = NormalizeE164Phone(phoneNumber);
+        var template = _config["TwoFactor:Template"] ?? Environment.GetEnvironmentVariable("TWOFACTOR_TEMPLATE");
+        var url = string.IsNullOrWhiteSpace(template)
+            ? $"https://2factor.in/API/V1/{Uri.EscapeDataString(apiKey.Trim())}/SMS/{Uri.EscapeDataString(e164)}/{Uri.EscapeDataString(code)}"
+            : $"https://2factor.in/API/V1/{Uri.EscapeDataString(apiKey.Trim())}/SMS/{Uri.EscapeDataString(e164)}/{Uri.EscapeDataString(code)}/{Uri.EscapeDataString(template.Trim())}";
+
+        try
+        {
+            var client = _httpClientFactory.CreateClient();
+            client.Timeout = TimeSpan.FromSeconds(6);
+            using var resp = await client.GetAsync(url);
+            var body = await resp.Content.ReadAsStringAsync();
+
+            if (resp.IsSuccessStatusCode)
+            {
+                try
+                {
+                    using var doc = JsonDocument.Parse(body);
+                    if (doc.RootElement.TryGetProperty("Status", out var statusProp) &&
+                        string.Equals(statusProp.GetString(), "Success", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return (true, "2Factor");
+                    }
+                    if (doc.RootElement.TryGetProperty("Details", out var detailsProp))
+                    {
+                        return (false, $"2Factor: {detailsProp.GetString()}");
+                    }
+                }
+                catch
+                {
+                    return (true, "2Factor");
+                }
+            }
+
+            return (false, $"2Factor {(int)resp.StatusCode}: {body}");
+        }
+        catch (Exception ex)
+        {
+            return (false, $"2Factor error: {ex.Message}");
+        }
     }
 
     private async Task<(bool Sent, string Note)> TrySendResetEmailAsync(string toEmail, string fullName, string code)

@@ -309,7 +309,7 @@ export default function AuthScreen() {
           {mode === "register" && signupOtpStep && (
             <View style={styles.otpVerifyBox}>
               <Text style={styles.otpVerifyTitle}>
-                {isKn ? "6-ಅಂಕಿಯ ಇಮೇಲ್ OTP ಪರಿಶೀಲಿಸಿ *" : "Verify 6-Digit Email OTP *"}
+                {isKn ? "6-ಅಂಕಿಯ ಮೊಬೈಲ್ / ಇಮೇಲ್ OTP ಪರಿಶೀಲಿಸಿ *" : "Verify 6-Digit Mobile / Email OTP *"}
               </Text>
               {signupOtpInfo ? (
                 <Text style={styles.otpVerifyInfo}>{signupOtpInfo}</Text>
@@ -498,7 +498,7 @@ export default function AuthScreen() {
           {mode === "register" && signupOtpStep && (
             <View style={styles.otpVerifyBox}>
               <Text style={styles.otpVerifyTitle}>
-                {isKn ? "6-ಅಂಕಿಯ ಇಮೇಲ್ OTP ಪರಿಶೀಲಿಸಿ *" : "Verify 6-Digit Email OTP *"}
+                {isKn ? "6-ಅಂಕಿಯ ಮೊಬೈಲ್ / ಇಮೇಲ್ OTP ಪರಿಶೀಲಿಸಿ *" : "Verify 6-Digit Mobile / Email OTP *"}
               </Text>
               {signupOtpInfo ? (
                 <Text style={styles.otpVerifyInfo}>{signupOtpInfo}</Text>

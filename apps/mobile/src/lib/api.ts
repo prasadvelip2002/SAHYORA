@@ -882,8 +882,8 @@ export async function sendSignupOtpApi(data: {
   email: string;
   fullName: string;
   phoneNumber: string;
-}): Promise<{ emailSent: boolean; message: string }> {
-  return request<{ emailSent: boolean; message: string }>(
+}): Promise<{ smsSent?: boolean; emailSent?: boolean; message: string }> {
+  return request<{ smsSent?: boolean; emailSent?: boolean; message: string }>(
     "/auth/send-signup-otp",
     {
       method: "POST",
