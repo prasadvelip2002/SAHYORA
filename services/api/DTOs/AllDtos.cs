@@ -5,7 +5,7 @@ namespace Aavora.Api.DTOs;
 
 // --- Auth DTOs ---
 public record RegisterRequest(string Email, string Password, string FullName, string? PhoneNumber, string? Role, string? PreferredLanguage, string? OtpCode = null, string? FirebaseIdToken = null);
-public record SendSignupOtpRequest(string Email, string FullName, string PhoneNumber);
+public record SendSignupOtpRequest(string Email, string FullName, string? PhoneNumber = null);
 public record LoginRequest(string Email, string Password);
 public record GoogleAuthRequest(string? IdToken, string? AccessToken, string? PreferredLanguage);
 public record AuthResponse(string Token, UserProfileDto User);

@@ -146,9 +146,9 @@ public class AuthController : ControllerBase
             return BadRequest(new { message = "Full name is required." });
         }
 
-        if (!IsValidPhoneNumber(req.PhoneNumber))
+        if (!string.IsNullOrWhiteSpace(req.PhoneNumber) && !IsValidPhoneNumber(req.PhoneNumber))
         {
-            return BadRequest(new { message = "A valid 10-digit phone number is required." });
+            return BadRequest(new { message = "Please enter a valid 10-digit phone number or leave it blank." });
         }
 
         if (string.IsNullOrWhiteSpace(req.Email))
@@ -181,16 +181,12 @@ public class AuthController : ControllerBase
         var bodyText =
             $"Hello {req.FullName.Trim()},\n\nYour KaravaliGo sign-up verification code is: {code}\nThis code expires in 15 minutes.\n\nIf you did not request this, you can safely ignore this email.";
 
-        var smsTask = TrySendTwoFactorSmsOtpAsync(req.PhoneNumber, code);
-        var emailTask = TrySendVerificationEmailAsync(
+        var (emailSent, deliveryNote) = await TrySendVerificationEmailAsync(
             emailLower,
             req.FullName.Trim(),
             subject,
             bodyText
         );
-        await Task.WhenAll(smsTask, emailTask);
-        var (smsSent, smsNote) = smsTask.Result;
-        var (emailSent, deliveryNote) = emailTask.Result;
 
         await _db.AuditLogs.AddAsync(new AuditLog
         {
@@ -198,34 +194,20 @@ public class AuthController : ControllerBase
             Action = "SignupOtpRequest",
             EntityName = "User",
             EntityId = emailLower,
-            Details = (smsSent || emailSent)
-                ? $"Sign-up OTP dispatched · SMS({smsSent}): {smsNote} · Email({emailSent}): {deliveryNote}."
-                : $"Sign-up OTP issued (valid 15 min) for {MaskPhone(req.PhoneNumber)} · Delivery skipped/failed · SMS: {smsNote} · Email: {deliveryNote}",
+            Details = emailSent
+                ? $"Sign-up Email OTP dispatched · {deliveryNote}."
+                : $"Sign-up Email OTP issued (valid 15 min) · Delivery skipped/failed · Email: {deliveryNote}",
             TimestampUtc = DateTime.UtcNow
         });
         await _db.SaveChangesAsync();
 
-        string userMsg;
-        if (smsSent && emailSent)
-        {
-            userMsg = $"A 6-digit verification OTP has been sent via SMS to {MaskPhone(req.PhoneNumber)} and to your email (valid for 15 minutes).";
-        }
-        else if (smsSent)
-        {
-            userMsg = $"A 6-digit verification OTP has been sent via SMS to {MaskPhone(req.PhoneNumber)} (valid for 15 minutes).";
-        }
-        else if (emailSent)
-        {
-            userMsg = $"A 6-digit verification OTP has been sent to your email (valid for 15 minutes). (SMS skipped: {smsNote})";
-        }
-        else
-        {
-            userMsg = "A 6-digit verification OTP has been generated (valid for 15 minutes). Check Super Admin → Audit Logs if delivery failed.";
-        }
+        string userMsg = emailSent
+            ? "A 6-digit verification OTP has been sent to your email (valid for 15 minutes). Check your Inbox or Spam folder."
+            : "A 6-digit verification OTP has been generated (valid for 15 minutes). Check Super Admin → Audit Logs if email delivery failed.";
 
         return Ok(new
         {
-            smsSent,
+            smsSent = false,
             emailSent,
             message = userMsg
         });
@@ -245,9 +227,9 @@ public class AuthController : ControllerBase
             return BadRequest(new { message = "Full name is required." });
         }
 
-        if (!IsValidPhoneNumber(req.PhoneNumber))
+        if (!string.IsNullOrWhiteSpace(req.PhoneNumber) && !IsValidPhoneNumber(req.PhoneNumber))
         {
-            return BadRequest(new { message = "A valid 10-digit phone number is required." });
+            return BadRequest(new { message = "Please enter a valid 10-digit phone number or leave it blank." });
         }
 
         if (!IsStrongPassword(req.Password))
@@ -298,7 +280,7 @@ public class AuthController : ControllerBase
             Email = emailLower,
             PasswordHash = BCrypt.Net.BCrypt.HashPassword(req.Password),
             FullName = req.FullName.Trim(),
-            PhoneNumber = req.PhoneNumber?.Trim(),
+            PhoneNumber = string.IsNullOrWhiteSpace(req.PhoneNumber) ? null : req.PhoneNumber.Trim(),
             Role = role,
             PreferredLanguage = req.PreferredLanguage ?? "en",
             IsActive = true,

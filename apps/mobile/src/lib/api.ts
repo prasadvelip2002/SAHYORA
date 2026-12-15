@@ -907,7 +907,7 @@ export async function loginUser(
 export async function sendSignupOtpApi(data: {
   email: string;
   fullName: string;
-  phoneNumber: string;
+  phoneNumber?: string;
 }): Promise<{ smsSent?: boolean; emailSent?: boolean; message: string }> {
   return request<{ smsSent?: boolean; emailSent?: boolean; message: string }>(
     "/auth/send-signup-otp",
@@ -916,7 +916,7 @@ export async function sendSignupOtpApi(data: {
       body: JSON.stringify({
         email: data.email.trim(),
         fullName: data.fullName.trim(),
-        phoneNumber: data.phoneNumber.trim(),
+        phoneNumber: data.phoneNumber?.trim() || null,
       }),
     },
     45000
