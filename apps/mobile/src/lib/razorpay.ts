@@ -92,17 +92,22 @@ function buildCheckoutPayload(options: RazorpayLaunchOptions) {
   };
 
   if (options.prefillMethod === "upi") {
+    const upiFlows =
+      Platform.OS === "web"
+        ? ["collect", "qr", "intent"]
+        : ["intent", "qr", "collect"];
     payload.config = {
       display: {
         blocks: {
           upi: {
-            name: "Pay via UPI App",
+            name: "Pay via UPI (GPay / PhonePe / UPI ID)",
             instruments: [
               {
                 method: "upi",
-                ...(options.upiApp
-                  ? { flows: ["intent"], apps: [options.upiApp] }
-                  : { flows: ["intent", "qr", "collect"] }),
+                flows: upiFlows,
+                ...(options.upiApp && Platform.OS !== "web"
+                  ? { apps: [options.upiApp] }
+                  : {}),
               },
             ],
           },
