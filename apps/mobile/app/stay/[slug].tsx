@@ -109,13 +109,18 @@ export default function StayDetailScreen() {
     [checkInOffset, nights]
   );
 
+  const prefilledUserIdRef = useRef<string | null>(null);
+
   useEffect(() => {
-    if (user) {
-      if (!guestName) setGuestName(user.fullName);
-      if (!guestEmail) setGuestEmail(user.email);
-      if (!guestPhone && user.phoneNumber) setGuestPhone(user.phoneNumber);
+    if (user && prefilledUserIdRef.current !== user.id) {
+      prefilledUserIdRef.current = user.id;
+      setGuestName((prev) => prev || user.fullName || "");
+      setGuestEmail((prev) => prev || user.email || "");
+      setGuestPhone((prev) => prev || user.phoneNumber || "");
+    } else if (!user) {
+      prefilledUserIdRef.current = null;
     }
-  }, [user, guestName, guestEmail, guestPhone]);
+  }, [user]);
 
   const loadPropertyDetails = useCallback(() => {
     if (!slug) return;
