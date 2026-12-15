@@ -817,10 +817,12 @@ public class AuthController : ControllerBase
         {
             try
             {
-                var brevoFrom = _config["Brevo:From"]
+                var rawBrevoFrom = _config["Brevo:From"]
                     ?? Environment.GetEnvironmentVariable("BREVO_FROM")
                     ?? Environment.GetEnvironmentVariable("SMTP_USER")
                     ?? "care@karavaligo.in";
+                string brevoEmail = rawBrevoFrom.Trim();
+                try { brevoEmail = new MailAddress(rawBrevoFrom).Address; } catch { }
                 var client = _httpClientFactory.CreateClient();
                 client.Timeout = TimeSpan.FromSeconds(6);
                 using var httpReq = new HttpRequestMessage(HttpMethod.Post, "https://api.brevo.com/v3/smtp/email");
@@ -828,7 +830,7 @@ public class AuthController : ControllerBase
                 httpReq.Content = new StringContent(
                     JsonSerializer.Serialize(new
                     {
-                        sender = new { name = "KaravaliGo", email = brevoFrom.Trim() },
+                        sender = new { name = "KaravaliGo", email = brevoEmail },
                         to = new[] { new { email = toEmail, name = fullName } },
                         subject,
                         textContent = bodyText
