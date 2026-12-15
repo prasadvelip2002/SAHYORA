@@ -26,6 +26,12 @@ import {
   sendSignupOtpApi,
   warmUpBackend,
 } from "../src/lib/api";
+import {
+  clearFirebasePhoneSession,
+  confirmFirebasePhoneOtp,
+  isWebFirebasePhoneSupported,
+  sendFirebasePhoneOtp,
+} from "../src/lib/firebase";
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -78,8 +84,10 @@ export default function AuthScreen() {
   const [googleLoading, setGoogleLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [signupOtpStep, setSignupOtpStep] = useState(false);
+  const [signupOtpChannel, setSignupOtpChannel] = useState<"firebase" | "email">("firebase");
   const [signupOtpCode, setSignupOtpCode] = useState("");
   const [signupOtpInfo, setSignupOtpInfo] = useState<string | null>(null);
+  const [firebaseFallbackOffered, setFirebaseFallbackOffered] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const hasNavigatedRef = useRef(false);
 
@@ -87,6 +95,9 @@ export default function AuthScreen() {
 
   useEffect(() => {
     warmUpBackend();
+    return () => {
+      clearFirebasePhoneSession();
+    };
   }, []);
 
   const passwordChecks = [
@@ -130,9 +141,31 @@ export default function AuthScreen() {
     }
   }, [user, router]);
 
+  const sendSignupViaEmailFallback = async () => {
+    setErrorMessage(null);
+    setFirebaseFallbackOffered(false);
+    setSubmitting(true);
+    try {
+      const otpRes = await sendSignupOtpApi({
+        email: email.trim(),
+        fullName: fullName.trim(),
+        phoneNumber: phoneNumber.trim(),
+      });
+      setSignupOtpChannel("email");
+      setSignupOtpStep(true);
+      setSignupOtpCode("");
+      setSignupOtpInfo(otpRes.message);
+    } catch (err: any) {
+      setErrorMessage(err?.message || "Could not send verification OTP. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const handleSubmit = async () => {
     setErrorMessage(null);
     setSuccessMessage(null);
+    setFirebaseFallbackOffered(false);
 
     if (!email.trim() || !password.trim()) {
       setErrorMessage(
@@ -171,24 +204,35 @@ export default function AuthScreen() {
       if (!signupOtpStep) {
         setSubmitting(true);
         try {
+          if (isWebFirebasePhoneSupported()) {
+            const fbRes = await sendFirebasePhoneOtp(phoneNumber.trim());
+            setSignupOtpChannel("firebase");
+            setSignupOtpStep(true);
+            setSignupOtpCode("");
+            setSignupOtpInfo(
+              isKn
+                ? `${fbRes.maskedPhone} ಮೊಬೈಲ್ ಸಂಖ್ಯೆಗೆ 6-ಅಂಕಿಯ SMS OTP ಕಳುಹಿಸಲಾಗಿದೆ.`
+                : `A 6-digit SMS OTP has been sent to ${fbRes.maskedPhone} via Firebase.`
+            );
+            return;
+          }
+
           const otpRes = await sendSignupOtpApi({
             email: email.trim(),
             fullName: fullName.trim(),
             phoneNumber: phoneNumber.trim(),
           });
+          setSignupOtpChannel("email");
           setSignupOtpStep(true);
           setSignupOtpCode("");
           setSignupOtpInfo(otpRes.message);
           return;
         } catch (err: any) {
           const msg = String(err?.message || "");
-          setErrorMessage(
-            msg.includes("404")
-              ? isKn
-                ? "ಸರ್ವರ್ OTP ಸೇವೆ ಅಪ್‌ಡೇಟ್ ಆಗುತ್ತಿದೆ — ಕೆಲವು ಕ್ಷಣಗಳಲ್ಲಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ."
-                : "OTP verification endpoint is deploying on server. Please try again in a few seconds."
-              : msg || "Could not send verification OTP. Please try again."
-          );
+          setErrorMessage(msg || "Could not send SMS verification OTP.");
+          if (isWebFirebasePhoneSupported()) {
+            setFirebaseFallbackOffered(true);
+          }
           return;
         } finally {
           setSubmitting(false);
@@ -196,8 +240,8 @@ export default function AuthScreen() {
       } else if (signupOtpCode.trim().length < 6) {
         setErrorMessage(
           isKn
-            ? "ನಿಮ್ಮ ಇಮೇಲ್‌ಗೆ ಬಂದ 6-ಅಂಕಿಯ OTP ಅನ್ನು ನಮೂದಿಸಿ."
-            : "Please enter the 6-digit verification OTP sent to your email."
+            ? "ನಿಮ್ಮ ಮೊಬೈಲ್‌ಗೆ ಬಂದ 6-ಅಂಕಿಯ OTP ಅನ್ನು ನಮೂದಿಸಿ."
+            : "Please enter the 6-digit verification OTP."
         );
         return;
       }
@@ -208,6 +252,15 @@ export default function AuthScreen() {
       if (mode === "login") {
         await login(email.trim(), password);
       } else {
+        let firebaseIdToken: string | undefined;
+        let otpCode: string | undefined;
+
+        if (signupOtpChannel === "firebase") {
+          firebaseIdToken = await confirmFirebasePhoneOtp(signupOtpCode.trim());
+        } else {
+          otpCode = signupOtpCode.trim();
+        }
+
         await registerUser(
           {
             email: email.trim(),
@@ -216,19 +269,21 @@ export default function AuthScreen() {
             phoneNumber: phoneNumber.trim(),
             role: "Customer",
             preferredLanguage: language,
-            otpCode: signupOtpCode.trim(),
+            otpCode,
+            firebaseIdToken,
           },
           false
         );
         setSignupOtpStep(false);
         setSignupOtpCode("");
         setSignupOtpInfo(null);
+        setFirebaseFallbackOffered(false);
         setPassword("");
         setMode("login");
         setSuccessMessage(
           isKn
-            ? "ಖಾತೆ ಪರಿಶೀಲನೆ ಪೂರ್ಣಗೊಂಡಿದೆ ಮತ್ತು ರಚಿಸಲಾಗಿದೆ! ದಯವಿಟ್ಟು ಕೆಳಗೆ ಸೈನ್ ಇನ್ ಮಾಡಿ."
-            : "Account verified & created! You can now sign in with your email and password."
+            ? "ಮೊಬೈಲ್ ಸಂಖ್ಯೆ ಪರಿಶೀಲಿಸಲಾಗಿದೆ ಮತ್ತು ಖಾತೆ ರಚಿಸಲಾಗಿದೆ! ದಯವಿಟ್ಟು ಕೆಳಗೆ ಸೈನ್ ಇನ್ ಮಾಡಿ."
+            : "Mobile verified & account created! You can now sign in with your email and password."
         );
       }
     } catch (err: any) {
@@ -242,12 +297,21 @@ export default function AuthScreen() {
     setErrorMessage(null);
     setSubmitting(true);
     try {
-      const otpRes = await sendSignupOtpApi({
-        email: email.trim(),
-        fullName: fullName.trim(),
-        phoneNumber: phoneNumber.trim(),
-      });
-      setSignupOtpInfo(otpRes.message);
+      if (signupOtpChannel === "firebase" && isWebFirebasePhoneSupported()) {
+        const fbRes = await sendFirebasePhoneOtp(phoneNumber.trim());
+        setSignupOtpInfo(
+          isKn
+            ? `${fbRes.maskedPhone} ಸಂಖ್ಯೆಗೆ ಹೊಸ SMS OTP ಕಳುಹಿಸಲಾಗಿದೆ.`
+            : `A new 6-digit SMS OTP has been sent to ${fbRes.maskedPhone}.`
+        );
+      } else {
+        const otpRes = await sendSignupOtpApi({
+          email: email.trim(),
+          fullName: fullName.trim(),
+          phoneNumber: phoneNumber.trim(),
+        });
+        setSignupOtpInfo(otpRes.message);
+      }
     } catch (err: any) {
       setErrorMessage(err?.message || "Could not resend OTP right now.");
     } finally {
@@ -270,6 +334,8 @@ export default function AuthScreen() {
   const toggleMode = () => {
     setErrorMessage(null);
     setSuccessMessage(null);
+    setFirebaseFallbackOffered(false);
+    clearFirebasePhoneSession();
     setSignupOtpStep(false);
     setSignupOtpCode("");
     setSignupOtpInfo(null);
@@ -332,6 +398,7 @@ export default function AuthScreen() {
                 </Pressable>
                 <Pressable
                   onPress={() => {
+                    clearFirebasePhoneSession();
                     setSignupOtpStep(false);
                     setSignupOtpCode("");
                     setErrorMessage(null);
@@ -521,6 +588,7 @@ export default function AuthScreen() {
                 </Pressable>
                 <Pressable
                   onPress={() => {
+                    clearFirebasePhoneSession();
                     setSignupOtpStep(false);
                     setSignupOtpCode("");
                     setErrorMessage(null);
@@ -575,6 +643,17 @@ export default function AuthScreen() {
           {errorMessage && (
             <View style={styles.errorBox}>
               <Text style={styles.errorText}>{errorMessage}</Text>
+              {firebaseFallbackOffered && mode === "register" && (
+                <Pressable
+                  onPress={() => void sendSignupViaEmailFallback()}
+                  disabled={busy}
+                  style={{ marginTop: 8 }}
+                >
+                  <Text style={styles.otpActionLink}>
+                    {isKn ? "ಬದಲಿಗೆ ಇಮೇಲ್‌ಗೆ OTP ಕಳುಹಿಸಿ →" : "Send OTP via Email instead →"}
+                  </Text>
+                </Pressable>
+              )}
             </View>
           )}
 

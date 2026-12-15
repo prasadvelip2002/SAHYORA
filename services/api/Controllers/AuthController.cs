@@ -195,7 +195,16 @@ public class AuthController : ControllerBase
             return Conflict(new { message = "An account with this email already exists." });
         }
 
-        if (SignupOtpTokens.TryGetValue(emailLower, out var otpEntry) || !string.IsNullOrWhiteSpace(req.OtpCode))
+        if (!string.IsNullOrWhiteSpace(req.FirebaseIdToken))
+        {
+            var (verified, reason) = await VerifyFirebasePhoneIdTokenAsync(req.FirebaseIdToken, req.PhoneNumber!);
+            if (!verified)
+            {
+                return BadRequest(new { message = reason });
+            }
+            SignupOtpTokens.TryRemove(emailLower, out _);
+        }
+        else if (SignupOtpTokens.TryGetValue(emailLower, out var otpEntry) || !string.IsNullOrWhiteSpace(req.OtpCode))
         {
             if (string.IsNullOrWhiteSpace(req.OtpCode))
             {
@@ -978,6 +987,71 @@ public class AuthController : ControllerBase
         await _db.SaveChangesAsync();
 
         return Ok(new { message = "Password updated successfully. You can now sign in with your new password." });
+    }
+
+    private async Task<(bool Verified, string Reason)> VerifyFirebasePhoneIdTokenAsync(string idToken, string expectedPhoneNumber)
+    {
+        var apiKey = _config["Firebase:ApiKey"]
+            ?? Environment.GetEnvironmentVariable("FIREBASE_WEB_API_KEY")
+            ?? "AIzaSyB-hg5LtEyc8XL_GEN2QEsq1L1o1k4VYtg";
+
+        if (string.IsNullOrWhiteSpace(idToken) || string.IsNullOrWhiteSpace(apiKey))
+        {
+            return (false, "Missing Firebase verification token.");
+        }
+
+        try
+        {
+            var client = _httpClientFactory.CreateClient();
+            client.Timeout = TimeSpan.FromSeconds(8);
+            var lookupUrl = $"https://identitytoolkit.googleapis.com/v1/accounts:lookup?key={Uri.EscapeDataString(apiKey.Trim())}";
+            using var content = new StringContent(
+                JsonSerializer.Serialize(new { idToken = idToken.Trim() }),
+                Encoding.UTF8,
+                "application/json"
+            );
+            using var resp = await client.PostAsync(lookupUrl, content);
+            var body = await resp.Content.ReadAsStringAsync();
+
+            if (!resp.IsSuccessStatusCode)
+            {
+                return (false, "Firebase phone OTP token could not be verified. Please request a new OTP.");
+            }
+
+            using var doc = JsonDocument.Parse(body);
+            if (!doc.RootElement.TryGetProperty("users", out var usersProp) ||
+                usersProp.ValueKind != JsonValueKind.Array ||
+                usersProp.GetArrayLength() == 0)
+            {
+                return (false, "Invalid Firebase phone session. Please verify your mobile number again.");
+            }
+
+            var fbUser = usersProp[0];
+            var fbPhone = fbUser.TryGetProperty("phoneNumber", out var phoneProp)
+                ? phoneProp.GetString()
+                : null;
+
+            if (string.IsNullOrWhiteSpace(fbPhone))
+            {
+                return (false, "Firebase session does not contain a verified phone number.");
+            }
+
+            var fbDigits = new string(fbPhone.Where(char.IsDigit).ToArray());
+            var expectedDigits = new string(expectedPhoneNumber.Where(char.IsDigit).ToArray());
+            var fbLast10 = fbDigits.Length >= 10 ? fbDigits[^10..] : fbDigits;
+            var expectedLast10 = expectedDigits.Length >= 10 ? expectedDigits[^10..] : expectedDigits;
+
+            if (!string.Equals(fbLast10, expectedLast10, StringComparison.Ordinal))
+            {
+                return (false, "Verified Firebase phone number does not match the phone number entered.");
+            }
+
+            return (true, "OK");
+        }
+        catch (Exception ex)
+        {
+            return (false, $"Unable to verify Firebase phone OTP: {ex.Message}");
+        }
     }
 
     private async Task<(bool Sent, string Note)> TrySendTwoFactorSmsOtpAsync(string phoneNumber, string code)

@@ -906,6 +906,7 @@ export async function registerUser(
     role?: "Customer" | "OrgMember";
     preferredLanguage?: "en" | "kn";
     otpCode?: string;
+    firebaseIdToken?: string;
   },
   autoLogin = true
 ): Promise<{ token: string; user: User }> {
@@ -921,6 +922,7 @@ export async function registerUser(
         role: data.role || "Customer",
         preferredLanguage: data.preferredLanguage || "en",
         otpCode: data.otpCode?.trim() || undefined,
+        firebaseIdToken: data.firebaseIdToken?.trim() || undefined,
       }),
     },
     15000
