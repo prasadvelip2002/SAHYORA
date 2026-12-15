@@ -1,6 +1,8 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { User } from "../types";
 import {
+  clearSessionScopedStorage,
   completeGoogleAuth,
   getCurrentUser,
   getStoredToken,
@@ -127,6 +129,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const logout = async () => {
     try {
       await setStoredToken(null);
+      await AsyncStorage.removeItem("sahyora_current_user");
+      await clearSessionScopedStorage();
     } finally {
       setToken(null);
       setUser(null);

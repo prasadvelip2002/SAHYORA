@@ -38,6 +38,7 @@ import { useResponsiveLayout } from "../src/components/ResponsiveWrap";
 import { WebTopNav } from "../src/components/WebTopNav";
 import { AnimatedHoverCard } from "../src/components/AnimatedHoverCard";
 import { CheckoutModal, RazorpayVerifiedResult } from "../src/components/CheckoutModal";
+import { CalendarPickerModal } from "../src/components/CalendarPickerModal";
 import { Footer } from "../src/components/Footer";
 import { createActivityBooking } from "../src/lib/api";
 import { showAlert, showConfirm } from "../src/lib/crossAlert";
@@ -88,23 +89,48 @@ export default function ActivitiesScreen() {
   const [guestContact, setGuestContact] = useState(user?.email || "");
   const [bookingNotes, setBookingNotes] = useState("");
   const [bookingRef, setBookingRef] = useState<string | null>(null);
+  const [calendarOpen, setCalendarOpen] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [paidMethod, setPaidMethod] = useState<string | null>(null);
   const [bookingError, setBookingError] = useState("");
 
+  // Region & search filtered list drives the exact tribe chip counts
+  const regionFilteredActivities = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return ACTIVITIES_DATA.filter((item) => {
+      if (selectedRegion !== "all" && item.destination !== selectedRegion) return false;
+      if (q) {
+        const hay = [
+          item.title,
+          item.titleKn,
+          item.destinationName,
+          item.destinationNameKn,
+          item.description,
+          item.badge,
+          item.provider || "",
+          item.tribeLabel,
+        ]
+          .join(" ")
+          .toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [selectedRegion, searchQuery]);
+
   const tribeCounts = useMemo(() => {
     const counts: Record<TravelTribe, number> = {
-      all: ACTIVITIES_DATA.length,
+      all: regionFilteredActivities.length,
       single: 0,
       couple: 0,
       group: 0,
       family: 0,
     };
-    ACTIVITIES_DATA.forEach((a) => {
+    regionFilteredActivities.forEach((a) => {
       counts[a.tribe] = (counts[a.tribe] || 0) + 1;
     });
     return counts;
-  }, []);
+  }, [regionFilteredActivities]);
 
   const tribeOptions = useMemo(
     () => [
@@ -138,27 +164,10 @@ export default function ActivitiesScreen() {
   );
 
   const filteredActivities = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    const list = ACTIVITIES_DATA.filter((item) => {
-      if (selectedTribe !== "all" && item.tribe !== selectedTribe) return false;
-      if (selectedRegion !== "all" && item.destination !== selectedRegion) return false;
-      if (q) {
-        const hay = [
-          item.title,
-          item.titleKn,
-          item.destinationName,
-          item.destinationNameKn,
-          item.description,
-          item.badge,
-          item.provider || "",
-          item.tribeLabel,
-        ]
-          .join(" ")
-          .toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
-      return true;
-    });
+    const list =
+      selectedTribe === "all"
+        ? regionFilteredActivities
+        : regionFilteredActivities.filter((item) => item.tribe === selectedTribe);
 
     const sorted = [...list];
     if (sortBy === "price-asc") {
@@ -169,7 +178,7 @@ export default function ActivitiesScreen() {
       sorted.sort((a, b) => b.rating - a.rating);
     }
     return sorted;
-  }, [selectedTribe, selectedRegion, searchQuery, sortBy]);
+  }, [regionFilteredActivities, selectedTribe, sortBy]);
 
   const cycleSort = () => {
     const order: SortOption[] = ["featured", "price-asc", "price-desc", "rating"];
@@ -874,6 +883,30 @@ export default function ActivitiesScreen() {
                       {isKn ? "ದಿನಾಂಕ ಆಯ್ಕೆ" : "Preferred Date"}
                     </Text>
                     <View style={styles.quickDatesRow}>
+                      <Pressable
+                        onPress={() => setCalendarOpen(true)}
+                        style={[
+                          styles.quickDatePill,
+                          /^\d{4}-\d{2}-\d{2}$/.test(preferredDate) && styles.quickDatePillActive,
+                        ]}
+                      >
+                        <Calendar
+                          size={11}
+                          color={
+                            /^\d{4}-\d{2}-\d{2}$/.test(preferredDate)
+                              ? Theme.colors.white
+                              : Theme.colors.forestDeep
+                          }
+                        />
+                        <Text
+                          style={[
+                            styles.quickDateText,
+                            /^\d{4}-\d{2}-\d{2}$/.test(preferredDate) && styles.quickDateTextActive,
+                          ]}
+                        >
+                          {isKn ? "ಕ್ಯಾಲೆಂಡರ್" : "Pick on Calendar"}
+                        </Text>
+                      </Pressable>
                       {["Tomorrow", "This Weekend", "Next Week"].map((d) => (
                         <Pressable
                           key={d}
@@ -902,13 +935,18 @@ export default function ActivitiesScreen() {
                         </Pressable>
                       ))}
                     </View>
-                    <TextInput
-                      value={preferredDate}
-                      onChangeText={setPreferredDate}
-                      placeholder="YYYY-MM-DD or date window"
-                      placeholderTextColor={Theme.colors.slateMuted}
-                      style={styles.inputField}
-                    />
+                    <Pressable
+                      onPress={() => setCalendarOpen(true)}
+                      style={[
+                        styles.inputField,
+                        { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+                      ]}
+                    >
+                      <Text style={{ fontSize: 13.5, fontWeight: "700", color: Theme.colors.charcoal }}>
+                        {preferredDate}
+                      </Text>
+                      <Calendar size={15} color={Theme.colors.forestDeep} />
+                    </Pressable>
 
                     <Text style={styles.fieldLabel}>
                       {isKn ? "ಭಾಗವಹಿಸುವವರ ಸಂಖ್ಯೆ" : "Explorers / Guests"}
@@ -989,6 +1027,15 @@ export default function ActivitiesScreen() {
           </View>
         </View>
       </Modal>
+
+      <CalendarPickerModal
+        visible={calendarOpen}
+        mode="single"
+        title={isKn ? "ಚಟುವಟಿಕೆಯ ದಿನಾಂಕ ಆಯ್ಕೆಮಾಡಿ" : "Choose Activity Date"}
+        initialStartDate={/^\d{4}-\d{2}-\d{2}$/.test(preferredDate) ? preferredDate : undefined}
+        onClose={() => setCalendarOpen(false)}
+        onSelectSingle={(dateIso) => setPreferredDate(dateIso)}
+      />
 
       {bookingActivity && (
         <CheckoutModal

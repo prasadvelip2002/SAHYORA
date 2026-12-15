@@ -538,11 +538,63 @@ function extractCallbackParams(url: string): { token?: string; error?: string } 
   }
 }
 
+export async function clearSessionScopedStorage(): Promise<void> {
+  try {
+    await AsyncStorage.multiRemove([
+      STORAGE_KEYS.bookings,
+      STORAGE_KEYS.savedIds,
+      STORAGE_KEYS.enquiries,
+      STORAGE_KEYS.notifications,
+      STORAGE_KEYS.userReviews,
+      STORAGE_KEYS.walletBalance,
+      STORAGE_KEYS.walletTxns,
+    ]);
+  } catch {
+    // Ignore cleanup errors
+  }
+}
+
+async function saveAuthenticatedSession(token: string, user: User): Promise<void> {
+  try {
+    const prevRaw = await AsyncStorage.getItem(STORAGE_KEYS.currentUser);
+    const prevUser = prevRaw ? (JSON.parse(prevRaw) as Partial<User>) : null;
+    const isSameUser =
+      prevUser &&
+      ((prevUser.id && user.id && prevUser.id === user.id) ||
+        (prevUser.email &&
+          user.email &&
+          prevUser.email.toLowerCase() === user.email.toLowerCase()));
+    if (!isSameUser) {
+      await clearSessionScopedStorage();
+    }
+  } catch {
+    await clearSessionScopedStorage();
+  }
+  await setStoredToken(token);
+  await AsyncStorage.setItem(STORAGE_KEYS.currentUser, JSON.stringify(user));
+}
+
+async function getScopedActivityStorageKey(): Promise<{ key: string; email: string } | null> {
+  try {
+    const raw = await AsyncStorage.getItem(STORAGE_KEYS.currentUser);
+    if (!raw) return null;
+    const u = JSON.parse(raw) as Partial<User>;
+    const identity = (u.id || u.email || "").trim().toLowerCase();
+    if (!identity) return null;
+    return {
+      key: `${STORAGE_KEYS.activityBookings}:${identity}`,
+      email: (u.email || "").trim().toLowerCase(),
+    };
+  } catch {
+    return null;
+  }
+}
+
 export async function completeGoogleAuth(token: string): Promise<{ token: string; user: User }> {
   await setStoredToken(token);
   try {
     const user = await request<User>("/auth/me", {}, 10000);
-    await AsyncStorage.setItem(STORAGE_KEYS.currentUser, JSON.stringify(user));
+    await saveAuthenticatedSession(token, user);
     return { token, user };
   } catch {
     const fallbackUser = userFromJwt(token);
@@ -550,7 +602,7 @@ export async function completeGoogleAuth(token: string): Promise<{ token: string
       await setStoredToken(null);
       throw new Error("Could not verify your Google session.");
     }
-    await AsyncStorage.setItem(STORAGE_KEYS.currentUser, JSON.stringify(fallbackUser));
+    await saveAuthenticatedSession(token, fallbackUser);
     return { token, user: fallbackUser };
   }
 }
@@ -726,8 +778,7 @@ export async function signInWithGoogle(
         };
         if (pollJson.status === "completed" && pollJson.token) {
           if (pollJson.user) {
-            await setStoredToken(pollJson.token);
-            await AsyncStorage.setItem(STORAGE_KEYS.currentUser, JSON.stringify(pollJson.user));
+            await saveAuthenticatedSession(pollJson.token, pollJson.user);
             return { token: pollJson.token, user: pollJson.user };
           }
           return completeGoogleAuth(pollJson.token);
@@ -770,8 +821,7 @@ export async function loginUser(
     },
     10000
   );
-  await setStoredToken(res.token);
-  await AsyncStorage.setItem(STORAGE_KEYS.currentUser, JSON.stringify(res.user));
+  await saveAuthenticatedSession(res.token, res.user);
   return res;
 }
 
@@ -798,8 +848,7 @@ export async function registerUser(data: {
     },
     10000
   );
-  await setStoredToken(res.token);
-  await AsyncStorage.setItem(STORAGE_KEYS.currentUser, JSON.stringify(res.user));
+  await saveAuthenticatedSession(res.token, res.user);
   return res;
 }
 
@@ -812,8 +861,7 @@ export async function authenticateWithGoogleToken(data: {
     method: "POST",
     body: JSON.stringify(data),
   });
-  await setStoredToken(res.token);
-  await AsyncStorage.setItem(STORAGE_KEYS.currentUser, JSON.stringify(res.user));
+  await saveAuthenticatedSession(res.token, res.user);
   return res;
 }
 
@@ -1248,10 +1296,13 @@ export async function createActivityBooking(data: {
   };
 
   try {
-    const raw = await AsyncStorage.getItem(STORAGE_KEYS.activityBookings);
-    const existing: Booking[] = raw ? JSON.parse(raw) : [];
-    existing.unshift(booking);
-    await AsyncStorage.setItem(STORAGE_KEYS.activityBookings, JSON.stringify(existing));
+    const scoped = await getScopedActivityStorageKey();
+    if (scoped) {
+      const raw = await AsyncStorage.getItem(scoped.key);
+      const existing: Booking[] = raw ? JSON.parse(raw) : [];
+      existing.unshift(booking);
+      await AsyncStorage.setItem(scoped.key, JSON.stringify(existing));
+    }
   } catch {
     // Ignore storage error
   }
@@ -1260,26 +1311,39 @@ export async function createActivityBooking(data: {
 }
 
 export async function getCustomerBookings(): Promise<Booking[]> {
+  const token = await getStoredToken();
+  const scoped = await getScopedActivityStorageKey();
+  if (!token && !scoped) {
+    return [];
+  }
+
   let activityList: Booking[] = [];
-  try {
-    const actRaw = await AsyncStorage.getItem(STORAGE_KEYS.activityBookings);
-    activityList = actRaw ? (JSON.parse(actRaw) as Booking[]) : [];
-  } catch {
-    activityList = [];
+  if (scoped) {
+    try {
+      const actRaw = await AsyncStorage.getItem(scoped.key);
+      activityList = actRaw ? (JSON.parse(actRaw) as Booking[]) : [];
+    } catch {
+      activityList = [];
+    }
   }
 
   try {
     const res = await request<Booking[]>("/bookings/customer");
-    if (Array.isArray(res) && res.length > 0) {
+    if (Array.isArray(res)) {
+      await AsyncStorage.setItem(STORAGE_KEYS.bookings, JSON.stringify(res));
       return [...activityList, ...res];
     }
   } catch {
-    // Fallback below
+    // Fallback below only for offline/transient network error, scoped to active user email
   }
+
   try {
     const raw = await AsyncStorage.getItem(STORAGE_KEYS.bookings);
     const stayList = raw ? (JSON.parse(raw) as Booking[]) : [];
-    return [...activityList, ...stayList];
+    const filteredStayList = scoped?.email
+      ? stayList.filter((b) => (b.primaryGuestEmail || "").trim().toLowerCase() === scoped.email)
+      : [];
+    return [...activityList, ...filteredStayList];
   } catch {
     return activityList;
   }
@@ -1287,12 +1351,15 @@ export async function getCustomerBookings(): Promise<Booking[]> {
 
 export async function getBookingByReference(reference: string): Promise<Booking> {
   try {
-    const actRaw = await AsyncStorage.getItem(STORAGE_KEYS.activityBookings);
-    const actAll: Booking[] = actRaw ? JSON.parse(actRaw) : [];
-    const actFound = actAll.find(
-      (b) => b.bookingReference.toLowerCase() === reference.toLowerCase()
-    );
-    if (actFound) return actFound;
+    const scoped = await getScopedActivityStorageKey();
+    if (scoped) {
+      const actRaw = await AsyncStorage.getItem(scoped.key);
+      const actAll: Booking[] = actRaw ? JSON.parse(actRaw) : [];
+      const actFound = actAll.find(
+        (b) => b.bookingReference.toLowerCase() === reference.toLowerCase()
+      );
+      if (actFound) return actFound;
+    }
   } catch {
     // Continue to API lookup
   }
@@ -1312,10 +1379,13 @@ export async function getBookingByReference(reference: string): Promise<Booking>
 
 export async function cancelBooking(id: string, reason: string): Promise<{ message: string }> {
   if (id.startsWith("act-")) {
-    const actRaw = await AsyncStorage.getItem(STORAGE_KEYS.activityBookings);
-    const actAll: Booking[] = actRaw ? JSON.parse(actRaw) : [];
-    const updated = actAll.map((b) => (b.id === id ? { ...b, status: "Cancelled" as const } : b));
-    await AsyncStorage.setItem(STORAGE_KEYS.activityBookings, JSON.stringify(updated));
+    const scoped = await getScopedActivityStorageKey();
+    if (scoped) {
+      const actRaw = await AsyncStorage.getItem(scoped.key);
+      const actAll: Booking[] = actRaw ? JSON.parse(actRaw) : [];
+      const updated = actAll.map((b) => (b.id === id ? { ...b, status: "Cancelled" as const } : b));
+      await AsyncStorage.setItem(scoped.key, JSON.stringify(updated));
+    }
     return { message: "Activity reservation cancelled successfully." };
   }
   try {
@@ -1755,6 +1825,8 @@ export interface AdminOrgItem {
   propertiesCount: number;
   membersCount: number;
   createdAtUtc: string;
+  primaryOwnerUserId?: string | null;
+  primaryOwnerEmail?: string | null;
 }
 
 export interface AdminReviewItem {
@@ -1841,6 +1913,16 @@ export async function resetAdminUserPassword(
     method: "PUT",
     body: JSON.stringify({ newPassword }),
   });
+}
+
+export async function deleteAdminUser(
+  id: string,
+  force = false
+): Promise<{ message: string }> {
+  return request<{ message: string }>(
+    `/admin/users/${encodeURIComponent(id)}?force=${force ? "true" : "false"}`,
+    { method: "DELETE" }
+  );
 }
 
 export async function getAdminOrganizations(): Promise<AdminOrgItem[]> {

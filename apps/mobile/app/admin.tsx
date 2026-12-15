@@ -10,6 +10,7 @@ import {
   TextInput,
   View,
 } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
@@ -19,6 +20,8 @@ import {
   CalendarCheck,
   CheckCircle2,
   ExternalLink,
+  Eye,
+  EyeOff,
   Home,
   Lock,
   LogOut,
@@ -56,6 +59,7 @@ import {
   deleteAdminDestination,
   deleteAdminProperty,
   deleteAdminReview,
+  deleteAdminUser,
   getAdminAuditLogs,
   getAdminBookings,
   getAdminDashboard,
@@ -136,6 +140,30 @@ export default function SuperAdminScreen() {
   const [resetUserTarget, setResetUserTarget] = useState<AdminUserItem | null>(null);
   const [resetUserNewPass, setResetUserNewPass] = useState("");
   const [resettingUserPass, setResettingUserPass] = useState(false);
+  const [issuedCredsMap, setIssuedCredsMap] = useState<Record<string, string>>({});
+  const [revealedOrgIds, setRevealedOrgIds] = useState<Record<string, boolean>>({});
+
+  const ADMIN_OWNER_CREDS_KEY = "sahyora_admin_issued_owner_creds_v1";
+
+  useEffect(() => {
+    AsyncStorage.getItem(ADMIN_OWNER_CREDS_KEY)
+      .then((raw) => {
+        if (raw) {
+          setIssuedCredsMap(JSON.parse(raw) as Record<string, string>);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const persistIssuedPassword = useCallback((emailKey: string, pwd: string) => {
+    const cleanKey = emailKey.trim().toLowerCase();
+    if (!cleanKey || !pwd) return;
+    setIssuedCredsMap((prev) => {
+      const next = { ...prev, [cleanKey]: pwd };
+      void AsyncStorage.setItem(ADMIN_OWNER_CREDS_KEY, JSON.stringify(next));
+      return next;
+    });
+  }, []);
 
   const loadAll = useCallback(async () => {
     if (!isAdmin) {
@@ -992,6 +1020,7 @@ export default function SuperAdminScreen() {
                             orgName: created.organizationName,
                             assignedPropertyName: created.assignedPropertyName,
                           });
+                          persistIssuedPassword(created.email, ownerPassword.trim());
                           setOwnerName("");
                           setOwnerOrgName("");
                           setOwnerEmail("");
@@ -1054,33 +1083,99 @@ export default function SuperAdminScreen() {
                     )}
                   </View>
 
-                  {orgs.map((o) => (
-                    <View key={o.id} style={styles.itemCard}>
-                      <View style={styles.itemTop}>
-                        <View style={{ flex: 1 }}>
-                          <Text style={styles.itemTitle}>{o.name}</Text>
-                          <Text style={styles.itemSub}>
-                            {o.contactEmail} · {o.propertiesCount} properties · {o.membersCount} members
-                          </Text>
+                  {orgs.map((o) => {
+                    const ownerEmail = (o.primaryOwnerEmail || o.contactEmail || "").trim();
+                    const emailKey = ownerEmail.toLowerCase();
+                    const savedPwd = issuedCredsMap[emailKey];
+                    const isRevealed = Boolean(revealedOrgIds[o.id]);
+                    const matchedUser =
+                      users.find((u) => u.id === o.primaryOwnerUserId) ||
+                      users.find((u) => u.email.toLowerCase() === emailKey);
+
+                    return (
+                      <View key={o.id} style={styles.itemCard}>
+                        <View style={styles.itemTop}>
+                          <View style={{ flex: 1 }}>
+                            <Text style={styles.itemTitle}>{o.name}</Text>
+                            <Text style={styles.itemSub}>
+                              {ownerEmail} · {o.propertiesCount} properties · {o.membersCount} members
+                            </Text>
+                            {savedPwd ? (
+                              <Text style={[styles.priceLine, { marginTop: 6 }]}>
+                                Owner Password: {isRevealed ? savedPwd : "••••••••"}
+                              </Text>
+                            ) : (
+                              <Text style={[styles.itemSub, { marginTop: 4, fontStyle: "italic" }]}>
+                                Password is encrypted on server — click Set / Reset Password to issue &amp; view a new one.
+                              </Text>
+                            )}
+                          </View>
+                          <View style={[styles.statusBadge, o.isVerified ? styles.badgeGreen : styles.badgeAmber]}>
+                            <Text style={styles.statusText}>{o.isVerified ? "Verified" : "Unverified"}</Text>
+                          </View>
                         </View>
-                        <View style={[styles.statusBadge, o.isVerified ? styles.badgeGreen : styles.badgeAmber]}>
-                          <Text style={styles.statusText}>{o.isVerified ? "Verified" : "Unverified"}</Text>
+                        <View style={styles.actionRow}>
+                          <Pressable
+                            disabled={busyId === o.id}
+                            onPress={() => void runAction(o.id, () => toggleAdminOrgVerification(o.id))}
+                            style={styles.approveBtn}
+                          >
+                            <ShieldCheck size={13} color={Theme.colors.white} />
+                            <Text style={styles.approveBtnText}>
+                              {o.isVerified ? "Revoke Verification" : "Verify Host Org"}
+                            </Text>
+                          </Pressable>
+
+                          {savedPwd && (
+                            <>
+                              <Pressable
+                                onPress={() =>
+                                  setRevealedOrgIds((prev) => ({ ...prev, [o.id]: !prev[o.id] }))
+                                }
+                                style={styles.outlineBtn}
+                              >
+                                {isRevealed ? (
+                                  <EyeOff size={13} color={Theme.colors.forestDeep} />
+                                ) : (
+                                  <Eye size={13} color={Theme.colors.forestDeep} />
+                                )}
+                                <Text style={styles.outlineBtnText}>
+                                  {isRevealed ? "Hide Password" : "Show Password"}
+                                </Text>
+                              </Pressable>
+                              <Pressable
+                                onPress={() => {
+                                  const text = `KaravaliGo Resort Owner Login\nEmail: ${ownerEmail}\nPassword: ${savedPwd}\nOrganization: ${o.name}`;
+                                  if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+                                    void navigator.clipboard.writeText(text);
+                                    showAlert("Copied", "Owner login credentials copied.");
+                                  } else {
+                                    showAlert("Owner Credentials", text);
+                                  }
+                                }}
+                                style={styles.outlineBtn}
+                              >
+                                <Text style={styles.outlineBtnText}>Copy Credentials</Text>
+                              </Pressable>
+                            </>
+                          )}
+
+                          {matchedUser && (
+                            <Pressable
+                              onPress={() => {
+                                setResetUserTarget(matchedUser);
+                                setResetUserNewPass(`Owner@${Math.floor(1000 + Math.random() * 9000)}`);
+                              }}
+                              style={styles.outlineBtn}
+                            >
+                              <Lock size={12} color={Theme.colors.forestDeep} />
+                              <Text style={styles.outlineBtnText}>Set / Reset Password</Text>
+                            </Pressable>
+                          )}
                         </View>
                       </View>
-                      <View style={styles.actionRow}>
-                        <Pressable
-                          disabled={busyId === o.id}
-                          onPress={() => void runAction(o.id, () => toggleAdminOrgVerification(o.id))}
-                          style={styles.approveBtn}
-                        >
-                          <ShieldCheck size={13} color={Theme.colors.white} />
-                          <Text style={styles.approveBtnText}>
-                            {o.isVerified ? "Revoke Verification" : "Verify Host Org"}
-                          </Text>
-                        </Pressable>
-                      </View>
-                    </View>
-                  ))}
+                    );
+                  })}
                 </>
               )}
 
@@ -1119,6 +1214,26 @@ export default function SuperAdminScreen() {
                         <Lock size={12} color={Theme.colors.forestDeep} />
                         <Text style={styles.outlineBtnText}>Reset Password</Text>
                       </Pressable>
+                      {u.role !== "PlatformAdmin" && (
+                        <Pressable
+                          disabled={busyId === u.id}
+                          onPress={() => {
+                            const hasBookings = u.bookingsCount > 0;
+                            showConfirm(
+                              "Delete User Account",
+                              hasBookings
+                                ? `"${u.fullName}" (${u.email}) has ${u.bookingsCount} booking(s). Permanently delete this account and its bookings?`
+                                : `Permanently delete "${u.fullName}" (${u.email})?`,
+                              () => void runAction(u.id, () => deleteAdminUser(u.id, hasBookings)),
+                              "Delete"
+                            );
+                          }}
+                          style={styles.dangerBtn}
+                        >
+                          <Trash2 size={12} color={Theme.colors.danger} />
+                          <Text style={styles.dangerBtnText}>Delete</Text>
+                        </Pressable>
+                      )}
                     </View>
                   </View>
                 ))}
@@ -1208,10 +1323,13 @@ export default function SuperAdminScreen() {
                 }
                 setResettingUserPass(true);
                 try {
-                  const res = await resetAdminUserPassword(resetUserTarget.id, resetUserNewPass.trim());
+                  const newPass = resetUserNewPass.trim();
+                  const targetEmail = resetUserTarget.email;
+                  const res = await resetAdminUserPassword(resetUserTarget.id, newPass);
+                  persistIssuedPassword(targetEmail, newPass);
                   setResetUserTarget(null);
                   setResetUserNewPass("");
-                  showAlert("Password Reset", res.message);
+                  showAlert("Password Reset", `${res.message}\nSaved password: ${newPass}`);
                 } catch (err: any) {
                   showAlert("Failed", err?.message || "Could not reset password.");
                 } finally {

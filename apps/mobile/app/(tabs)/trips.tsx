@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -27,10 +27,17 @@ export default function TripsScreen() {
   const { containerStyle } = useResponsiveLayout();
 
   const [bookings, setBookings] = useState<Booking[]>([]);
+  const [statusFilter, setStatusFilter] = useState<"all" | "confirmed" | "pending" | "cancelled">("all");
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
   const loadBookings = useCallback(async () => {
+    if (!user) {
+      setBookings([]);
+      setLoading(false);
+      setRefreshing(false);
+      return;
+    }
     try {
       const items = await getCustomerBookings();
       setBookings(items);
@@ -38,7 +45,20 @@ export default function TripsScreen() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [user?.id]);
+
+  const filteredBookings = useMemo(() => {
+    if (statusFilter === "all") return bookings;
+    if (statusFilter === "confirmed") {
+      return bookings.filter(
+        (b) => b.status === "Confirmed" || b.status === "CheckedIn" || b.status === "Completed"
+      );
+    }
+    if (statusFilter === "pending") {
+      return bookings.filter((b) => b.status === "PendingPayment");
+    }
+    return bookings.filter((b) => b.status === "Cancelled" || b.status === "Rejected");
+  }, [bookings, statusFilter]);
 
   useFocusEffect(
     useCallback(() => {
@@ -71,7 +91,7 @@ export default function TripsScreen() {
         </Pressable>
       </View>
 
-      {!user && bookings.length === 0 ? (
+      {!user ? (
         <View style={styles.emptyCard}>
           <Briefcase size={40} color={Theme.colors.forestEvergreen} />
           <Text style={styles.emptyTitle}>{t.myBookings.signInPromptTitle}</Text>
@@ -83,8 +103,34 @@ export default function TripsScreen() {
       ) : loading ? (
         <ActivityIndicator size="large" color={Theme.colors.forestDeep} style={{ marginTop: 40 }} />
       ) : (
-        <FlatList
-          data={bookings}
+        <>
+          {bookings.length > 0 && (
+            <View style={[styles.filterBar, containerStyle]}>
+              {(
+                [
+                  { id: "all", label: `All (${bookings.length})` },
+                  { id: "confirmed", label: "Confirmed" },
+                  { id: "pending", label: "Pending" },
+                  { id: "cancelled", label: "Cancelled" },
+                ] as const
+              ).map((tab) => {
+                const active = statusFilter === tab.id;
+                return (
+                  <Pressable
+                    key={tab.id}
+                    onPress={() => setStatusFilter(tab.id)}
+                    style={[styles.filterPill, active && styles.filterPillActive]}
+                  >
+                    <Text style={[styles.filterText, active && styles.filterTextActive]}>
+                      {tab.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          )}
+          <FlatList
+            data={filteredBookings}
           keyExtractor={(item) => item.id}
           refreshControl={
             <RefreshControl
@@ -165,7 +211,8 @@ export default function TripsScreen() {
               </Pressable>
             </View>
           }
-        />
+          />
+        </>
       )}
     </View>
   );
@@ -219,6 +266,34 @@ const styles = StyleSheet.create({
   list: {
     padding: 16,
     paddingBottom: 28,
+  },
+  filterBar: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 4,
+  },
+  filterPill: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: Theme.radius.full,
+    backgroundColor: Theme.colors.white,
+    borderWidth: 1,
+    borderColor: Theme.colors.sageBorder,
+  },
+  filterPillActive: {
+    backgroundColor: Theme.colors.forestDeep,
+    borderColor: Theme.colors.forestDeep,
+  },
+  filterText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: Theme.colors.charcoal,
+  },
+  filterTextActive: {
+    color: Theme.colors.white,
   },
   card: {
     backgroundColor: Theme.colors.white,

@@ -47,6 +47,7 @@ import {
 } from "../../src/lib/api";
 import { AccommodationUnit, Booking, PropertyDetail, QuoteResponse } from "../../src/types";
 import { CheckoutModal, RazorpayVerifiedResult } from "../../src/components/CheckoutModal";
+import { CalendarPickerModal, diffDaysIso, toIsoDate } from "../../src/components/CalendarPickerModal";
 import { SanctuaryNativeMap } from "../../src/components/SanctuaryNativeMap";
 import { MAX_WEB_WIDTH, useResponsiveLayout } from "../../src/components/ResponsiveWrap";
 import { showAlert, showConfirm } from "../../src/lib/crossAlert";
@@ -76,6 +77,7 @@ export default function StayDetailScreen() {
   const [checkInOffset, setCheckInOffset] = useState(1);
   const [nights, setNights] = useState(2);
   const [guests, setGuests] = useState(2);
+  const [calendarOpen, setCalendarOpen] = useState(false);
   const [quote, setQuote] = useState<QuoteResponse | null>(null);
 
   const [guestName, setGuestName] = useState(user?.fullName || "");
@@ -534,16 +536,35 @@ export default function StayDetailScreen() {
           })}
 
           {/* Stay Dates & Guests */}
-          <Text style={styles.sectionTitle}>Dates & Travelers</Text>
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 18, marginBottom: 10 }}>
+            <Text style={[styles.sectionTitle, { marginTop: 0, marginBottom: 0 }]}>Dates &amp; Travelers</Text>
+            <Pressable
+              onPress={() => setCalendarOpen(true)}
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 6,
+                backgroundColor: Theme.colors.forestDeep,
+                paddingHorizontal: 12,
+                paddingVertical: 7,
+                borderRadius: Theme.radius.full,
+              }}
+            >
+              <Calendar size={13} color={Theme.colors.mintFresh} />
+              <Text style={{ fontSize: 12, fontWeight: "700", color: Theme.colors.white }}>
+                Open Calendar
+              </Text>
+            </Pressable>
+          </View>
           <View style={styles.bookingConfigCard}>
             <View style={styles.stepperRow}>
-              <View style={styles.stepperLabelWrap}>
+              <Pressable onPress={() => setCalendarOpen(true)} style={styles.stepperLabelWrap}>
                 <Calendar size={16} color={Theme.colors.forestDeep} />
                 <View>
-                  <Text style={styles.stepperTitle}>Check-in Date</Text>
+                  <Text style={styles.stepperTitle}>Check-in Date (Tap for Calendar)</Text>
                   <Text style={styles.stepperSub}>{checkInDate}</Text>
                 </View>
-              </View>
+              </Pressable>
               <View style={styles.stepperBtns}>
                 <Pressable
                   onPress={() => setCheckInOffset((d) => Math.max(0, d - 1))}
@@ -563,13 +584,13 @@ export default function StayDetailScreen() {
             <View style={styles.divider} />
 
             <View style={styles.stepperRow}>
-              <View style={styles.stepperLabelWrap}>
+              <Pressable onPress={() => setCalendarOpen(true)} style={styles.stepperLabelWrap}>
                 <Clock size={16} color={Theme.colors.forestDeep} />
                 <View>
-                  <Text style={styles.stepperTitle}>Nights ({checkOutDate})</Text>
-                  <Text style={styles.stepperSub}>{formatNumber(nights)} nights</Text>
+                  <Text style={styles.stepperTitle}>Check-out ({checkOutDate})</Text>
+                  <Text style={styles.stepperSub}>{formatNumber(nights)} nights · Tap for Calendar</Text>
                 </View>
-              </View>
+              </Pressable>
               <View style={styles.stepperBtns}>
                 <Pressable
                   onPress={() => setNights((n) => Math.max(1, n - 1))}
@@ -849,6 +870,21 @@ export default function StayDetailScreen() {
           </Pressable>
         </View>
       </View>
+
+      <CalendarPickerModal
+        visible={calendarOpen}
+        mode="range"
+        title="Select Stay Dates"
+        initialStartDate={checkInDate}
+        initialEndDate={checkOutDate}
+        onClose={() => setCalendarOpen(false)}
+        onSelectRange={(startIso, _endIso, rangeNights) => {
+          const todayIso = toIsoDate(new Date());
+          const offset = Math.max(0, diffDaysIso(todayIso, startIso));
+          setCheckInOffset(offset);
+          setNights(Math.max(1, Math.min(30, rangeNights)));
+        }}
+      />
 
       {/* Checkout Modal */}
       <CheckoutModal

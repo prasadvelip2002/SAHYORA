@@ -580,6 +580,80 @@ public class AdminController : ControllerBase
         return Ok(new { message = $"Password updated for {user.Email}." });
     }
 
+    [HttpDelete("users/{id:guid}")]
+    public async Task<ActionResult> DeleteAdminUser(Guid id, [FromQuery] bool force = false)
+    {
+        var adminIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+        Guid.TryParse(adminIdStr, out var adminId);
+        if (id == adminId)
+            return BadRequest(new { message = "You cannot delete the currently signed-in Super Admin account." });
+
+        var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == id);
+        if (user == null)
+            return NotFound(new { message = "User not found." });
+
+        if (user.Role == "PlatformAdmin")
+            return BadRequest(new { message = "Platform Administrator accounts cannot be deleted here." });
+
+        var bookings = await _db.Bookings.Where(b => b.CustomerId == id).ToListAsync();
+        if (bookings.Count > 0 && !force)
+        {
+            return BadRequest(new
+            {
+                message = $"This user has {bookings.Count} booking(s). Confirm force delete to remove the account and its bookings."
+            });
+        }
+
+        var bookingIds = bookings.Select(b => b.Id).ToList();
+        var reviews = await _db.Reviews
+            .Where(r => r.CustomerId == id || bookingIds.Contains(r.BookingId))
+            .ToListAsync();
+        if (reviews.Count > 0) _db.Reviews.RemoveRange(reviews);
+
+        if (bookings.Count > 0)
+        {
+            var payments = await _db.Payments.Where(p => bookingIds.Contains(p.BookingId)).ToListAsync();
+            var items = await _db.BookingItems.Where(i => bookingIds.Contains(i.BookingId)).ToListAsync();
+            if (payments.Count > 0) _db.Payments.RemoveRange(payments);
+            if (items.Count > 0) _db.BookingItems.RemoveRange(items);
+            _db.Bookings.RemoveRange(bookings);
+        }
+
+        var enquiries = await _db.Enquiries.Where(e => e.CustomerId == id).ToListAsync();
+        var enquiryIds = enquiries.Select(e => e.Id).ToList();
+        var enquiryMessages = await _db.EnquiryMessages
+            .Where(m => m.SenderUserId == id || enquiryIds.Contains(m.EnquiryId))
+            .ToListAsync();
+        if (enquiryMessages.Count > 0) _db.EnquiryMessages.RemoveRange(enquiryMessages);
+        if (enquiries.Count > 0) _db.Enquiries.RemoveRange(enquiries);
+
+        var saved = await _db.SavedProperties.Where(s => s.CustomerId == id).ToListAsync();
+        var notifications = await _db.Notifications.Where(n => n.UserId == id).ToListAsync();
+        var memberships = await _db.OrganizationMemberships.Where(m => m.UserId == id).ToListAsync();
+
+        if (saved.Count > 0) _db.SavedProperties.RemoveRange(saved);
+        if (notifications.Count > 0) _db.Notifications.RemoveRange(notifications);
+        if (memberships.Count > 0) _db.OrganizationMemberships.RemoveRange(memberships);
+
+        string deletedEmail = user.Email;
+        string deletedName = user.FullName;
+        _db.Users.Remove(user);
+
+        await _db.AuditLogs.AddAsync(new AuditLog
+        {
+            Id = Guid.NewGuid(),
+            UserId = adminId,
+            Action = "DeleteUser",
+            EntityName = "User",
+            EntityId = id.ToString(),
+            Details = $"Deleted account '{deletedName}' ({deletedEmail}) and {bookings.Count} booking(s)",
+            TimestampUtc = DateTime.UtcNow
+        });
+
+        await _db.SaveChangesAsync();
+        return Ok(new { message = $"Account '{deletedEmail}' deleted." });
+    }
+
     [HttpPost("owners")]
     public async Task<ActionResult> CreateResortOwnerAccount([FromBody] AdminCreateOwnerRequest req)
     {
@@ -666,6 +740,7 @@ public class AdminController : ControllerBase
         var orgs = await _db.Organizations
             .Include(o => o.Properties)
             .Include(o => o.Memberships)
+                .ThenInclude(m => m.User)
             .OrderByDescending(o => o.CreatedAtUtc)
             .Select(o => new AdminOrganizationDto(
                 o.Id,
@@ -677,7 +752,9 @@ public class AdminController : ControllerBase
                 o.IsVerified,
                 o.Properties.Count,
                 o.Memberships.Count,
-                o.CreatedAtUtc
+                o.CreatedAtUtc,
+                o.Memberships.Select(m => (Guid?)m.UserId).FirstOrDefault(),
+                o.Memberships.Select(m => m.User != null ? m.User.Email : null).FirstOrDefault()
             ))
             .ToListAsync();
 

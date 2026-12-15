@@ -395,7 +395,20 @@ public record InviteTeamMemberRequest(string Email, string Role);
 
 // --- Admin Management DTOs ---
 public record AdminUserDto(Guid Id, string Email, string FullName, string? PhoneNumber, string Role, string PreferredLanguage, DateTime CreatedAtUtc, int BookingsCount);
-public record AdminOrganizationDto(Guid Id, string Name, string Slug, string ContactEmail, string ContactPhone, string? TaxId, bool IsVerified, int PropertiesCount, int MembersCount, DateTime CreatedAtUtc);
+public record AdminOrganizationDto(
+    Guid Id,
+    string Name,
+    string Slug,
+    string ContactEmail,
+    string ContactPhone,
+    string? TaxId,
+    bool IsVerified,
+    int PropertiesCount,
+    int MembersCount,
+    DateTime CreatedAtUtc,
+    Guid? PrimaryOwnerUserId = null,
+    string? PrimaryOwnerEmail = null
+);
 public record AdminBookingDto(
     Guid Id,
     string BookingReference,

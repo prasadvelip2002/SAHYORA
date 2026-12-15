@@ -42,6 +42,7 @@ import { PropertyCard } from "../../src/components/PropertyCard";
 import { HeroVideoBackground } from "../../src/components/HeroVideoBackground";
 import { useResponsiveLayout } from "../../src/components/ResponsiveWrap";
 import { AnimatedHoverCard } from "../../src/components/AnimatedHoverCard";
+import { CalendarPickerModal, parseIsoDate } from "../../src/components/CalendarPickerModal";
 import { Footer } from "../../src/components/Footer";
 
 const HERO_VIDEOS = [
@@ -159,14 +160,24 @@ export default function HomeScreen() {
   const [activeCategory, setActiveCategory] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [guests, setGuests] = useState(2);
+  const [checkInIso, setCheckInIso] = useState(() => format(addDays(new Date(), 1), "yyyy-MM-dd"));
+  const [checkOutIso, setCheckOutIso] = useState(() => format(addDays(new Date(), 3), "yyyy-MM-dd"));
+  const [stayNights, setStayNights] = useState(2);
+  const [calendarOpen, setCalendarOpen] = useState(false);
   const [destinations, setDestinations] = useState<Destination[]>([]);
   const [allStays, setAllStays] = useState<PropertySummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
   const currentVideo = HERO_VIDEOS[videoIdx];
-  const checkInLabel = format(addDays(new Date(), 1), "EEE, d MMM");
-  const checkOutLabel = format(addDays(new Date(), 3), "EEE, d MMM");
+  const checkInLabel = useMemo(() => {
+    const d = parseIsoDate(checkInIso);
+    return d ? format(d, "EEE, d MMM") : format(addDays(new Date(), 1), "EEE, d MMM");
+  }, [checkInIso]);
+  const checkOutLabel = useMemo(() => {
+    const d = parseIsoDate(checkOutIso);
+    return d ? format(d, "EEE, d MMM") : format(addDays(new Date(), 3), "EEE, d MMM");
+  }, [checkOutIso]);
 
   useEffect(() => {
     if (!isPlaying) return;
@@ -444,7 +455,7 @@ export default function HomeScreen() {
               {isTablet && (
                 <>
                   <View style={styles.searchDivider} />
-                  <Pressable onPress={handleDiscover} style={styles.searchMetaField}>
+                  <Pressable onPress={() => setCalendarOpen(true)} style={styles.searchMetaField}>
                     <Text style={styles.searchFieldLabel}>CHECK-IN</Text>
                     <View style={styles.searchInputRow}>
                       <Calendar size={14} color={Theme.colors.charcoal} />
@@ -453,11 +464,11 @@ export default function HomeScreen() {
                   </Pressable>
 
                   <View style={styles.searchDivider} />
-                  <Pressable onPress={handleDiscover} style={styles.searchMetaField}>
+                  <Pressable onPress={() => setCalendarOpen(true)} style={styles.searchMetaField}>
                     <View style={styles.checkOutLabelRow}>
                       <Text style={styles.searchFieldLabel}>CHECK-OUT</Text>
                       <View style={styles.nightsPill}>
-                        <Text style={styles.nightsPillText}>2 NIGHTS</Text>
+                        <Text style={styles.nightsPillText}>{stayNights} NIGHT{stayNights > 1 ? "S" : ""}</Text>
                       </View>
                     </View>
                     <View style={styles.searchInputRow}>
@@ -885,6 +896,20 @@ export default function HomeScreen() {
           )}
         </View>
       </View>
+
+      <CalendarPickerModal
+        visible={calendarOpen}
+        mode="range"
+        title="Select Stay Dates"
+        initialStartDate={checkInIso}
+        initialEndDate={checkOutIso}
+        onClose={() => setCalendarOpen(false)}
+        onSelectRange={(startIso, endIso, rangeNights) => {
+          setCheckInIso(startIso);
+          setCheckOutIso(endIso);
+          setStayNights(rangeNights);
+        }}
+      />
 
       <Footer />
     </ScrollView>
