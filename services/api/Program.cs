@@ -403,10 +403,12 @@ public partial class Program
 
             if (!isLocal && !string.IsNullOrWhiteSpace(host))
             {
-                if (host == "13.251.213.89" &&
-                    rawConn.Contains("ep-crimson-breeze-azxjwkvc", StringComparison.OrdinalIgnoreCase))
+                if ((host == "13.251.213.89" &&
+                     rawConn.Contains("ep-crimson-breeze-azxjwkvc", StringComparison.OrdinalIgnoreCase)) ||
+                    string.Equals(host, "ep-crimson-breeze-azxjwkvc-pooler.ap-southeast-1.aws.neon.tech", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(host, "ep-crimson-breeze-azxjwkvc.ap-southeast-1.aws.neon.tech", StringComparison.OrdinalIgnoreCase))
                 {
-                    csb.Host = "ep-crimson-breeze-azxjwkvc-pooler.ap-southeast-1.aws.neon.tech";
+                    csb.Host = "ep-crimson-breeze-azxjwkvc-pooler.c-3.ap-southeast-1.aws.neon.tech";
                     csb.Remove("Options");
                     host = csb.Host;
                 }

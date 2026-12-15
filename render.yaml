@@ -13,7 +13,7 @@ services:
       - key: ACTIVE_DATABASE
         value: Neon
       - key: DATABASE_URL
-        value: Host=ep-crimson-breeze-azxjwkvc-pooler.ap-southeast-1.aws.neon.tech;Port=5432;Database=neondb;Username=neondb_owner;Password=npg_A38DqaMiylpw;SSL Mode=VerifyFull;Command Timeout=60;Timeout=60;Keepalive=30;
+        value: Host=ep-crimson-breeze-azxjwkvc-pooler.c-3.ap-southeast-1.aws.neon.tech;Port=5432;Database=neondb;Username=neondb_owner;Password=npg_A38DqaMiylpw;SSL Mode=VerifyFull;Command Timeout=60;Timeout=60;Keepalive=30;
       - key: JWT_SECRET
         value: AavoraMasterSecretKeyForAccommodationBooking2026SecureLongString!
       - key: JWT_ISSUER
