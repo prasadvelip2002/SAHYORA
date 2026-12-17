@@ -1095,11 +1095,14 @@ export async function calculateQuote(data: {
   checkIn: string;
   checkOut: string;
   guests: number;
+  activities?: { activityId: string; quantity: number }[];
+  fallbackActivitiesTotal?: number;
 }): Promise<QuoteResponse> {
   try {
+    const { fallbackActivitiesTotal, ...payload } = data;
     return await request<QuoteResponse>("/bookings/quote", {
       method: "POST",
-      body: JSON.stringify(data),
+      body: JSON.stringify(payload),
     });
   } catch {
     const inDate = new Date(data.checkIn);
@@ -1117,18 +1120,21 @@ export async function calculateQuote(data: {
       baseRate = unit?.baseNightlyRate || prop.startingPrice || 3500;
     }
 
-    const subtotal = baseRate * nights;
-    const feesAmount = Math.round(subtotal * 0.10);
-    const taxAmount = Math.round(subtotal * (baseRate >= 7500 ? 0.18 : 0.12));
+    const staySubtotal = baseRate * nights;
+    const activitiesTotal = Math.max(0, data.fallbackActivitiesTotal || 0);
+    const combinedBase = staySubtotal + activitiesTotal;
+    const feesAmount = Math.round(combinedBase * 0.10);
+    const taxAmount = Math.round(combinedBase * (baseRate >= 7500 ? 0.18 : 0.12));
     return {
       basePricePerNight: baseRate,
       totalNights: nights,
-      subtotal,
+      subtotal: staySubtotal,
       taxAmount,
       feesAmount,
-      totalPayable: subtotal + taxAmount + feesAmount,
+      totalPayable: combinedBase + taxAmount + feesAmount,
       currency: "INR",
       isAvailable: true,
+      activitiesTotal,
     };
   }
 }
@@ -1306,6 +1312,7 @@ export async function createBooking(data: {
   primaryGuestEmail: string;
   primaryGuestPhone: string;
   specialRequests?: string;
+  activities?: { activityId: string; quantity: number }[];
   paymentProvider?: string;
   skipAutoPay?: boolean;
 }): Promise<Booking> {

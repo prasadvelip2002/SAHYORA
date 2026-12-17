@@ -10,7 +10,7 @@ namespace Aavora.Api.Services;
 
 public interface IBookingEngine
 {
-    Task<QuoteResponse> CalculateQuoteAsync(Guid propertyId, Guid unitId, DateOnly checkIn, DateOnly checkOut, int guests);
+    Task<QuoteResponse> CalculateQuoteAsync(Guid propertyId, Guid unitId, DateOnly checkIn, DateOnly checkOut, int guests, List<BookingActivitySelection>? activities = null);
     Task<bool> IsUnitAvailableAsync(Guid unitId, DateOnly checkIn, DateOnly checkOut, int requestedUnits = 1);
     Task<Booking> CreateBookingAsync(CreateBookingRequest request, Guid customerId);
     Task<bool> CancelBookingAsync(Guid bookingId, Guid userId, string reason, bool isOwnerOrAdmin);
@@ -27,7 +27,55 @@ public class BookingEngine : IBookingEngine
         _notifications = notifications;
     }
 
-    public async Task<QuoteResponse> CalculateQuoteAsync(Guid propertyId, Guid unitId, DateOnly checkIn, DateOnly checkOut, int guests)
+    private async Task<List<BookingActivityItem>> ResolveSelectedActivitiesAsync(
+        Guid propertyId,
+        int stayGuests,
+        List<BookingActivitySelection>? selections)
+    {
+        var result = new List<BookingActivityItem>();
+        if (selections == null || selections.Count == 0) return result;
+
+        var wantedIds = selections
+            .Where(s => s.ActivityId != Guid.Empty && s.Quantity > 0)
+            .Select(s => s.ActivityId)
+            .Distinct()
+            .ToList();
+        if (wantedIds.Count == 0) return result;
+
+        var dbActivities = await _db.PropertyActivities
+            .Where(a => a.PropertyId == propertyId && a.IsActive && wantedIds.Contains(a.Id))
+            .ToListAsync();
+
+        var qtyById = selections
+            .Where(s => s.ActivityId != Guid.Empty && s.Quantity > 0)
+            .GroupBy(s => s.ActivityId)
+            .ToDictionary(g => g.Key, g => Math.Clamp(g.Sum(x => x.Quantity), 1, Math.Max(10, stayGuests * 2)));
+
+        foreach (var act in dbActivities.OrderBy(a => a.DisplayOrder))
+        {
+            if (!qtyById.TryGetValue(act.Id, out int qty)) continue;
+            result.Add(new BookingActivityItem
+            {
+                Id = Guid.NewGuid(),
+                PropertyActivityId = act.Id,
+                Title = act.Title,
+                Duration = act.Duration,
+                GuestsCount = qty,
+                PricePerPerson = act.PricePerPerson,
+                TotalPrice = Math.Round(act.PricePerPerson * qty, 2)
+            });
+        }
+
+        return result;
+    }
+
+    public async Task<QuoteResponse> CalculateQuoteAsync(
+        Guid propertyId,
+        Guid unitId,
+        DateOnly checkIn,
+        DateOnly checkOut,
+        int guests,
+        List<BookingActivitySelection>? activities = null)
     {
         if (checkOut <= checkIn)
         {
@@ -84,9 +132,13 @@ public class BookingEngine : IBookingEngine
             gstRate = 0.18m;
         }
 
-        decimal taxAmount = Math.Round(subtotal * gstRate, 2);
-        decimal feesAmount = Math.Round(subtotal * 0.10m, 2); // 10% KaravaliGo platform fee (Super Admin share)
-        decimal totalPayable = subtotal + taxAmount + feesAmount;
+        var resolvedActivities = await ResolveSelectedActivitiesAsync(propertyId, guests, activities);
+        decimal activitiesTotal = resolvedActivities.Sum(a => a.TotalPrice);
+        decimal combinedBase = subtotal + activitiesTotal;
+
+        decimal taxAmount = Math.Round(combinedBase * gstRate, 2);
+        decimal feesAmount = Math.Round(combinedBase * 0.10m, 2); // 10% KaravaliGo platform fee (Super Admin share)
+        decimal totalPayable = combinedBase + taxAmount + feesAmount;
 
         bool isAvailable = await IsUnitAvailableAsync(unitId, checkIn, checkOut, 1);
 
@@ -98,7 +150,8 @@ public class BookingEngine : IBookingEngine
             feesAmount,
             totalPayable,
             "INR",
-            isAvailable
+            isAvailable,
+            activitiesTotal
         );
     }
 
@@ -169,7 +222,8 @@ public class BookingEngine : IBookingEngine
             throw new InvalidOperationException("This unit is no longer available for the requested stay dates.");
         }
 
-        var quote = await CalculateQuoteAsync(property.Id, unit.Id, request.CheckIn, request.CheckOut, request.Guests);
+        var resolvedActivities = await ResolveSelectedActivitiesAsync(property.Id, request.Guests, request.Activities);
+        var quote = await CalculateQuoteAsync(property.Id, unit.Id, request.CheckIn, request.CheckOut, request.Guests, request.Activities);
 
         // Generate non-sequential, customer-friendly booking reference
         string reference = $"AAV-{DateTime.UtcNow.Year}-{Random.Shared.Next(10000, 99999)}";
@@ -188,7 +242,7 @@ public class BookingEngine : IBookingEngine
             PrimaryGuestEmail = request.PrimaryGuestEmail,
             PrimaryGuestPhone = request.PrimaryGuestPhone,
             SpecialRequests = request.SpecialRequests,
-            BaseAmount = quote.Subtotal,
+            BaseAmount = quote.Subtotal + quote.ActivitiesTotal,
             TaxesAmount = quote.TaxAmount,
             FeesAmount = quote.FeesAmount,
             TotalAmount = quote.TotalPayable,
@@ -208,17 +262,27 @@ public class BookingEngine : IBookingEngine
             RatePerNight = quote.BasePricePerNight
         };
 
+        foreach (var actItem in resolvedActivities)
+        {
+            actItem.BookingId = booking.Id;
+            booking.Activities.Add(actItem);
+        }
+
         await _db.Bookings.AddAsync(booking);
         await _db.BookingItems.AddAsync(bookingItem);
         await _db.SaveChangesAsync();
 
         await transaction.CommitAsync();
 
+        string activitySuffix = resolvedActivities.Count > 0
+            ? $" + {resolvedActivities.Count} resort activit{(resolvedActivities.Count == 1 ? "y" : "ies")}"
+            : "";
+
         // Send notifications
         await _notifications.CreateNotificationAsync(
             customerId,
             "Booking Confirmed",
-            $"Your reservation at {property.Name} ({booking.BookingReference}) is confirmed for {booking.CheckInDate:MMM dd, yyyy}.",
+            $"Your reservation at {property.Name}{activitySuffix} ({booking.BookingReference}) is confirmed for {booking.CheckInDate:MMM dd, yyyy}.",
             "Booking",
             $"/bookings/{booking.BookingReference}"
         );
@@ -232,7 +296,7 @@ public class BookingEngine : IBookingEngine
             await _notifications.CreateNotificationAsync(
                 ownerMembership.UserId,
                 "New Booking Received",
-                $"{booking.PrimaryGuestName} booked {unit.Name} at {property.Name} for {booking.TotalNights} nights ({booking.CheckInDate:MMM dd} - {booking.CheckOutDate:MMM dd}).",
+                $"{booking.PrimaryGuestName} booked {unit.Name}{activitySuffix} at {property.Name} for {booking.TotalNights} nights ({booking.CheckInDate:MMM dd} - {booking.CheckOutDate:MMM dd}).",
                 "Booking",
                 "/owner/reservations"
             );

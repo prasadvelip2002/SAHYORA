@@ -362,6 +362,19 @@ export default function BookingVoucherScreen() {
 
         <View style={styles.divider} />
 
+        {booking.activities && booking.activities.length > 0 && (
+          <>
+            <Text style={styles.label}>Booked Resort Activities</Text>
+            {booking.activities.map((act) => (
+              <Text key={act.id} style={styles.subVal}>
+                • {act.title} ({act.duration} · {formatNumber(act.guestsCount)} guests) —{" "}
+                {formatPrice(act.totalPrice)}
+              </Text>
+            ))}
+            <View style={styles.divider} />
+          </>
+        )}
+
         <View style={styles.row}>
           <Text style={styles.totalLabel}>{t.voucherPage.totalPaid}</Text>
           <Text style={styles.totalVal}>{formatPrice(booking.totalAmount)}</Text>

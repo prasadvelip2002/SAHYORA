@@ -93,6 +93,25 @@ export interface Review {
   createdAtUtc: string;
 }
 
+export interface PropertyActivity {
+  id: string;
+  title: string;
+  description?: string;
+  duration: string;
+  pricePerPerson: number;
+  isActive: boolean;
+}
+
+export interface BookedActivityItem {
+  id: string;
+  propertyActivityId?: string;
+  title: string;
+  duration: string;
+  guestsCount: number;
+  pricePerPerson: number;
+  totalPrice: number;
+}
+
 export interface PropertyDetail {
   id: string;
   organizationId: string;
@@ -122,6 +141,7 @@ export interface PropertyDetail {
   googlePlaceId?: string;
   googleMapsUri?: string;
   googleAttributionRequired?: boolean;
+  activities?: PropertyActivity[];
 }
 
 export interface QuoteResponse {
@@ -133,6 +153,7 @@ export interface QuoteResponse {
   totalPayable: number;
   currency: string;
   isAvailable: boolean;
+  activitiesTotal?: number;
 }
 
 export interface Booking {
@@ -164,6 +185,7 @@ export interface Booking {
   propertyAddress?: string;
   propertyWebsiteUrl?: string;
   propertyGoogleMapsUri?: string;
+  activities?: BookedActivityItem[];
   payment?: {
     paymentReference: string;
     provider: string;

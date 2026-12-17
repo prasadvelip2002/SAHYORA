@@ -47,6 +47,21 @@ public class Property
     public ICollection<Enquiry> Enquiries { get; set; } = new List<Enquiry>();
     public ICollection<Review> Reviews { get; set; } = new List<Review>();
     public ICollection<SavedProperty> SavedByUsers { get; set; } = new List<SavedProperty>();
+    public ICollection<PropertyActivity> Activities { get; set; } = new List<PropertyActivity>();
+}
+
+public class PropertyActivity
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid PropertyId { get; set; }
+    public Property Property { get; set; } = null!;
+    public string Title { get; set; } = string.Empty;
+    public string? Description { get; set; }
+    public string Duration { get; set; } = "2 Hours";
+    public decimal PricePerPerson { get; set; }
+    public bool IsActive { get; set; } = true;
+    public int DisplayOrder { get; set; } = 0;
+    public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
 }
 
 public class PropertyImage

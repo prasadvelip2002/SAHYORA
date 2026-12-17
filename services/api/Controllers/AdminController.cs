@@ -88,6 +88,7 @@ public class AdminController : ControllerBase
         var p = await _db.Properties
             .Include(x => x.Images)
             .Include(x => x.Units)
+            .Include(x => x.Activities)
             .FirstOrDefaultAsync(x => x.Id == id);
 
         if (p == null) return NotFound(new { message = "Property not found." });
@@ -100,6 +101,10 @@ public class AdminController : ControllerBase
             .ToList();
 
         var firstUnit = p.Units.FirstOrDefault(u => u.IsActive) ?? p.Units.FirstOrDefault();
+        var activities = p.Activities
+            .OrderBy(a => a.DisplayOrder)
+            .Select(a => new PropertyActivityDto(a.Id, a.Title, a.Description, a.Duration, a.PricePerPerson, a.IsActive))
+            .ToList();
 
         return Ok(new
         {
@@ -123,7 +128,8 @@ public class AdminController : ControllerBase
             nightlyRate = firstUnit?.BaseNightlyRate ?? 3500m,
             status = p.Status,
             isPublished = p.IsPublished,
-            isFeatured = p.IsFeatured
+            isFeatured = p.IsFeatured,
+            activities
         });
     }
 
@@ -225,6 +231,26 @@ public class AdminController : ControllerBase
             IsActive = true
         });
 
+        if (req.Activities != null)
+        {
+            int order = 1;
+            foreach (var act in req.Activities.Where(a => !string.IsNullOrWhiteSpace(a.Title)))
+            {
+                property.Activities.Add(new PropertyActivity
+                {
+                    Id = Guid.NewGuid(),
+                    PropertyId = property.Id,
+                    Title = act.Title.Trim(),
+                    Description = string.IsNullOrWhiteSpace(act.Description) ? null : act.Description.Trim(),
+                    Duration = string.IsNullOrWhiteSpace(act.Duration) ? "2 Hours" : act.Duration.Trim(),
+                    PricePerPerson = act.PricePerPerson >= 0 ? act.PricePerPerson : 0m,
+                    IsActive = act.IsActive,
+                    DisplayOrder = order++,
+                    CreatedAtUtc = DateTime.UtcNow
+                });
+            }
+        }
+
         await _db.Properties.AddAsync(property);
         await _db.SaveChangesAsync();
         _cache.InvalidateCatalog();
@@ -238,6 +264,7 @@ public class AdminController : ControllerBase
         var property = await _db.Properties
             .Include(p => p.Images)
             .Include(p => p.Units)
+            .Include(p => p.Activities)
             .FirstOrDefaultAsync(p => p.Id == id);
 
         if (property == null) return NotFound(new { message = "Property not found." });
@@ -288,6 +315,27 @@ public class AdminController : ControllerBase
             if (req.NightlyRate > 0) firstUnit.BaseNightlyRate = req.NightlyRate;
         }
 
+        if (req.Activities != null)
+        {
+            _db.PropertyActivities.RemoveRange(property.Activities);
+            int order = 1;
+            foreach (var act in req.Activities.Where(a => !string.IsNullOrWhiteSpace(a.Title)))
+            {
+                await _db.PropertyActivities.AddAsync(new PropertyActivity
+                {
+                    Id = Guid.NewGuid(),
+                    PropertyId = property.Id,
+                    Title = act.Title.Trim(),
+                    Description = string.IsNullOrWhiteSpace(act.Description) ? null : act.Description.Trim(),
+                    Duration = string.IsNullOrWhiteSpace(act.Duration) ? "2 Hours" : act.Duration.Trim(),
+                    PricePerPerson = act.PricePerPerson >= 0 ? act.PricePerPerson : 0m,
+                    IsActive = act.IsActive,
+                    DisplayOrder = order++,
+                    CreatedAtUtc = DateTime.UtcNow
+                });
+            }
+        }
+
         await _db.SaveChangesAsync();
         _cache.InvalidateCatalog();
         return Ok(new { id = property.Id, slug = property.Slug, status = property.Status, isPublished = property.IsPublished });
@@ -314,8 +362,10 @@ public class AdminController : ControllerBase
         {
             var payments = await _db.Payments.Where(p => bookingIds.Contains(p.BookingId)).ToListAsync();
             var items = await _db.BookingItems.Where(i => bookingIds.Contains(i.BookingId)).ToListAsync();
+            var bookedActs = await _db.BookingActivities.Where(a => bookingIds.Contains(a.BookingId)).ToListAsync();
             if (payments.Count > 0) _db.Payments.RemoveRange(payments);
             if (items.Count > 0) _db.BookingItems.RemoveRange(items);
+            if (bookedActs.Count > 0) _db.BookingActivities.RemoveRange(bookedActs);
             _db.Bookings.RemoveRange(bookings);
         }
 
@@ -331,6 +381,7 @@ public class AdminController : ControllerBase
             : new List<EnquiryMessage>();
         var saved = await _db.SavedProperties.Where(s => propIds.Contains(s.PropertyId)).ToListAsync();
         var images = await _db.PropertyImages.Where(i => propIds.Contains(i.PropertyId)).ToListAsync();
+        var propActivities = await _db.PropertyActivities.Where(a => propIds.Contains(a.PropertyId)).ToListAsync();
         var rates = unitIds.Count > 0
             ? await _db.DailyRates.Where(r => unitIds.Contains(r.AccommodationUnitId)).ToListAsync()
             : new List<DailyRate>();
@@ -346,6 +397,7 @@ public class AdminController : ControllerBase
         if (enquiries.Count > 0) _db.Enquiries.RemoveRange(enquiries);
         if (saved.Count > 0) _db.SavedProperties.RemoveRange(saved);
         if (images.Count > 0) _db.PropertyImages.RemoveRange(images);
+        if (propActivities.Count > 0) _db.PropertyActivities.RemoveRange(propActivities);
         if (rates.Count > 0) _db.DailyRates.RemoveRange(rates);
         if (blocks.Count > 0) _db.AvailabilityBlocks.RemoveRange(blocks);
         if (feeds.Count > 0) _db.ExternalCalendarFeeds.RemoveRange(feeds);
@@ -644,8 +696,10 @@ public class AdminController : ControllerBase
         {
             var payments = await _db.Payments.Where(p => bookingIds.Contains(p.BookingId)).ToListAsync();
             var items = await _db.BookingItems.Where(i => bookingIds.Contains(i.BookingId)).ToListAsync();
+            var bookedActs = await _db.BookingActivities.Where(a => bookingIds.Contains(a.BookingId)).ToListAsync();
             if (payments.Count > 0) _db.Payments.RemoveRange(payments);
             if (items.Count > 0) _db.BookingItems.RemoveRange(items);
+            if (bookedActs.Count > 0) _db.BookingActivities.RemoveRange(bookedActs);
             _db.Bookings.RemoveRange(bookings);
         }
 
@@ -1158,7 +1212,8 @@ public record AdminCreatePropertyRequest(
     string? UnitName = null,
     decimal NightlyRate = 3500m,
     int? MaxGuests = 2,
-    string? BedConfiguration = null
+    string? BedConfiguration = null,
+    List<UpsertPropertyActivityRequest>? Activities = null
 );
 
 public record AdminCreateOwnerRequest(

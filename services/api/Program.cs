@@ -211,6 +211,7 @@ using (var scope = app.Services.CreateScope())
     {
         logger.LogInformation("Database verified. Seeding or updating demonstration records...");
         await DbSeeder.SeedAsync(db);
+        await EnsureDefaultResortActivitiesAsync(db);
         logger.LogInformation("Database seeding complete.");
     }
     catch (Exception ex)
@@ -367,13 +368,103 @@ public partial class Program
                 ""ContentType"" text NOT NULL DEFAULT 'image/jpeg',
                 ""Data"" bytea NOT NULL,
                 ""CreatedAtUtc"" timestamp with time zone NOT NULL DEFAULT now()
-            );"
+            );",
+            @"CREATE TABLE IF NOT EXISTS ""PropertyActivities"" (
+                ""Id"" uuid PRIMARY KEY,
+                ""PropertyId"" uuid NOT NULL REFERENCES ""Properties""(""Id"") ON DELETE CASCADE,
+                ""Title"" text NOT NULL,
+                ""Description"" text NULL,
+                ""Duration"" text NOT NULL DEFAULT '2 Hours',
+                ""PricePerPerson"" numeric(18,2) NOT NULL DEFAULT 0,
+                ""IsActive"" boolean NOT NULL DEFAULT true,
+                ""DisplayOrder"" integer NOT NULL DEFAULT 0,
+                ""CreatedAtUtc"" timestamp with time zone NOT NULL DEFAULT now()
+            );",
+            @"CREATE INDEX IF NOT EXISTS ""IX_PropertyActivities_PropertyId"" ON ""PropertyActivities"" (""PropertyId"");",
+            @"CREATE TABLE IF NOT EXISTS ""BookingActivities"" (
+                ""Id"" uuid PRIMARY KEY,
+                ""BookingId"" uuid NOT NULL REFERENCES ""Bookings""(""Id"") ON DELETE CASCADE,
+                ""PropertyActivityId"" uuid NULL,
+                ""Title"" text NOT NULL,
+                ""Duration"" text NOT NULL DEFAULT '',
+                ""GuestsCount"" integer NOT NULL DEFAULT 1,
+                ""PricePerPerson"" numeric(18,2) NOT NULL DEFAULT 0,
+                ""TotalPrice"" numeric(18,2) NOT NULL DEFAULT 0
+            );",
+            @"CREATE INDEX IF NOT EXISTS ""IX_BookingActivities_BookingId"" ON ""BookingActivities"" (""BookingId"");"
         };
 
         foreach (var sql in statements)
         {
             await db.Database.ExecuteSqlRawAsync(sql);
         }
+    }
+
+    public static async Task EnsureDefaultResortActivitiesAsync(AavoraDbContext db)
+    {
+        if (await db.PropertyActivities.AnyAsync()) return;
+
+        var properties = await db.Properties
+            .Include(p => p.Destination)
+            .ToListAsync();
+        if (properties.Count == 0) return;
+
+        var items = new List<Aavora.Api.Domain.PropertyActivity>();
+        foreach (var p in properties)
+        {
+            var destSlug = (p.Destination?.Slug ?? "").ToLowerInvariant();
+            (string Title, string Desc, string Duration, decimal Price)[] presets = destSlug switch
+            {
+                "dandeli" => new[]
+                {
+                    ("Kali River White-Water Rafting Session", "Guided rapids session with certified safety gear & river transfers.", "2.5 Hours", 1250m),
+                    ("Guided Kayaking & Coracle Ride", "Calm backwater paddling along the Kali riverfront at sunrise or dusk.", "1.5 Hours", 650m),
+                    ("Hornbill Trail & Campfire Dinner", "Guided morning birdwatching walk plus evening bonfire hospitality.", "2 Hours", 750m),
+                },
+                "joida" => new[]
+                {
+                    ("Guided Rainforest & Spice Walk", "Morning naturalist trek through misty Western Ghats canopy trails.", "2 Hours", 600m),
+                    ("River Dip & Bamboo Craft Session", "Private riverbank access with local artisan storytelling and refreshments.", "1.5 Hours", 550m),
+                    ("Malnad Evening Campfire & Stargazing", "Acoustic bonfire gathering with herbal kadha and local snacks.", "2 Hours", 700m),
+                },
+                "gokarna" => new[]
+                {
+                    ("Sunset Coastal Cliff Trek", "Guided golden-hour walk connecting hidden coves and scenic headlands.", "2.5 Hours", 800m),
+                    ("Arabian Sea Kayaking", "Gentle morning coastal paddling with instructor and life vests.", "1.5 Hours", 950m),
+                    ("Beachside Bonfire & Acoustic Evening", "Curated coastal evening with local snacks and lantern lighting.", "2 Hours", 750m),
+                },
+                "karwar" => new[]
+                {
+                    ("Kali Estuary Mangrove Boat Safari", "Calm backwater cruise spotting coastal birds and estuary islands.", "2 Hours", 900m),
+                    ("Snorkeling & Island Hopping Pass", "Guided clear-water coral cove excursion with safety equipment.", "3 Hours", 1400m),
+                    ("Coastal Heritage Sunset Walk", "Curated evening trail along Karwar bay and Tagore beachfront.", "1.5 Hours", 600m),
+                },
+                _ => new[]
+                {
+                    ("Guided Estate & Nature Walk", "Morning guided walk around the sanctuary grounds and viewpoints.", "1.5 Hours", 600m),
+                    ("Evening Campfire & Local Refreshments", "Curated evening bonfire experience with local Malnad treats.", "2 Hours", 750m),
+                }
+            };
+
+            for (int i = 0; i < presets.Length; i++)
+            {
+                items.Add(new Aavora.Api.Domain.PropertyActivity
+                {
+                    Id = Guid.NewGuid(),
+                    PropertyId = p.Id,
+                    Title = presets[i].Title,
+                    Description = presets[i].Desc,
+                    Duration = presets[i].Duration,
+                    PricePerPerson = presets[i].Price,
+                    IsActive = true,
+                    DisplayOrder = i + 1,
+                    CreatedAtUtc = DateTime.UtcNow
+                });
+            }
+        }
+
+        await db.PropertyActivities.AddRangeAsync(items);
+        await db.SaveChangesAsync();
     }
 
     public static string NormalizeConnectionString(string? rawConn)

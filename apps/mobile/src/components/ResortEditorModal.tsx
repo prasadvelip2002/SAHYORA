@@ -84,6 +84,13 @@ export function ResortEditorModal({
 
   const [photos, setPhotos] = useState<string[]>([]);
   const [manualPhotoUrl, setManualPhotoUrl] = useState("");
+  const [activities, setActivities] = useState<
+    { title: string; duration: string; pricePerPerson: number; description?: string; isActive: boolean }[]
+  >([]);
+  const [newActTitle, setNewActTitle] = useState("");
+  const [newActDuration, setNewActDuration] = useState("2 Hours");
+  const [newActPrice, setNewActPrice] = useState("650");
+  const [newActDesc, setNewActDesc] = useState("");
 
   // Inline Add Destination Hub state (Super Admin)
   const [showNewDestBox, setShowNewDestBox] = useState(false);
@@ -115,6 +122,11 @@ export function ResortEditorModal({
     setNightlyRate("3500");
     setPhotos([]);
     setManualPhotoUrl("");
+    setActivities([]);
+    setNewActTitle("");
+    setNewActDuration("2 Hours");
+    setNewActPrice("650");
+    setNewActDesc("");
     setShowNewDestBox(false);
     setNewDestName("");
     setNewDestDistrict("Uttara Kannada");
@@ -150,6 +162,17 @@ export function ResortEditorModal({
         if (detail.categoryId) setCategoryId(detail.categoryId);
         if (detail.organizationId) setOrganizationId(detail.organizationId);
         if (Array.isArray(detail.imageUrls)) setPhotos(detail.imageUrls);
+        if (Array.isArray(detail.activities)) {
+          setActivities(
+            detail.activities.map((a: any) => ({
+              title: String(a.title || ""),
+              duration: String(a.duration || "2 Hours"),
+              pricePerPerson: Number(a.pricePerPerson || 0),
+              description: a.description ? String(a.description) : "",
+              isActive: a.isActive !== false,
+            }))
+          );
+        }
       } catch (err: any) {
         if (active) showAlert("Load Failed", err?.message || "Could not load resort details.");
       } finally {
@@ -292,6 +315,7 @@ export function ResortEditorModal({
           contactPhone: contactPhone.trim() || undefined,
           unitName: unitName.trim() || "Deluxe Sanctuary Cottage",
           nightlyRate: rate,
+          activities,
         };
         if (propertyId) {
           await updateAdminProperty(propertyId, payload);
@@ -319,6 +343,7 @@ export function ResortEditorModal({
           publishImmediately: publishNow,
           unitName: unitName.trim() || "Deluxe Sanctuary Cottage",
           nightlyRate: rate,
+          activities,
         };
         if (propertyId) {
           await updateOwnerProperty(propertyId, payload);
@@ -688,6 +713,104 @@ export function ResortEditorModal({
                   />
                   <Pressable onPress={handleAddManualUrl} style={styles.addUrlBtn}>
                     <Text style={styles.addUrlText}>Add URLs</Text>
+                  </Pressable>
+                </View>
+              </View>
+
+              {/* Resort Activities Offered with This Stay */}
+              <View style={styles.importBox}>
+                <Text style={styles.importTitle}>Resort Activities Offered ({activities.length})</Text>
+                <Text style={styles.sheetSub}>
+                  Guests booking this resort can add these activities directly during checkout.
+                </Text>
+
+                {activities.map((act, idx) => (
+                  <View
+                    key={`${act.title}-${idx}`}
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: 8,
+                      backgroundColor: Theme.colors.white,
+                      borderRadius: Theme.radius.sm,
+                      borderWidth: 1,
+                      borderColor: Theme.colors.sageBorder,
+                      padding: 10,
+                    }}
+                  >
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.label}>{act.title}</Text>
+                      <Text style={styles.sheetSub}>
+                        ₹{act.pricePerPerson}/person · {act.duration}
+                        {act.description ? ` · ${act.description}` : ""}
+                      </Text>
+                    </View>
+                    <Pressable
+                      onPress={() => setActivities((prev) => prev.filter((_, i) => i !== idx))}
+                      style={[styles.miniBtn, { backgroundColor: Theme.colors.dangerBg }]}
+                    >
+                      <Trash2 size={13} color={Theme.colors.danger} />
+                    </Pressable>
+                  </View>
+                ))}
+
+                <View style={styles.twoCol}>
+                  <TextInput
+                    value={newActTitle}
+                    onChangeText={setNewActTitle}
+                    placeholder="Activity (e.g. River Kayaking)"
+                    placeholderTextColor={Theme.colors.slateMuted}
+                    style={[styles.input, { flex: 1.5 }]}
+                  />
+                  <TextInput
+                    value={newActPrice}
+                    onChangeText={setNewActPrice}
+                    keyboardType="numeric"
+                    placeholder="₹ / person"
+                    placeholderTextColor={Theme.colors.slateMuted}
+                    style={[styles.input, { flex: 0.7 }]}
+                  />
+                </View>
+                <View style={styles.twoCol}>
+                  <TextInput
+                    value={newActDuration}
+                    onChangeText={setNewActDuration}
+                    placeholder="Duration (e.g. 2 Hours)"
+                    placeholderTextColor={Theme.colors.slateMuted}
+                    style={[styles.input, { flex: 1 }]}
+                  />
+                  <TextInput
+                    value={newActDesc}
+                    onChangeText={setNewActDesc}
+                    placeholder="Short note (optional)"
+                    placeholderTextColor={Theme.colors.slateMuted}
+                    style={[styles.input, { flex: 1.3 }]}
+                  />
+                  <Pressable
+                    onPress={() => {
+                      if (!newActTitle.trim()) {
+                        showAlert("Activity Name Required", "Enter an activity name.");
+                        return;
+                      }
+                      const p = Math.max(0, Number(newActPrice) || 0);
+                      setActivities((prev) => [
+                        ...prev,
+                        {
+                          title: newActTitle.trim(),
+                          duration: newActDuration.trim() || "2 Hours",
+                          pricePerPerson: p,
+                          description: newActDesc.trim() || undefined,
+                          isActive: true,
+                        },
+                      ]);
+                      setNewActTitle("");
+                      setNewActDesc("");
+                    }}
+                    style={styles.inlineAddBtn}
+                  >
+                    <Plus size={12} color={Theme.colors.forestDeep} />
+                    <Text style={styles.inlineAddText}>Add Activity</Text>
                   </Pressable>
                 </View>
               </View>

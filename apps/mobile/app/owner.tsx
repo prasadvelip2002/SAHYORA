@@ -394,12 +394,21 @@ export default function ResortOwnerPortalScreen() {
                             <Text style={styles.guestLine}>
                               Guest: {b.primaryGuestName} · {b.primaryGuestEmail} · {b.primaryGuestPhone}
                             </Text>
+                            {b.activities && b.activities.length > 0 && (
+                              <Text style={styles.guestLine}>
+                                Activities:{" "}
+                                {b.activities
+                                  .map((a) => `${a.title} (${a.guestsCount} guests)`)
+                                  .join(", ")}
+                              </Text>
+                            )}
                             <View style={styles.paymentBox}>
                               <Text style={styles.paymentAmount}>
                                 Your Resort Payout: {formatPrice(b.totalAmount)}
                               </Text>
                               <Text style={styles.paymentMeta}>
-                                Stay {formatPrice(b.baseAmount)} + GST {formatPrice(b.taxesAmount)} ·{" "}
+                                {b.activities && b.activities.length > 0 ? "Stay & Activities" : "Stay"}{" "}
+                                {formatPrice(b.baseAmount)} + GST {formatPrice(b.taxesAmount)} ·{" "}
                                 {b.payment
                                   ? `${b.payment.provider} (${b.payment.status}) · Ref: ${b.payment.paymentReference}`
                                   : "Awaiting payment confirmation"}

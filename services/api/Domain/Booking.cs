@@ -39,6 +39,7 @@ public class Booking
 
     // Navigation
     public ICollection<BookingItem> Items { get; set; } = new List<BookingItem>();
+    public ICollection<BookingActivityItem> Activities { get; set; } = new List<BookingActivityItem>();
     public Payment? Payment { get; set; }
     public Review? Review { get; set; }
 }
@@ -52,4 +53,17 @@ public class BookingItem
     public AccommodationUnit AccommodationUnit { get; set; } = null!;
     public int UnitsBooked { get; set; } = 1;
     public decimal RatePerNight { get; set; }
+}
+
+public class BookingActivityItem
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid BookingId { get; set; }
+    public Booking Booking { get; set; } = null!;
+    public Guid? PropertyActivityId { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public string Duration { get; set; } = string.Empty;
+    public int GuestsCount { get; set; } = 1;
+    public decimal PricePerPerson { get; set; }
+    public decimal TotalPrice { get; set; }
 }

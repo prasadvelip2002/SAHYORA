@@ -254,6 +254,7 @@ public class DiscoveryController : ControllerBase
                 .Include(p => p.Category)
                 .Include(p => p.Images.OrderBy(i => i.DisplayOrder))
                 .Include(p => p.Units.Where(u => u.IsActive))
+                .Include(p => p.Activities.Where(a => a.IsActive).OrderBy(a => a.DisplayOrder))
                 .Include(p => p.Reviews.Where(r => r.Status == "Approved"))
                     .ThenInclude(r => r.Customer)
                 .FirstOrDefaultAsync(p => p.Slug.ToLower() == normalizedSlug && p.IsPublished && p.Status == "Approved");
@@ -291,6 +292,19 @@ public class DiscoveryController : ControllerBase
                 r.CreatedAtUtc
             )).ToList();
 
+            var activityDtos = property.Activities
+                .Where(a => a.IsActive)
+                .OrderBy(a => a.DisplayOrder)
+                .Select(a => new PropertyActivityDto(
+                    a.Id,
+                    a.Title,
+                    a.Description,
+                    a.Duration,
+                    a.PricePerPerson,
+                    a.IsActive
+                ))
+                .ToList();
+
             return new PropertyDetailDto(
                 property.Id,
                 property.OrganizationId,
@@ -319,7 +333,9 @@ public class DiscoveryController : ControllerBase
                 property.ContactPhone,
                 property.GooglePlaceId,
                 property.GoogleMapsUri,
-                property.GoogleAttributionRequired
+                property.GoogleAttributionRequired,
+                null,
+                activityDtos
             );
         });
 

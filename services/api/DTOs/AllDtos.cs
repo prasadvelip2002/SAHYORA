@@ -43,7 +43,25 @@ public record PropertySummaryDto(
     string? GooglePlaceId = null,
     string? GoogleMapsUri = null,
     bool GoogleAttributionRequired = false,
-    List<string>? ImageUrls = null
+    List<string>? ImageUrls = null,
+    List<UpsertPropertyActivityRequest>? Activities = null
+);
+
+public record PropertyActivityDto(
+    Guid Id,
+    string Title,
+    string? Description,
+    string Duration,
+    decimal PricePerPerson,
+    bool IsActive
+);
+
+public record UpsertPropertyActivityRequest(
+    string Title,
+    string? Description = null,
+    string? Duration = "2 Hours",
+    decimal PricePerPerson = 500m,
+    bool IsActive = true
 );
 
 public record PropertyDetailDto(
@@ -75,7 +93,8 @@ public record PropertyDetailDto(
     string? GooglePlaceId = null,
     string? GoogleMapsUri = null,
     bool GoogleAttributionRequired = false,
-    List<string>? ImageUrls = null
+    List<string>? ImageUrls = null,
+    List<PropertyActivityDto>? Activities = null
 );
 
 public record PropertyImageDto(Guid Id, string ImageUrl, string? Caption, bool IsPrimary);
@@ -117,7 +136,27 @@ public record SearchPropertiesQuery(
 );
 
 // --- Booking DTOs ---
-public record QuoteRequest(Guid PropertyId, Guid UnitId, DateOnly CheckIn, DateOnly CheckOut, int Guests);
+public record BookingActivitySelection(Guid ActivityId, int Quantity = 1);
+
+public record BookedActivityDto(
+    Guid Id,
+    Guid? PropertyActivityId,
+    string Title,
+    string Duration,
+    int GuestsCount,
+    decimal PricePerPerson,
+    decimal TotalPrice
+);
+
+public record QuoteRequest(
+    Guid PropertyId,
+    Guid UnitId,
+    DateOnly CheckIn,
+    DateOnly CheckOut,
+    int Guests,
+    List<BookingActivitySelection>? Activities = null
+);
+
 public record QuoteResponse(
     decimal BasePricePerNight,
     int TotalNights,
@@ -126,7 +165,8 @@ public record QuoteResponse(
     decimal FeesAmount,
     decimal TotalPayable,
     string Currency,
-    bool IsAvailable
+    bool IsAvailable,
+    decimal ActivitiesTotal = 0m
 );
 
 public record CreateBookingRequest(
@@ -138,7 +178,8 @@ public record CreateBookingRequest(
     string PrimaryGuestName,
     string PrimaryGuestEmail,
     string PrimaryGuestPhone,
-    string? SpecialRequests
+    string? SpecialRequests,
+    List<BookingActivitySelection>? Activities = null
 );
 
 public record BookingResponseDto(
@@ -169,7 +210,8 @@ public record BookingResponseDto(
     decimal? PropertyLongitude = null,
     string? PropertyAddress = null,
     string? PropertyWebsiteUrl = null,
-    string? PropertyGoogleMapsUri = null
+    string? PropertyGoogleMapsUri = null,
+    List<BookedActivityDto>? Activities = null
 );
 
 public record PaymentDto(

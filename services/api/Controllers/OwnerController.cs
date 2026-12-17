@@ -178,6 +178,7 @@ public class OwnerController : ControllerBase
         var p = await _db.Properties
             .Include(x => x.Images)
             .Include(x => x.Units)
+            .Include(x => x.Activities)
             .FirstOrDefaultAsync(x => x.Id == id && orgIds.Contains(x.OrganizationId));
 
         if (p == null) return NotFound(new { message = "Property not found or unauthorized." });
@@ -189,6 +190,10 @@ public class OwnerController : ControllerBase
             .Select(i => i.ImageUrl)
             .ToList();
         var firstUnit = p.Units.FirstOrDefault(u => u.IsActive) ?? p.Units.FirstOrDefault();
+        var activities = p.Activities
+            .OrderBy(a => a.DisplayOrder)
+            .Select(a => new PropertyActivityDto(a.Id, a.Title, a.Description, a.Duration, a.PricePerPerson, a.IsActive))
+            .ToList();
 
         return Ok(new
         {
@@ -215,7 +220,8 @@ public class OwnerController : ControllerBase
             unitName = firstUnit?.Name ?? "Deluxe Sanctuary Cottage",
             nightlyRate = firstUnit?.BaseNightlyRate ?? 3500m,
             status = p.Status,
-            isPublished = p.IsPublished
+            isPublished = p.IsPublished,
+            activities
         });
     }
 
@@ -387,6 +393,26 @@ public class OwnerController : ControllerBase
             }
         }
 
+        if (req.Activities != null)
+        {
+            int order = 1;
+            foreach (var act in req.Activities.Where(a => !string.IsNullOrWhiteSpace(a.Title)))
+            {
+                property.Activities.Add(new PropertyActivity
+                {
+                    Id = Guid.NewGuid(),
+                    PropertyId = property.Id,
+                    Title = act.Title.Trim(),
+                    Description = string.IsNullOrWhiteSpace(act.Description) ? null : act.Description.Trim(),
+                    Duration = string.IsNullOrWhiteSpace(act.Duration) ? "2 Hours" : act.Duration.Trim(),
+                    PricePerPerson = act.PricePerPerson >= 0 ? act.PricePerPerson : 0m,
+                    IsActive = act.IsActive,
+                    DisplayOrder = order++,
+                    CreatedAtUtc = DateTime.UtcNow
+                });
+            }
+        }
+
         await _db.Properties.AddAsync(property);
         await _db.SaveChangesAsync();
         _cache.InvalidateCatalog();
@@ -410,6 +436,7 @@ public class OwnerController : ControllerBase
         var property = await _db.Properties
             .Include(p => p.Images)
             .Include(p => p.Units)
+            .Include(p => p.Activities)
             .FirstOrDefaultAsync(p => p.Id == id && orgIds.Contains(p.OrganizationId));
 
         if (property == null)
@@ -464,6 +491,27 @@ public class OwnerController : ControllerBase
         {
             if (!string.IsNullOrWhiteSpace(req.UnitName)) firstUnit.Name = req.UnitName.Trim();
             if (req.NightlyRate.HasValue && req.NightlyRate.Value > 0) firstUnit.BaseNightlyRate = req.NightlyRate.Value;
+        }
+
+        if (req.Activities != null)
+        {
+            _db.PropertyActivities.RemoveRange(property.Activities);
+            int order = 1;
+            foreach (var act in req.Activities.Where(a => !string.IsNullOrWhiteSpace(a.Title)))
+            {
+                await _db.PropertyActivities.AddAsync(new PropertyActivity
+                {
+                    Id = Guid.NewGuid(),
+                    PropertyId = property.Id,
+                    Title = act.Title.Trim(),
+                    Description = string.IsNullOrWhiteSpace(act.Description) ? null : act.Description.Trim(),
+                    Duration = string.IsNullOrWhiteSpace(act.Duration) ? "2 Hours" : act.Duration.Trim(),
+                    PricePerPerson = act.PricePerPerson >= 0 ? act.PricePerPerson : 0m,
+                    IsActive = act.IsActive,
+                    DisplayOrder = order++,
+                    CreatedAtUtc = DateTime.UtcNow
+                });
+            }
         }
 
         await _db.SaveChangesAsync();
@@ -550,6 +598,7 @@ public class OwnerController : ControllerBase
                 .ThenInclude(p => p.Images)
             .Include(b => b.Items)
                 .ThenInclude(i => i.AccommodationUnit)
+            .Include(b => b.Activities)
             .Include(b => b.Payment)
             .Where(b => orgIds.Contains(b.Property.OrganizationId))
             .OrderByDescending(b => b.CheckInDate)
@@ -575,6 +624,17 @@ public class OwnerController : ControllerBase
                 );
             }
 
+            var bookedActivities = b.Activities
+                .Select(a => new BookedActivityDto(
+                    a.Id,
+                    a.PropertyActivityId,
+                    a.Title,
+                    a.Duration,
+                    a.GuestsCount,
+                    a.PricePerPerson,
+                    a.TotalPrice))
+                .ToList();
+
             return new BookingResponseDto(
                 b.Id,
                 b.BookingReference,
@@ -598,7 +658,13 @@ public class OwnerController : ControllerBase
                 b.Status,
                 b.BookingType,
                 b.CreatedAtUtc,
-                paymentDto
+                paymentDto,
+                null,
+                null,
+                null,
+                null,
+                null,
+                bookedActivities
             );
         }).ToList();
 

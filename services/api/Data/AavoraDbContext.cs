@@ -31,6 +31,8 @@ public class AavoraDbContext : DbContext
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<UploadedMedia> UploadedMedia => Set<UploadedMedia>();
+    public DbSet<PropertyActivity> PropertyActivities => Set<PropertyActivity>();
+    public DbSet<BookingActivityItem> BookingActivities => Set<BookingActivityItem>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -193,6 +195,28 @@ public class AavoraDbContext : DbContext
                   .WithMany(u => u.BookingItems)
                   .HasForeignKey(i => i.AccommodationUnitId)
                   .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // PropertyActivity
+        modelBuilder.Entity<PropertyActivity>(entity =>
+        {
+            entity.Property(a => a.PricePerPerson).HasPrecision(18, 2);
+            entity.HasOne(a => a.Property)
+                  .WithMany(p => p.Activities)
+                  .HasForeignKey(a => a.PropertyId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // BookingActivityItem
+        modelBuilder.Entity<BookingActivityItem>(entity =>
+        {
+            entity.ToTable("BookingActivities");
+            entity.Property(a => a.PricePerPerson).HasPrecision(18, 2);
+            entity.Property(a => a.TotalPrice).HasPrecision(18, 2);
+            entity.HasOne(a => a.Booking)
+                  .WithMany(b => b.Activities)
+                  .HasForeignKey(a => a.BookingId)
+                  .OnDelete(DeleteBehavior.Cascade);
         });
 
         // Enquiry

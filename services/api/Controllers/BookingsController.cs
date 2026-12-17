@@ -39,7 +39,7 @@ public class BookingsController : ControllerBase
     {
         try
         {
-            var quote = await _bookingEngine.CalculateQuoteAsync(req.PropertyId, req.UnitId, req.CheckIn, req.CheckOut, req.Guests);
+            var quote = await _bookingEngine.CalculateQuoteAsync(req.PropertyId, req.UnitId, req.CheckIn, req.CheckOut, req.Guests, req.Activities);
             return Ok(quote);
         }
         catch (ArgumentException ex)
@@ -91,6 +91,7 @@ public class BookingsController : ControllerBase
                 .ThenInclude(p => p.Images)
             .Include(b => b.Items)
                 .ThenInclude(i => i.AccommodationUnit)
+            .Include(b => b.Activities)
             .Include(b => b.Payment)
             .Where(b => b.CustomerId == customerId)
             .OrderByDescending(b => b.CreatedAtUtc)
@@ -113,6 +114,7 @@ public class BookingsController : ControllerBase
                 .ThenInclude(p => p.Images)
             .Include(b => b.Items)
                 .ThenInclude(i => i.AccommodationUnit)
+            .Include(b => b.Activities)
             .Include(b => b.Payment)
             .FirstOrDefaultAsync(b => b.BookingReference == reference);
 
@@ -263,6 +265,17 @@ public class BookingsController : ControllerBase
             );
         }
 
+        var bookedActivities = b.Activities
+            .Select(a => new BookedActivityDto(
+                a.Id,
+                a.PropertyActivityId,
+                a.Title,
+                a.Duration,
+                a.GuestsCount,
+                a.PricePerPerson,
+                a.TotalPrice))
+            .ToList();
+
         return new BookingResponseDto(
             b.Id,
             b.BookingReference,
@@ -291,7 +304,8 @@ public class BookingsController : ControllerBase
             b.Property.Longitude,
             b.Property.AddressLine,
             b.Property.OfficialWebsiteUrl,
-            b.Property.GoogleMapsUri
+            b.Property.GoogleMapsUri,
+            bookedActivities
         );
     }
 }

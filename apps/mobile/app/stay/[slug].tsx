@@ -77,6 +77,7 @@ export default function StayDetailScreen() {
   const [checkInOffset, setCheckInOffset] = useState(1);
   const [nights, setNights] = useState(2);
   const [guests, setGuests] = useState(2);
+  const [selectedActivities, setSelectedActivities] = useState<Record<string, number>>({});
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [quote, setQuote] = useState<QuoteResponse | null>(null);
 
@@ -170,6 +171,22 @@ export default function StayDetailScreen() {
       .catch(() => setEligibleBooking(null));
   }, [user, property?.id, property?.slug]);
 
+  const activitySelections = useMemo(
+    () =>
+      Object.entries(selectedActivities)
+        .filter(([, q]) => q > 0)
+        .map(([activityId, quantity]) => ({ activityId, quantity })),
+    [selectedActivities]
+  );
+
+  const fallbackActivitiesTotal = useMemo(() => {
+    if (!property?.activities) return 0;
+    return property.activities.reduce((sum, a) => {
+      const q = selectedActivities[a.id] || 0;
+      return sum + (q > 0 ? a.pricePerPerson * q : 0);
+    }, 0);
+  }, [property?.activities, selectedActivities]);
+
   useEffect(() => {
     if (!property || !selectedUnit) return;
     calculateQuote({
@@ -178,14 +195,16 @@ export default function StayDetailScreen() {
       checkIn: checkInDate,
       checkOut: checkOutDate,
       guests,
+      activities: activitySelections,
+      fallbackActivitiesTotal,
     })
       .then(setQuote)
       .catch(() => {});
-  }, [property, selectedUnit, checkInDate, checkOutDate, guests]);
+  }, [property, selectedUnit, checkInDate, checkOutDate, guests, activitySelections, fallbackActivitiesTotal]);
 
   useEffect(() => {
     setPendingBooking(null);
-  }, [selectedUnit?.id, checkInDate, checkOutDate, guests]);
+  }, [selectedUnit?.id, checkInDate, checkOutDate, guests, selectedActivities]);
 
   if (loading || !property) {
     return (
@@ -235,6 +254,7 @@ export default function StayDetailScreen() {
       primaryGuestEmail: guestEmail.trim(),
       primaryGuestPhone: guestPhone.trim(),
       specialRequests: specialRequests.trim() || undefined,
+      activities: activitySelections,
       skipAutoPay: true,
     });
     setPendingBooking(created);
@@ -268,6 +288,7 @@ export default function StayDetailScreen() {
             primaryGuestEmail: guestEmail.trim(),
             primaryGuestPhone: guestPhone.trim(),
             specialRequests: specialRequests.trim() || undefined,
+            activities: activitySelections,
             paymentProvider: method,
           });
       setCheckoutOpen(false);
@@ -641,6 +662,91 @@ export default function StayDetailScreen() {
             </View>
           </View>
 
+          {/* Resort Activities Add-On */}
+          {property.activities && property.activities.length > 0 && (
+            <>
+              <Text style={styles.sectionTitle}>Add Resort Activities (Optional)</Text>
+              <Text style={[styles.stepperSub, { marginBottom: 10 }]}>
+                Activities hosted directly by {property.name} — reserve together with your stay.
+              </Text>
+              {property.activities.map((act) => {
+                const qty = selectedActivities[act.id] || 0;
+                const isSelected = qty > 0;
+                return (
+                  <View
+                    key={act.id}
+                    style={[styles.unitCard, isSelected && styles.unitCardActive]}
+                  >
+                    <View style={{ flex: 1, paddingRight: 10 }}>
+                      <Text style={styles.unitName}>{act.title}</Text>
+                      <Text style={styles.unitMeta}>
+                        {act.duration} · {formatPrice(act.pricePerPerson)} / guest
+                      </Text>
+                      {act.description ? (
+                        <Text style={[styles.unitMeta, { marginTop: 4 }]} numberOfLines={2}>
+                          {act.description}
+                        </Text>
+                      ) : null}
+                    </View>
+
+                    {!isSelected ? (
+                      <Pressable
+                        onPress={() =>
+                          setSelectedActivities((prev) => ({
+                            ...prev,
+                            [act.id]: Math.max(1, guests),
+                          }))
+                        }
+                        style={styles.addActBtn}
+                      >
+                        <Plus size={13} color={Theme.colors.forestDeep} />
+                        <Text style={styles.addActBtnText}>Add</Text>
+                      </Pressable>
+                    ) : (
+                      <View style={{ alignItems: "flex-end", gap: 6 }}>
+                        <View style={styles.stepperBtns}>
+                          <Pressable
+                            onPress={() =>
+                              setSelectedActivities((prev) => {
+                                const nextQty = (prev[act.id] || 1) - 1;
+                                if (nextQty <= 0) {
+                                  const copy = { ...prev };
+                                  delete copy[act.id];
+                                  return copy;
+                                }
+                                return { ...prev, [act.id]: nextQty };
+                              })
+                            }
+                            style={styles.stepBtn}
+                          >
+                            <Minus size={14} color={Theme.colors.forestDeep} />
+                          </Pressable>
+                          <View style={{ justifyContent: "center", minWidth: 22, alignItems: "center" }}>
+                            <Text style={styles.stepperTitle}>{formatNumber(qty)}</Text>
+                          </View>
+                          <Pressable
+                            onPress={() =>
+                              setSelectedActivities((prev) => ({
+                                ...prev,
+                                [act.id]: Math.min(Math.max(10, guests * 2), (prev[act.id] || 1) + 1),
+                              }))
+                            }
+                            style={styles.stepBtn}
+                          >
+                            <Plus size={14} color={Theme.colors.forestDeep} />
+                          </Pressable>
+                        </View>
+                        <Text style={styles.unitNight}>
+                          {formatPrice(act.pricePerPerson * qty)}
+                        </Text>
+                      </View>
+                    )}
+                  </View>
+                );
+              })}
+            </>
+          )}
+
           {/* Guest Contact Inputs */}
           <Text style={styles.sectionTitle}>Primary Guest Details</Text>
           {formError ? <Text style={styles.formErrorText}>{formError}</Text> : null}
@@ -688,6 +794,14 @@ export default function StayDetailScreen() {
                 </Text>
                 <Text style={styles.quoteVal}>{formatPrice(quote.subtotal)}</Text>
               </View>
+              {(quote.activitiesTotal || 0) > 0 && (
+                <View style={styles.quoteRow}>
+                  <Text style={styles.quoteLabel}>
+                    Resort Activities ({formatNumber(activitySelections.length)} selected)
+                  </Text>
+                  <Text style={styles.quoteVal}>{formatPrice(quote.activitiesTotal || 0)}</Text>
+                </View>
+              )}
               <View style={styles.quoteRow}>
                 <Text style={styles.quoteLabel}>Taxes &amp; Hospitality Charges</Text>
                 <Text style={styles.quoteVal}>
@@ -1151,6 +1265,16 @@ const styles = StyleSheet.create({
   unitMeta: { fontSize: 12, color: Theme.colors.slateMuted, marginTop: 3 },
   unitPrice: { fontSize: 16, fontWeight: "800", color: Theme.colors.forestDeep },
   unitNight: { fontSize: 11, color: Theme.colors.slateMuted },
+  addActBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    backgroundColor: Theme.colors.mintFresh,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: Theme.radius.full,
+  },
+  addActBtnText: { fontSize: 12.5, fontWeight: "800", color: Theme.colors.forestDeep },
   bookingConfigCard: {
     backgroundColor: Theme.colors.white,
     borderRadius: Theme.radius.md,
