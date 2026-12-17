@@ -131,7 +131,7 @@ export function Footer() {
               </Pressable>
               <View style={styles.contactRow}>
                 <Phone size={12} color={Theme.colors.mintFresh} />
-                <Text style={styles.contactText}>+91 (08283) 244 890</Text>
+                <Text style={styles.contactText}>+91 6360274186</Text>
               </View>
               <View style={styles.contactRow}>
                 <Mail size={12} color={Theme.colors.mintFresh} />

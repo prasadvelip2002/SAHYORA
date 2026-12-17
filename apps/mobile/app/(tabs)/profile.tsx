@@ -420,8 +420,8 @@ export default function ProfileScreen() {
               </Text>
               <Text style={styles.rowSub}>
                 {isKn
-                  ? "ಜೋಯಿಡಾ, ದಾಂಡೇಲಿ, ಶಿರಸಿ, ಗೋಕರ್ಣ ಮತ್ತು ಕಾರವಾರದ ಪರಿಶೀಲಿತ ತಾಣಗಳು · ಸಹಾಯವಾಣಿ: +91 (08283) 244 890"
-                  : "100% verified eco-stays in Joida, Dandeli, Sirsi, Gokarna & Karwar · Helpline: +91 (08283) 244 890"}
+                  ? "ಜೋಯಿಡಾ, ದಾಂಡೇಲಿ, ಶಿರಸಿ, ಗೋಕರ್ಣ ಮತ್ತು ಕಾರವಾರದ ಪರಿಶೀಲಿತ ತಾಣಗಳು · ಸಹಾಯವಾಣಿ: +91 6360274186"
+                  : "100% verified eco-stays in Joida, Dandeli, Sirsi, Gokarna & Karwar · Helpline: +91 6360274186"}
               </Text>
             </View>
           </View>
