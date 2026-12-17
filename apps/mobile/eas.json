@@ -12,6 +12,10 @@
       "distribution": "internal",
       "android": {
         "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://aavora.onrender.com/api/v1",
+        "EXPO_PUBLIC_RAZORPAY_KEY_ID": "rzp_live_Tng3rrjcSfesuW"
       }
     },
     "production": {
@@ -21,6 +25,10 @@
       },
       "ios": {
         "distribution": "store"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://aavora.onrender.com/api/v1",
+        "EXPO_PUBLIC_RAZORPAY_KEY_ID": "rzp_live_Tng3rrjcSfesuW"
       }
     }
   },
