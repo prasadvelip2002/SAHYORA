@@ -181,6 +181,21 @@ public record CreateBookingRequest(
     List<BookingActivitySelection>? Activities = null
 );
 
+public record CreateStandaloneActivityBookingRequest(
+    string ActivityId,
+    string ActivityTitle,
+    string DestinationSlug,
+    Guid? PropertyId,
+    DateOnly PreferredDate,
+    int Guests,
+    decimal PricePerPerson,
+    string? Duration,
+    string PrimaryGuestName,
+    string PrimaryGuestEmail,
+    string PrimaryGuestPhone,
+    string? SpecialRequests = null
+);
+
 public record BookingResponseDto(
     Guid Id,
     string BookingReference,

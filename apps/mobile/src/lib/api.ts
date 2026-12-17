@@ -1408,6 +1408,9 @@ export async function createActivityBooking(data: {
   activityId: string;
   activityTitle: string;
   destinationName: string;
+  destinationSlug?: string;
+  propertyId?: string;
+  duration?: string;
   imageUrl?: string;
   preferredDate: string;
   guests: number;
@@ -1417,63 +1420,111 @@ export async function createActivityBooking(data: {
   notes?: string;
   paymentProvider: string;
   paymentReference?: string;
+  skipAutoPay?: boolean;
 }): Promise<Booking> {
-  const refCode = `SAH-ACT-${Math.floor(1000 + Math.random() * 9000)}`;
-  const totalAmount = Math.max(0, data.pricePerPerson * data.guests);
-  const now = new Date().toISOString();
   const isEmail = data.guestContact.includes("@");
-
-  const booking: Booking = {
-    id: `act-${Date.now()}`,
-    bookingReference: refCode,
-    propertyId: data.activityId,
-    propertyName: data.activityTitle,
-    propertySlug: data.activityId,
-    primaryImageUrl:
-      data.imageUrl ||
-      "https://images.unsplash.com/photo-1530866495561-507c9faab2ed?auto=format&fit=crop&w=1200&q=80",
-    unitName: `${data.destinationName} · Guided Activity`,
-    checkInDate: data.preferredDate,
-    checkOutDate: data.preferredDate,
-    totalNights: 1,
-    totalGuests: data.guests,
-    primaryGuestName: data.guestName.trim(),
-    primaryGuestEmail: isEmail ? data.guestContact.trim() : "guest@karavaligo.in",
-    primaryGuestPhone: !isEmail ? data.guestContact.trim() : "+91 90000 00000",
-    specialRequests: data.notes?.trim() || undefined,
-    baseAmount: totalAmount,
-    taxesAmount: 0,
-    feesAmount: 0,
-    totalAmount,
-    currency: "INR",
-    status: "Confirmed",
-    bookingType: "Instant",
-    createdAtUtc: now,
-    payment: {
-      paymentReference:
-        data.paymentReference ||
-        "PAY-ACT-" + Math.random().toString(36).substring(2, 8).toUpperCase(),
-      provider: data.paymentProvider,
-      amount: totalAmount,
-      currency: "INR",
-      status: "Paid",
-      createdAtUtc: now,
-    },
-  };
+  const cleanEmail = isEmail ? data.guestContact.trim() : "guest@karavaligo.in";
+  const cleanPhone = !isEmail ? data.guestContact.trim() : "+91 90000 00000";
+  const isoDate = /^\d{4}-\d{2}-\d{2}$/.test(data.preferredDate)
+    ? data.preferredDate
+    : new Date(Date.now() + 86400000).toISOString().slice(0, 10);
 
   try {
-    const scoped = await getScopedActivityStorageKey();
-    if (scoped) {
-      const raw = await AsyncStorage.getItem(scoped.key);
-      const existing: Booking[] = raw ? JSON.parse(raw) : [];
-      existing.unshift(booking);
-      await AsyncStorage.setItem(scoped.key, JSON.stringify(existing));
-    }
-  } catch {
-    // Ignore storage error
-  }
+    let booking = await request<Booking>(
+      "/bookings/activity",
+      {
+        method: "POST",
+        body: JSON.stringify({
+          activityId: data.activityId,
+          activityTitle: data.activityTitle,
+          destinationSlug: data.destinationSlug || data.destinationName.toLowerCase(),
+          propertyId: data.propertyId || null,
+          preferredDate: isoDate,
+          guests: data.guests,
+          pricePerPerson: data.pricePerPerson,
+          duration: data.duration || "2 Hours",
+          primaryGuestName: data.guestName.trim(),
+          primaryGuestEmail: cleanEmail,
+          primaryGuestPhone: cleanPhone,
+          specialRequests: data.notes?.trim() || null,
+        }),
+      },
+      15000
+    );
 
-  return booking;
+    if (!data.skipAutoPay && booking.status === "PendingPayment") {
+      try {
+        booking = await payBooking(booking.id, data.paymentProvider || "Wallet");
+      } catch {
+        // Keep created booking if payment step fails
+      }
+    }
+
+    const existingRaw = await AsyncStorage.getItem(STORAGE_KEYS.bookings);
+    const existing: Booking[] = existingRaw ? JSON.parse(existingRaw) : [];
+    const filtered = existing.filter((b) => b.id !== booking.id);
+    filtered.unshift(booking);
+    await AsyncStorage.setItem(STORAGE_KEYS.bookings, JSON.stringify(filtered));
+    return booking;
+  } catch {
+    const refCode = `SAH-ACT-${Math.floor(1000 + Math.random() * 9000)}`;
+    const baseAmount = Math.max(0, data.pricePerPerson * data.guests);
+    const feesAmount = Math.round(baseAmount * 0.10);
+    const totalAmount = baseAmount + feesAmount;
+    const now = new Date().toISOString();
+
+    const booking: Booking = {
+      id: `act-${Date.now()}`,
+      bookingReference: refCode,
+      propertyId: data.propertyId || data.activityId,
+      propertyName: data.activityTitle,
+      propertySlug: data.activityId,
+      primaryImageUrl:
+        data.imageUrl ||
+        "https://images.unsplash.com/photo-1530866495561-507c9faab2ed?auto=format&fit=crop&w=1200&q=80",
+      unitName: `${data.destinationName} · Guided Activity`,
+      checkInDate: isoDate,
+      checkOutDate: isoDate,
+      totalNights: 1,
+      totalGuests: data.guests,
+      primaryGuestName: data.guestName.trim(),
+      primaryGuestEmail: cleanEmail,
+      primaryGuestPhone: cleanPhone,
+      specialRequests: data.notes?.trim() || undefined,
+      baseAmount,
+      taxesAmount: 0,
+      feesAmount,
+      totalAmount,
+      currency: "INR",
+      status: "Confirmed",
+      bookingType: "Instant",
+      createdAtUtc: now,
+      payment: {
+        paymentReference:
+          data.paymentReference ||
+          "PAY-ACT-" + Math.random().toString(36).substring(2, 8).toUpperCase(),
+        provider: data.paymentProvider,
+        amount: totalAmount,
+        currency: "INR",
+        status: "Paid",
+        createdAtUtc: now,
+      },
+    };
+
+    try {
+      const scoped = await getScopedActivityStorageKey();
+      if (scoped) {
+        const raw = await AsyncStorage.getItem(scoped.key);
+        const existing: Booking[] = raw ? JSON.parse(raw) : [];
+        existing.unshift(booking);
+        await AsyncStorage.setItem(scoped.key, JSON.stringify(existing));
+      }
+    } catch {
+      // Ignore storage error
+    }
+
+    return booking;
+  }
 }
 
 export async function getCustomerBookings(): Promise<Booking[]> {

@@ -13,6 +13,7 @@ public interface IBookingEngine
     Task<QuoteResponse> CalculateQuoteAsync(Guid propertyId, Guid unitId, DateOnly checkIn, DateOnly checkOut, int guests, List<BookingActivitySelection>? activities = null);
     Task<bool> IsUnitAvailableAsync(Guid unitId, DateOnly checkIn, DateOnly checkOut, int requestedUnits = 1);
     Task<Booking> CreateBookingAsync(CreateBookingRequest request, Guid customerId);
+    Task<Booking> CreateActivityBookingAsync(CreateStandaloneActivityBookingRequest request, Guid customerId);
     Task<bool> CancelBookingAsync(Guid bookingId, Guid userId, string reason, bool isOwnerOrAdmin);
 }
 
@@ -297,6 +298,145 @@ public class BookingEngine : IBookingEngine
                 ownerMembership.UserId,
                 "New Booking Received",
                 $"{booking.PrimaryGuestName} booked {unit.Name}{activitySuffix} at {property.Name} for {booking.TotalNights} nights ({booking.CheckInDate:MMM dd} - {booking.CheckOutDate:MMM dd}).",
+                "Booking",
+                "/owner/reservations"
+            );
+        }
+
+        return booking;
+    }
+
+    private static readonly Dictionary<string, (string Title, decimal Price, string Duration, string Destination)> CuratedActivityCatalog =
+        new(StringComparer.OrdinalIgnoreCase)
+        {
+            ["act-water-zorbing"] = ("Water Zorbing on Kali River", 100m, "30 Minutes", "dandeli"),
+            ["act-kali-rafting-sprint"] = ("White Water Rafting (Mid Run)", 200m, "1 Hour", "dandeli"),
+            ["act-hornbill-kayak-run"] = ("Kali River Kayaking & Glide", 299m, "1 Hour", "dandeli"),
+            ["act-solo-1"] = ("Dawn Forest Bathing & Hornbill Canopy Hideout", 650m, "2.5 Hours", "dandeli"),
+            ["act-solo-2"] = ("Glass-Water Solo Kayaking on Supa Archipelago", 750m, "2 Hours", "joida"),
+            ["act-solo-3"] = ("Castlerock Heritage Mist & Railway Canopy Trail", 550m, "3.5 Hours", "joida"),
+            ["act-couple-1"] = ("Twilight Ocean Cliffside Walk & Sunset Coves", 850m, "2.5 Hours", "gokarna"),
+            ["act-couple-2"] = ("Starlit Riverside Campfire & Woodfire Barbecue", 1400m, "3 Hours", "joida"),
+            ["act-couple-3"] = ("Silent Mangrove Estuary Cruise & Dolphin Watch", 1600m, "2 Hours", "karwar"),
+            ["act-group-1"] = ("White Water Rafting Grade III on Roaring Kali", 1350m, "3.5 Hours", "dandeli"),
+            ["act-group-2"] = ("Deep Jungle 4x4 Off-Road Safari & Night Watch", 2400m, "3 Hours", "dandeli"),
+            ["act-group-3"] = ("Kurumgad Island Reef Snorkeling & Fort Hike", 1100m, "4.5 Hours", "karwar"),
+            ["act-family-1"] = ("Bamboo Coracle Boat Safari & Fish Feeding", 450m, "1.5 Hours", "joida"),
+            ["act-family-2"] = ("Generational Spice Harvest & Plantain Feast", 650m, "2.5 Hours", "joida"),
+            ["act-family-3"] = ("Village Pottery & Wheel Clay Craft", 400m, "2 Hours", "dandeli"),
+            ["act-family-4"] = ("Safe Forest Stream Wading & Pebble Trail", 350m, "2 Hours", "joida"),
+        };
+
+    public async Task<Booking> CreateActivityBookingAsync(CreateStandaloneActivityBookingRequest request, Guid customerId)
+    {
+        int guests = Math.Clamp(request.Guests, 1, 20);
+        string title = string.IsNullOrWhiteSpace(request.ActivityTitle) ? "Guided Sanctuary Activity" : request.ActivityTitle.Trim();
+        string duration = string.IsNullOrWhiteSpace(request.Duration) ? "2 Hours" : request.Duration.Trim();
+        string destSlug = (request.DestinationSlug ?? "").Trim().ToLowerInvariant();
+        decimal unitPrice = request.PricePerPerson > 0 ? request.PricePerPerson : 350m;
+
+        if (!string.IsNullOrWhiteSpace(request.ActivityId) &&
+            CuratedActivityCatalog.TryGetValue(request.ActivityId.Trim(), out var catalogEntry))
+        {
+            title = catalogEntry.Title;
+            unitPrice = catalogEntry.Price;
+            duration = catalogEntry.Duration;
+            if (string.IsNullOrWhiteSpace(destSlug)) destSlug = catalogEntry.Destination;
+        }
+
+        Property? property = null;
+        if (request.PropertyId.HasValue && request.PropertyId.Value != Guid.Empty)
+        {
+            property = await _db.Properties
+                .Include(p => p.Destination)
+                .FirstOrDefaultAsync(p => p.Id == request.PropertyId.Value && p.IsPublished && p.Status == "Approved");
+        }
+
+        if (property == null && !string.IsNullOrWhiteSpace(destSlug))
+        {
+            property = await _db.Properties
+                .Include(p => p.Destination)
+                .Where(p => p.IsPublished && p.Status == "Approved" && p.Destination.Slug.ToLower() == destSlug)
+                .OrderByDescending(p => p.IsFeatured)
+                .ThenBy(p => p.CreatedAtUtc)
+                .FirstOrDefaultAsync();
+        }
+
+        property ??= await _db.Properties
+            .Include(p => p.Destination)
+            .Where(p => p.IsPublished && p.Status == "Approved")
+            .OrderByDescending(p => p.IsFeatured)
+            .ThenBy(p => p.CreatedAtUtc)
+            .FirstOrDefaultAsync();
+
+        if (property == null)
+        {
+            throw new KeyNotFoundException("No published partner resort available for this destination hub.");
+        }
+
+        decimal baseAmount = Math.Round(unitPrice * guests, 2);
+        decimal taxesAmount = 0m;
+        decimal feesAmount = Math.Round(baseAmount * 0.10m, 2); // Hidden 10% KaravaliGo developer fee
+        decimal totalAmount = baseAmount + taxesAmount + feesAmount;
+
+        string reference = $"SAH-ACT-{Random.Shared.Next(10000, 99999)}";
+        var booking = new Booking
+        {
+            Id = Guid.NewGuid(),
+            BookingReference = reference,
+            CustomerId = customerId,
+            PropertyId = property.Id,
+            CheckInDate = request.PreferredDate,
+            CheckOutDate = request.PreferredDate,
+            TotalNights = 1,
+            TotalGuests = guests,
+            PrimaryGuestName = request.PrimaryGuestName.Trim(),
+            PrimaryGuestEmail = request.PrimaryGuestEmail.Trim(),
+            PrimaryGuestPhone = request.PrimaryGuestPhone.Trim(),
+            SpecialRequests = string.IsNullOrWhiteSpace(request.SpecialRequests) ? null : request.SpecialRequests.Trim(),
+            BaseAmount = baseAmount,
+            TaxesAmount = taxesAmount,
+            FeesAmount = feesAmount,
+            TotalAmount = totalAmount,
+            Currency = "INR",
+            Status = "PendingPayment",
+            BookingType = "Instant",
+            HoldExpiresAtUtc = DateTime.UtcNow.AddMinutes(30),
+            CreatedAtUtc = DateTime.UtcNow
+        };
+
+        booking.Activities.Add(new BookingActivityItem
+        {
+            Id = Guid.NewGuid(),
+            BookingId = booking.Id,
+            PropertyActivityId = Guid.TryParse(request.ActivityId, out var parsedActId) ? parsedActId : null,
+            Title = title,
+            Duration = duration,
+            GuestsCount = guests,
+            PricePerPerson = unitPrice,
+            TotalPrice = baseAmount
+        });
+
+        await _db.Bookings.AddAsync(booking);
+        await _db.SaveChangesAsync();
+
+        await _notifications.CreateNotificationAsync(
+            customerId,
+            "Activity Reservation Created",
+            $"Your activity '{title}' via {property.Name} ({booking.BookingReference}) is scheduled for {booking.CheckInDate:MMM dd, yyyy}.",
+            "Booking",
+            $"/bookings/{booking.BookingReference}"
+        );
+
+        var ownerMembership = await _db.OrganizationMemberships
+            .FirstOrDefaultAsync(m => m.OrganizationId == property.OrganizationId && m.Role == "Owner");
+
+        if (ownerMembership != null)
+        {
+            await _notifications.CreateNotificationAsync(
+                ownerMembership.UserId,
+                "New Activity Booking Received",
+                $"{booking.PrimaryGuestName} reserved '{title}' ({guests} guests) under {property.Name} for {booking.CheckInDate:MMM dd, yyyy}.",
                 "Booking",
                 "/owner/reservations"
             );

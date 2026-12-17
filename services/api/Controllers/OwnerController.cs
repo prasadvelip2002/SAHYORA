@@ -642,7 +642,9 @@ public class OwnerController : ControllerBase
                 b.Property.Name,
                 b.Property.Slug,
                 primaryImg,
-                firstUnit?.Name ?? "Unit",
+                firstUnit?.Name ?? (b.BookingReference.StartsWith("SAH-ACT-", StringComparison.OrdinalIgnoreCase)
+                    ? "Guided Activity"
+                    : "Unit"),
                 b.CheckInDate,
                 b.CheckOutDate,
                 b.TotalNights,

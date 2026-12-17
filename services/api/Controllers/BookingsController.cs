@@ -80,6 +80,28 @@ public class BookingsController : ControllerBase
     }
 
     [Authorize]
+    [HttpPost("activity")]
+    public async Task<ActionResult<BookingResponseDto>> CreateStandaloneActivityBooking([FromBody] CreateStandaloneActivityBookingRequest req)
+    {
+        var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+        if (!Guid.TryParse(userIdStr, out var customerId)) return Unauthorized();
+
+        try
+        {
+            var booking = await _bookingEngine.CreateActivityBookingAsync(req, customerId);
+            return await GetBookingByReference(booking.BookingReference);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new { message = ex.Message });
+        }
+    }
+
+    [Authorize]
     [HttpGet("customer")]
     public async Task<ActionResult<List<BookingResponseDto>>> GetCustomerBookings()
     {
@@ -89,6 +111,8 @@ public class BookingsController : ControllerBase
         var bookings = await _db.Bookings
             .Include(b => b.Property)
                 .ThenInclude(p => p.Images)
+            .Include(b => b.Property)
+                .ThenInclude(p => p.Destination)
             .Include(b => b.Items)
                 .ThenInclude(i => i.AccommodationUnit)
             .Include(b => b.Activities)
@@ -112,6 +136,8 @@ public class BookingsController : ControllerBase
         var booking = await _db.Bookings
             .Include(b => b.Property)
                 .ThenInclude(p => p.Images)
+            .Include(b => b.Property)
+                .ThenInclude(p => p.Destination)
             .Include(b => b.Items)
                 .ThenInclude(i => i.AccommodationUnit)
             .Include(b => b.Activities)
@@ -283,7 +309,9 @@ public class BookingsController : ControllerBase
             b.Property.Name,
             b.Property.Slug,
             primaryImg,
-            firstUnit?.Name ?? "Accommodation Unit",
+            firstUnit?.Name ?? (b.BookingReference.StartsWith("SAH-ACT-", StringComparison.OrdinalIgnoreCase)
+                ? $"{b.Property.Destination?.Name ?? "Karavali"} · Guided Activity"
+                : "Accommodation Unit"),
             b.CheckInDate,
             b.CheckOutDate,
             b.TotalNights,

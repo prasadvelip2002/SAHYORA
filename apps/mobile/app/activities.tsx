@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Image,
   Modal,
@@ -10,6 +10,7 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { addDays, format } from "date-fns";
 import { Stack, useRouter } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import { StatusBar } from "expo-status-bar";
@@ -41,7 +42,8 @@ import { AnimatedHoverCard } from "../src/components/AnimatedHoverCard";
 import { CheckoutModal, RazorpayVerifiedResult } from "../src/components/CheckoutModal";
 import { CalendarPickerModal } from "../src/components/CalendarPickerModal";
 import { Footer } from "../src/components/Footer";
-import { createActivityBooking } from "../src/lib/api";
+import { createActivityBooking, searchProperties } from "../src/lib/api";
+import { Booking, PropertySummary } from "../src/types";
 import { showAlert, showConfirm } from "../src/lib/crossAlert";
 import {
   ACTIVITIES_DATA,
@@ -86,13 +88,44 @@ export default function ActivitiesScreen() {
 
   const [bookingActivity, setBookingActivity] = useState<ActivityItem | null>(null);
   const [guestCount, setGuestCount] = useState(2);
-  const [preferredDate, setPreferredDate] = useState("This Weekend");
+  const [preferredDate, setPreferredDate] = useState(() =>
+    format(addDays(new Date(), 1), "yyyy-MM-dd")
+  );
   const [guestName, setGuestName] = useState(user?.fullName || "");
   const [guestContact, setGuestContact] = useState(user?.email || "");
   const [bookingNotes, setBookingNotes] = useState("");
   const [bookingRef, setBookingRef] = useState<string | null>(null);
+  const [allResorts, setAllResorts] = useState<PropertySummary[]>([]);
+  const [selectedResortId, setSelectedResortId] = useState<string>("");
+  const [pendingBooking, setPendingBooking] = useState<Booking | null>(null);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
+
+  useEffect(() => {
+    searchProperties({ pageSize: 100 })
+      .then((res) => setAllResorts(res.items || []))
+      .catch(() => {});
+  }, []);
+
+  const hubResorts = useMemo(() => {
+    if (!bookingActivity) return [];
+    const targetDest = bookingActivity.destination.toLowerCase();
+    const matched = allResorts.filter(
+      (p) =>
+        p.destinationSlug?.toLowerCase() === targetDest ||
+        p.destinationName?.toLowerCase().includes(targetDest)
+    );
+    return matched.length > 0 ? matched : allResorts.slice(0, 8);
+  }, [allResorts, bookingActivity]);
+
+  const selectedResort = useMemo(
+    () => hubResorts.find((r) => r.id === selectedResortId) || hubResorts[0] || null,
+    [hubResorts, selectedResortId]
+  );
+
+  useEffect(() => {
+    setPendingBooking(null);
+  }, [bookingActivity?.id, guestCount, preferredDate, selectedResort?.id]);
   const [paidMethod, setPaidMethod] = useState<string | null>(null);
   const [bookingError, setBookingError] = useState("");
 
@@ -234,13 +267,24 @@ export default function ActivitiesScreen() {
     setDetailsActivity(null);
     setBookingActivity(act);
     setBookingRef(null);
+    setPendingBooking(null);
     setPaidMethod(null);
     setBookingError("");
     setCheckoutOpen(false);
     setGuestCount(act.tribe === "single" ? 1 : act.tribe === "group" ? 4 : 2);
+    const matching = allResorts.filter(
+      (p) =>
+        p.destinationSlug?.toLowerCase() === act.destination.toLowerCase() ||
+        p.destinationName?.toLowerCase().includes(act.destination.toLowerCase())
+    );
+    setSelectedResortId((matching[0] || allResorts[0])?.id || "");
     if (!guestName && user?.fullName) setGuestName(user.fullName);
     if (!guestContact && user?.email) setGuestContact(user.email);
   };
+
+  const activityBaseAmount = bookingActivity ? bookingActivity.pricePerPerson * guestCount : 0;
+  const activityHospitalityCharges = Math.round(activityBaseAmount * 0.10);
+  const activityTotalPayable = activityBaseAmount + activityHospitalityCharges;
 
   const confirmBooking = () => {
     if (!bookingActivity) return;
@@ -270,12 +314,43 @@ export default function ActivitiesScreen() {
     setCheckoutOpen(true);
   };
 
+  const handlePrepareActivityBooking = async (): Promise<Booking> => {
+    if (!bookingActivity) {
+      throw new Error("No activity selected.");
+    }
+    if (pendingBooking) {
+      return pendingBooking;
+    }
+    const created = await createActivityBooking({
+      activityId: bookingActivity.id,
+      activityTitle: bookingActivity.title,
+      destinationName: bookingActivity.destinationName,
+      destinationSlug: bookingActivity.destination,
+      propertyId: selectedResort?.id,
+      duration: bookingActivity.duration,
+      imageUrl: bookingActivity.images[0],
+      preferredDate,
+      guests: guestCount,
+      pricePerPerson: bookingActivity.pricePerPerson,
+      guestName: guestName.trim(),
+      guestContact: guestContact.trim(),
+      notes: bookingNotes,
+      paymentProvider: "Razorpay",
+      skipAutoPay: true,
+    });
+    setPendingBooking(created);
+    return created;
+  };
+
   const handlePaymentConfirm = async (method: string, paymentReference?: string) => {
     if (!bookingActivity) return;
     const saved = await createActivityBooking({
       activityId: bookingActivity.id,
       activityTitle: bookingActivity.title,
       destinationName: bookingActivity.destinationName,
+      destinationSlug: bookingActivity.destination,
+      propertyId: selectedResort?.id,
+      duration: bookingActivity.duration,
       imageUrl: bookingActivity.images[0],
       preferredDate,
       guests: guestCount,
@@ -292,6 +367,14 @@ export default function ActivitiesScreen() {
   };
 
   const handleActivityRazorpaySuccess = async (result: RazorpayVerifiedResult) => {
+    const ref = result.booking?.bookingReference || pendingBooking?.bookingReference;
+    if (ref) {
+      setPaidMethod(result.method);
+      setBookingRef(ref);
+      setPendingBooking(null);
+      setCheckoutOpen(false);
+      return;
+    }
     await handlePaymentConfirm(result.method, result.paymentId);
   };
 
@@ -891,7 +974,7 @@ export default function ActivitiesScreen() {
                 </View>
 
                 <View style={styles.modalFooter}>
-                  <View>
+                  <View style={{ flex: 1, minWidth: 160 }}>
                     <Text style={styles.rateLabel}>
                       {isKn ? "ಒಟ್ಟು ದರ" : "DIRECT RATE"}
                     </Text>
@@ -904,7 +987,7 @@ export default function ActivitiesScreen() {
                   </View>
                   <Pressable
                     onPress={() => openBooking(detailsActivity)}
-                    style={styles.modalPrimaryBtn}
+                    style={[styles.modalPrimaryBtn, { flexShrink: 0 }]}
                   >
                     <Text style={styles.modalPrimaryBtnText}>
                       {isKn ? "ಈಗಲೇ ಕಾಯ್ದಿರಿಸಿ" : "Reserve This Pursuit"}
@@ -950,8 +1033,8 @@ export default function ActivitiesScreen() {
                     {paidMethod && (
                       <Text style={styles.paidChip}>
                         {isKn
-                          ? `ಪಾವತಿಸಿದ ಮೊತ್ತ: ₹${formatNumber(bookingActivity.pricePerPerson * guestCount)} · ${paidMethod}`
-                          : `Paid ₹${formatNumber(bookingActivity.pricePerPerson * guestCount)} via ${paidMethod}`}
+                          ? `ಪಾವತಿಸಿದ ಮೊತ್ತ: ₹${formatNumber(activityTotalPayable)} · ${paidMethod}`
+                          : `Paid ₹${formatNumber(activityTotalPayable)} via ${paidMethod}`}
                       </Text>
                     )}
                     <Text style={styles.confirmedSub}>
@@ -999,6 +1082,49 @@ export default function ActivitiesScreen() {
                       · ₹{formatNumber(bookingActivity.pricePerPerson)}{" "}
                       {isKn ? bookingActivity.priceUnitKn : bookingActivity.priceUnit}
                     </Text>
+
+                    {hubResorts.length > 0 && (
+                      <>
+                        <Text style={styles.fieldLabel}>
+                          {isKn
+                            ? `ಆತಿಥೇಯ ಕೇಂದ್ರ & ರೆಸಾರ್ಟ್ (${bookingActivity.destination.toUpperCase()})`
+                            : `Base Destination & Partner Resort (${bookingActivity.destination.toUpperCase()})`}
+                        </Text>
+                        <ScrollView
+                          horizontal
+                          showsHorizontalScrollIndicator={false}
+                          contentContainerStyle={{ gap: 8, marginBottom: 8 }}
+                        >
+                          {hubResorts.map((r) => {
+                            const active = selectedResort?.id === r.id;
+                            return (
+                              <Pressable
+                                key={r.id}
+                                onPress={() => setSelectedResortId(r.id)}
+                                style={[
+                                  styles.quickDatePill,
+                                  active && styles.quickDatePillActive,
+                                ]}
+                              >
+                                <MapPin
+                                  size={11}
+                                  color={active ? Theme.colors.white : Theme.colors.forestDeep}
+                                />
+                                <Text
+                                  style={[
+                                    styles.quickDateText,
+                                    active && styles.quickDateTextActive,
+                                  ]}
+                                  numberOfLines={1}
+                                >
+                                  {r.name}
+                                </Text>
+                              </Pressable>
+                            );
+                          })}
+                        </ScrollView>
+                      </>
+                    )}
 
                     <Text style={styles.fieldLabel}>
                       {isKn ? "ದಿನಾಂಕ ಆಯ್ಕೆ" : "Preferred Date"}
@@ -1126,16 +1252,52 @@ export default function ActivitiesScreen() {
                       <Text style={styles.errorBanner}>{bookingError}</Text>
                     ) : null}
 
+                    <View
+                      style={{
+                        backgroundColor: Theme.colors.sandLight,
+                        borderRadius: 12,
+                        borderWidth: 1,
+                        borderColor: Theme.colors.sageBorder,
+                        padding: 12,
+                        marginTop: 12,
+                        gap: 6,
+                      }}
+                    >
+                      <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+                        <Text style={styles.rateLabel}>
+                          {isKn
+                            ? `ಚಟುವಟಿಕೆ ಶುಲ್ಕ (₹${formatNumber(bookingActivity.pricePerPerson)} × ${formatNumber(guestCount)})`
+                            : `Activity Rate (₹${formatNumber(bookingActivity.pricePerPerson)} × ${formatNumber(guestCount)})`}
+                        </Text>
+                        <Text style={[styles.rateLabel, { color: Theme.colors.charcoal }]}>
+                          ₹{formatNumber(activityBaseAmount)}
+                        </Text>
+                      </View>
+                      <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+                        <Text style={styles.rateLabel}>
+                          {isKn
+                            ? "ಬುಕಿಂಗ್ ಮತ್ತು ಆತಿಥ್ಯ ಶುಲ್ಕಗಳು"
+                            : "Booking & Hospitality Charges"}
+                        </Text>
+                        <Text style={[styles.rateLabel, { color: Theme.colors.charcoal }]}>
+                          ₹{formatNumber(activityHospitalityCharges)}
+                        </Text>
+                      </View>
+                    </View>
+
                     <View style={styles.totalBar}>
-                      <View>
+                      <View style={{ flex: 1, minWidth: 140 }}>
                         <Text style={styles.rateLabel}>
                           {isKn ? "ಪಾವತಿಸಬೇಕಾದ ಮೊತ್ತ" : "TOTAL PAYABLE"}
                         </Text>
                         <Text style={styles.priceValue}>
-                          ₹{formatNumber(bookingActivity.pricePerPerson * guestCount)}
+                          ₹{formatNumber(activityTotalPayable)}
                         </Text>
                       </View>
-                      <Pressable onPress={confirmBooking} style={styles.modalPrimaryBtn}>
+                      <Pressable
+                        onPress={confirmBooking}
+                        style={[styles.modalPrimaryBtn, { flexShrink: 0 }]}
+                      >
                         <Text style={styles.modalPrimaryBtnText}>
                           {isKn ? "ಪಾವತಿಗೆ ಮುಂದುವರಿಯಿರಿ" : "Proceed to Payment"}
                         </Text>
@@ -1326,14 +1488,19 @@ export default function ActivitiesScreen() {
       {bookingActivity && (
         <CheckoutModal
           visible={checkoutOpen}
-          amount={bookingActivity.pricePerPerson * guestCount}
+          amount={activityTotalPayable}
           propertyName={
             isKn ? bookingActivity.titleKn : bookingActivity.title
           }
-          receipt={`ACT-${bookingActivity.id.slice(0, 12)}-${Date.now().toString().slice(-6)}`}
+          bookingId={pendingBooking?.id}
+          receipt={
+            pendingBooking?.bookingReference ||
+            `ACT-${bookingActivity.id.slice(0, 12)}-${Date.now().toString().slice(-6)}`
+          }
           customerName={guestName.trim()}
           customerEmail={guestContact.includes("@") ? guestContact.trim() : user?.email}
           customerPhone={!guestContact.includes("@") ? guestContact.trim() : user?.phoneNumber}
+          prepareBooking={handlePrepareActivityBooking}
           onClose={() => setCheckoutOpen(false)}
           onConfirmPayment={handlePaymentConfirm}
           onRazorpaySuccess={handleActivityRazorpaySuccess}
@@ -2129,8 +2296,10 @@ const styles = StyleSheet.create({
   },
   modalFooter: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
     justifyContent: "space-between",
+    gap: 10,
     marginTop: 16,
     paddingTop: 14,
     borderTopWidth: 1,
@@ -2241,8 +2410,10 @@ const styles = StyleSheet.create({
   },
   totalBar: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
     justifyContent: "space-between",
+    gap: 10,
     marginTop: 18,
     paddingTop: 14,
     borderTopWidth: 1,
