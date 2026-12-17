@@ -742,3 +742,38 @@ export const ACTIVITIES_DATA: ActivityItem[] = [
     bestTimeKn: "ಬೆಳಿಗ್ಗೆ ೧೦:೦೦",
   },
 ];
+
+/**
+ * Matches a resort-hosted or standalone activity title to curated gallery images.
+ */
+export function getActivityImagesForTitle(title: string, explicitUrl?: string | null): string[] {
+  const lower = (title || "").toLowerCase();
+  const exact = ACTIVITIES_DATA.find((a) => a.title.toLowerCase() === lower);
+  const keywordMatch =
+    exact ||
+    ACTIVITIES_DATA.find((a) => {
+      if (lower.includes("zorb") && a.id === "act-water-zorbing") return true;
+      if (lower.includes("raft") && a.id.includes("rafting")) return true;
+      if (lower.includes("kayak") && a.title.toLowerCase().includes("kayak")) return true;
+      if ((lower.includes("safari") || lower.includes("jeep") || lower.includes("4x4")) && a.id === "act-group-2") return true;
+      if (lower.includes("coracle") && a.id === "act-family-1") return true;
+      if ((lower.includes("fire") || lower.includes("bbq") || lower.includes("camp")) && a.id === "act-couple-2") return true;
+      if ((lower.includes("pottery") || lower.includes("clay")) && a.id === "act-family-3") return true;
+      if ((lower.includes("spice") || lower.includes("feast")) && a.id === "act-family-2") return true;
+      if ((lower.includes("snorkel") || lower.includes("island") || lower.includes("reef")) && a.id === "act-group-3") return true;
+      if ((lower.includes("mangrove") || lower.includes("dolphin") || lower.includes("cruise")) && a.id === "act-couple-3") return true;
+      if ((lower.includes("forest") || lower.includes("bird") || lower.includes("hornbill") || lower.includes("trek")) && a.id === "act-solo-1") return true;
+      if ((lower.includes("stream") || lower.includes("wading")) && a.id === "act-family-4") return true;
+      if ((lower.includes("cliff") || lower.includes("sunset") || lower.includes("beach")) && a.id === "act-couple-1") return true;
+      return false;
+    });
+
+  const base = keywordMatch?.images || [
+    "https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=800&q=80",
+    "https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=800&q=80",
+  ];
+  if (explicitUrl && !base.includes(explicitUrl)) {
+    return [explicitUrl, ...base];
+  }
+  return base;
+}

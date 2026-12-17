@@ -15,6 +15,7 @@ import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from "expo-rou
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   Calendar,
+  Camera,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -48,6 +49,8 @@ import {
 import { AccommodationUnit, Booking, PropertyDetail, QuoteResponse } from "../../src/types";
 import { CheckoutModal, RazorpayVerifiedResult } from "../../src/components/CheckoutModal";
 import { CalendarPickerModal, diffDaysIso, toIsoDate } from "../../src/components/CalendarPickerModal";
+import { ActivityPhotoGalleryModal } from "../../src/components/ActivityPhotoGalleryModal";
+import { getActivityImagesForTitle } from "../../src/lib/activitiesData";
 import { SanctuaryNativeMap } from "../../src/components/SanctuaryNativeMap";
 import { MAX_WEB_WIDTH, useResponsiveLayout } from "../../src/components/ResponsiveWrap";
 import { showAlert, showConfirm } from "../../src/lib/crossAlert";
@@ -100,6 +103,11 @@ export default function StayDetailScreen() {
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewComment, setReviewComment] = useState("");
   const [submittingReview, setSubmittingReview] = useState(false);
+  const [activityGallery, setActivityGallery] = useState<{
+    title: string;
+    subtitle?: string;
+    images: string[];
+  } | null>(null);
 
   const checkInDate = useMemo(
     () => format(addDays(new Date(), checkInOffset), "yyyy-MM-dd"),
@@ -672,11 +680,33 @@ export default function StayDetailScreen() {
               {property.activities.map((act) => {
                 const qty = selectedActivities[act.id] || 0;
                 const isSelected = qty > 0;
+                const actImages = getActivityImagesForTitle(act.title, (act as any).imageUrl);
                 return (
                   <View
                     key={act.id}
                     style={[styles.unitCard, isSelected && styles.unitCardActive]}
                   >
+                    <Pressable
+                      onPress={() =>
+                        setActivityGallery({
+                          title: act.title,
+                          subtitle: `${property.name} · ${act.duration}`,
+                          images: actImages,
+                        })
+                      }
+                      style={styles.actThumbWrap}
+                    >
+                      <Image
+                        source={{ uri: actImages[0] }}
+                        style={styles.actThumbImg}
+                        resizeMode="cover"
+                      />
+                      <View style={styles.actThumbBadge}>
+                        <Camera size={9} color={Theme.colors.white} />
+                        <Text style={styles.actThumbBadgeText}>{actImages.length}</Text>
+                      </View>
+                    </Pressable>
+
                     <View style={{ flex: 1, paddingRight: 10 }}>
                       <Text style={styles.unitName}>{act.title}</Text>
                       <Text style={styles.unitMeta}>
@@ -1136,6 +1166,13 @@ export default function StayDetailScreen() {
           </View>
         </View>
       </Modal>
+      <ActivityPhotoGalleryModal
+        visible={!!activityGallery}
+        title={activityGallery?.title || ""}
+        subtitle={activityGallery?.subtitle}
+        images={activityGallery?.images || []}
+        onClose={() => setActivityGallery(null)}
+      />
     </View>
   );
 }
@@ -1275,6 +1312,30 @@ const styles = StyleSheet.create({
     borderRadius: Theme.radius.full,
   },
   addActBtnText: { fontSize: 12.5, fontWeight: "800", color: Theme.colors.forestDeep },
+  actThumbWrap: {
+    width: 64,
+    height: 64,
+    borderRadius: 10,
+    overflow: "hidden",
+    marginRight: 10,
+    backgroundColor: Theme.colors.mutedSage,
+    position: "relative",
+    flexShrink: 0,
+  },
+  actThumbImg: { width: "100%", height: "100%" },
+  actThumbBadge: {
+    position: "absolute",
+    bottom: 4,
+    right: 4,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 2,
+    backgroundColor: "rgba(10, 27, 20, 0.82)",
+    paddingHorizontal: 5,
+    paddingVertical: 2,
+    borderRadius: 999,
+  },
+  actThumbBadgeText: { color: Theme.colors.white, fontSize: 9.5, fontWeight: "700" },
   bookingConfigCard: {
     backgroundColor: Theme.colors.white,
     borderRadius: Theme.radius.md,

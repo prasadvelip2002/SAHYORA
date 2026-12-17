@@ -21,13 +21,17 @@ import {
   Baby,
   Building2,
   Calendar,
+  Camera,
   Check,
   CheckCircle2,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   Compass,
   Heart,
   MapPin,
+  Maximize2,
   Search,
   Sparkles,
   Star,
@@ -43,6 +47,7 @@ import { WebTopNav } from "../src/components/WebTopNav";
 import { AnimatedHoverCard } from "../src/components/AnimatedHoverCard";
 import { CheckoutModal, RazorpayVerifiedResult } from "../src/components/CheckoutModal";
 import { CalendarPickerModal } from "../src/components/CalendarPickerModal";
+import { ActivityPhotoGalleryModal } from "../src/components/ActivityPhotoGalleryModal";
 import { Footer } from "../src/components/Footer";
 import { createActivityBooking, searchProperties } from "../src/lib/api";
 import { Booking, PropertySummary } from "../src/types";
@@ -87,6 +92,8 @@ export default function ActivitiesScreen() {
 
   const [detailsActivity, setDetailsActivity] = useState<ActivityItem | null>(null);
   const [activePhotoIndex, setActivePhotoIndex] = useState(0);
+  const [galleryActivity, setGalleryActivity] = useState<ActivityItem | null>(null);
+  const [galleryPhotoIndex, setGalleryPhotoIndex] = useState(0);
 
   const [bookingActivity, setBookingActivity] = useState<ActivityItem | null>(null);
   const [guestCount, setGuestCount] = useState(2);
@@ -338,6 +345,11 @@ export default function ActivitiesScreen() {
   const openDetails = (act: ActivityItem) => {
     setActivePhotoIndex(0);
     setDetailsActivity(act);
+  };
+
+  const openPhotoGallery = (act: ActivityItem, startIdx = 0) => {
+    setGalleryPhotoIndex(startIdx);
+    setGalleryActivity(act);
   };
 
   const openBooking = (act: ActivityItem) => {
@@ -819,11 +831,27 @@ export default function ActivitiesScreen() {
                             {isKn ? act.badgeKn : act.badge}
                           </Text>
                         </View>
-                        <View style={styles.ratingPill}>
-                          <Star size={11} color="#FBBF24" fill="#FBBF24" />
-                          <Text style={styles.ratingText}>
-                            {act.rating.toFixed(1)} ({act.reviewsCount})
-                          </Text>
+                        <View style={styles.cardTopRight}>
+                          {act.images.length > 0 && (
+                            <Pressable
+                              onPress={(e) => {
+                                e?.stopPropagation?.();
+                                openPhotoGallery(act, 0);
+                              }}
+                              style={styles.photoCountPill}
+                            >
+                              <Camera size={11} color={Theme.colors.white} />
+                              <Text style={styles.photoCountText}>
+                                {act.images.length} {isKn ? "ಚಿತ್ರಗಳು" : "Photos"}
+                              </Text>
+                            </Pressable>
+                          )}
+                          <View style={styles.ratingPill}>
+                            <Star size={11} color="#FBBF24" fill="#FBBF24" />
+                            <Text style={styles.ratingText}>
+                              {act.rating.toFixed(1)} ({act.reviewsCount})
+                            </Text>
+                          </View>
                         </View>
                       </View>
 
@@ -948,7 +976,7 @@ export default function ActivitiesScreen() {
 
       {/* QUICK DETAILS MODAL */}
       <Modal
-        visible={!!detailsActivity}
+        visible={!!detailsActivity && !galleryActivity}
         transparent
         animationType="fade"
         onRequestClose={() => setDetailsActivity(null)}
@@ -971,15 +999,66 @@ export default function ActivitiesScreen() {
                   </Pressable>
                 </View>
 
-                <Image
-                  source={{
-                    uri:
-                      detailsActivity.images[activePhotoIndex] ||
-                      detailsActivity.images[0],
-                  }}
-                  style={styles.modalHeroImg}
-                  resizeMode="cover"
-                />
+                <View style={styles.modalHeroWrap}>
+                  <Pressable
+                    onPress={() => openPhotoGallery(detailsActivity, activePhotoIndex)}
+                    style={{ width: "100%" }}
+                  >
+                    <Image
+                      source={{
+                        uri:
+                          detailsActivity.images[activePhotoIndex] ||
+                          detailsActivity.images[0],
+                      }}
+                      style={styles.modalHeroImg}
+                      resizeMode="cover"
+                    />
+                  </Pressable>
+
+                  {detailsActivity.images.length > 1 && (
+                    <>
+                      <Pressable
+                        onPress={() =>
+                          setActivePhotoIndex((prev) =>
+                            (prev - 1 + detailsActivity.images.length) %
+                            detailsActivity.images.length
+                          )
+                        }
+                        style={[styles.heroNavArrow, { left: 10 }]}
+                      >
+                        <ChevronLeft size={16} color={Theme.colors.white} />
+                      </Pressable>
+                      <Pressable
+                        onPress={() =>
+                          setActivePhotoIndex((prev) =>
+                            (prev + 1) % detailsActivity.images.length
+                          )
+                        }
+                        style={[styles.heroNavArrow, { right: 10 }]}
+                      >
+                        <ChevronRight size={16} color={Theme.colors.white} />
+                      </Pressable>
+                    </>
+                  )}
+
+                  <View style={styles.heroOverlayBar}>
+                    <View style={styles.heroCounterPill}>
+                      <Camera size={11} color={Theme.colors.white} />
+                      <Text style={styles.heroCounterText}>
+                        {activePhotoIndex + 1} / {detailsActivity.images.length}
+                      </Text>
+                    </View>
+                    <Pressable
+                      onPress={() => openPhotoGallery(detailsActivity, activePhotoIndex)}
+                      style={styles.heroCounterPill}
+                    >
+                      <Maximize2 size={11} color={Theme.colors.white} />
+                      <Text style={styles.heroCounterText}>
+                        {isKn ? "ಪೂರ್ಣ ಚಿತ್ರ" : "Full Photos"}
+                      </Text>
+                    </Pressable>
+                  </View>
+                </View>
 
                 {detailsActivity.images.length > 1 && (
                   <ScrollView
@@ -1777,6 +1856,34 @@ export default function ActivitiesScreen() {
         onSelectSingle={(dateIso) => setPreferredDate(dateIso)}
       />
 
+      <ActivityPhotoGalleryModal
+        visible={!!galleryActivity}
+        title={
+          galleryActivity
+            ? isKn
+              ? galleryActivity.titleKn
+              : galleryActivity.title
+            : ""
+        }
+        subtitle={
+          galleryActivity
+            ? isKn
+              ? galleryActivity.destinationNameKn
+              : galleryActivity.destinationName
+            : undefined
+        }
+        images={galleryActivity?.images || []}
+        initialIndex={galleryPhotoIndex}
+        ctaLabel={isKn ? "ಈಗಲೇ ಕಾಯ್ದಿರಿಸಿ" : "Reserve This Pursuit"}
+        onCtaPress={() => {
+          if (!galleryActivity) return;
+          const act = galleryActivity;
+          setGalleryActivity(null);
+          openBooking(act);
+        }}
+        onClose={() => setGalleryActivity(null)}
+      />
+
       {bookingActivity && (
         <CheckoutModal
           visible={checkoutOpen}
@@ -2255,7 +2362,28 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 999,
-    maxWidth: "68%",
+    maxWidth: "52%",
+  },
+  cardTopRight: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  photoCountPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: "rgba(10, 27, 20, 0.85)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.22)",
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  photoCountText: {
+    color: Theme.colors.white,
+    fontSize: 10.5,
+    fontWeight: "700",
   },
   badgeText: {
     color: Theme.colors.mintFresh,
@@ -3011,5 +3139,48 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     fontWeight: "700",
     color: Theme.colors.forestDeep,
+  },
+  modalHeroWrap: {
+    position: "relative",
+    width: "100%",
+    marginBottom: 10,
+  },
+  heroNavArrow: {
+    position: "absolute",
+    top: "50%",
+    marginTop: -17,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: "rgba(10, 27, 20, 0.72)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.22)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  heroOverlayBar: {
+    position: "absolute",
+    bottom: 18,
+    left: 10,
+    right: 10,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  heroCounterPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    backgroundColor: "rgba(10, 27, 20, 0.8)",
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.2)",
+  },
+  heroCounterText: {
+    color: Theme.colors.white,
+    fontSize: 11,
+    fontWeight: "700",
   },
 });
