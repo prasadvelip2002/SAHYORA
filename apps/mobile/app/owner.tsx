@@ -251,7 +251,7 @@ export default function ResortOwnerPortalScreen() {
         {/* Standalone Resort Owner Command Header */}
         <View style={styles.hero}>
           <View style={[containerStyle, styles.heroInner]}>
-            <View style={{ flex: 1 }}>
+            <View style={{ flexGrow: 1, flexShrink: 1, minWidth: 240, maxWidth: "100%" }}>
               <View style={styles.badge}>
                 <ShieldCheck size={13} color={Theme.colors.mintFresh} />
                 <Text style={styles.badgeText}>PRIVATE RESORT OWNER PORTAL</Text>
@@ -726,7 +726,14 @@ const styles = StyleSheet.create({
   badgeText: { fontSize: 10, fontWeight: "800", color: Theme.colors.mintFresh, letterSpacing: 0.6 },
   heroTitle: { fontSize: 22, fontWeight: "800", color: Theme.colors.white },
   heroSub: { fontSize: 12, color: Theme.colors.mutedSage, marginTop: 3 },
-  heroActions: { flexDirection: "row", flexWrap: "wrap", gap: 8, alignItems: "center" },
+  heroActions: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    alignItems: "center",
+    maxWidth: "100%",
+    flexShrink: 1,
+  },
   heroBtn: {
     flexDirection: "row",
     alignItems: "center",

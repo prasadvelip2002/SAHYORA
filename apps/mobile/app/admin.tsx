@@ -450,7 +450,7 @@ export default function SuperAdminScreen() {
         {/* Dedicated Standalone Super Admin Header (No Traveler UI Mixing) */}
         <View style={styles.hero}>
           <View style={[containerStyle, styles.heroInner]}>
-            <View style={{ flex: 1 }}>
+            <View style={{ flexGrow: 1, flexShrink: 1, minWidth: 240, maxWidth: "100%" }}>
               <View style={styles.badge}>
                 <ShieldCheck size={13} color={Theme.colors.mintFresh} />
                 <Text style={styles.badgeText}>KARAVALI GO · SUPER ADMIN PORTAL (PRIVATE)</Text>
@@ -1264,7 +1264,7 @@ export default function SuperAdminScreen() {
                 <>
                   <View style={[styles.itemCard, { gap: 10 }]}>
                     <View style={styles.toolbarRow}>
-                      <View style={{ flex: 1 }}>
+                      <View style={{ flex: 1, minWidth: 220 }}>
                         <Text style={styles.itemTitle}>Server Cache &amp; Disaster Recovery</Text>
                         <Text style={styles.itemSub}>
                           {cacheStats
@@ -1315,6 +1315,29 @@ export default function SuperAdminScreen() {
                           {exportingBackup ? "Exporting..." : "Download DB Backup"}
                         </Text>
                       </Pressable>
+                    </View>
+                    <View
+                      style={{
+                        backgroundColor: "#F2F7F4",
+                        borderRadius: 10,
+                        padding: 10,
+                        borderWidth: 1,
+                        borderColor: Theme.colors.sageBorder,
+                        gap: 3,
+                      }}
+                    >
+                      <Text style={[styles.itemSub, { fontWeight: "700", color: Theme.colors.forestDeep, marginTop: 0 }]}>
+                        Automated Disaster Recovery Policy
+                      </Text>
+                      <Text style={[styles.itemSub, { marginTop: 0 }]}>
+                        • Scheduled Daily Backup: Encrypted pg_dump (.dump.enc via AES-256-PBKDF2) in GitHub Actions
+                      </Text>
+                      <Text style={[styles.itemSub, { marginTop: 0 }]}>
+                        • Off-Provider Storage &amp; Retention: 30-day artifact retention + Neon PostgreSQL PITR
+                      </Text>
+                      <Text style={[styles.itemSub, { marginTop: 0 }]}>
+                        • Automated Restore Test: Every backup is decrypted &amp; restored via pg_restore in an isolated Postgres container
+                      </Text>
                     </View>
                   </View>
 
@@ -1462,7 +1485,14 @@ const styles = StyleSheet.create({
   badgeText: { fontSize: 10, fontWeight: "800", color: Theme.colors.mintFresh, letterSpacing: 0.6 },
   heroTitle: { fontSize: 22, fontWeight: "800", color: Theme.colors.white },
   heroSub: { fontSize: 12, color: Theme.colors.mutedSage, marginTop: 3 },
-  heroActions: { flexDirection: "row", flexWrap: "wrap", gap: 8, alignItems: "center" },
+  heroActions: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    alignItems: "center",
+    maxWidth: "100%",
+    flexShrink: 1,
+  },
   heroBtn: {
     flexDirection: "row",
     alignItems: "center",

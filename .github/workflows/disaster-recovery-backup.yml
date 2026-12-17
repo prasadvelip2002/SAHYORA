@@ -1,0 +1,173 @@
+name: Automated PostgreSQL Backup & Restore Verification
+
+on:
+  schedule:
+    # Daily at 20:00 UTC (01:30 AM IST)
+    - cron: "0 20 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup-and-encrypt:
+    name: Daily Encrypted pg_dump (30-Day Retention)
+    runs-on: ubuntu-latest
+    outputs:
+      artifact_name: ${{ steps.meta.outputs.artifact_name }}
+      dump_name: ${{ steps.meta.outputs.dump_name }}
+    steps:
+      - name: Validate required DR secrets
+        env:
+          NEON_BACKUP_DATABASE_URL: ${{ secrets.NEON_BACKUP_DATABASE_URL }}
+          BACKUP_ENCRYPTION_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
+        run: |
+          if [ -z "$NEON_BACKUP_DATABASE_URL" ]; then
+            echo "::error::Missing repository secret NEON_BACKUP_DATABASE_URL. Add your Neon connection string (?sslmode=verify-full) under Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+          if [ -z "$BACKUP_ENCRYPTION_PASSPHRASE" ]; then
+            echo "::error::Missing repository secret BACKUP_ENCRYPTION_PASSPHRASE. Add a strong passphrase under Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+
+      - name: Install PostgreSQL 17 client tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq curl gnupg lsb-release openssl
+          curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc | sudo gpg --dearmor -o /usr/share/keyrings/postgresql-keyring.gpg
+          echo "deb [signed-by=/usr/share/keyrings/postgresql-keyring.gpg] http://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-17
+
+      - name: Prepare backup metadata
+        id: meta
+        run: |
+          STAMP=$(date -u +"%Y%m%d-%H%M%S")
+          echo "dump_name=karavaligo-neondb-${STAMP}.dump" >> "$GITHUB_OUTPUT"
+          echo "artifact_name=karavaligo-dr-backup-${STAMP}" >> "$GITHUB_OUTPUT"
+
+      - name: Run pg_dump over SSL VerifyFull & encrypt with AES-256-PBKDF2
+        env:
+          NEON_BACKUP_DATABASE_URL: ${{ secrets.NEON_BACKUP_DATABASE_URL }}
+          BACKUP_ENCRYPTION_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
+          DUMP_NAME: ${{ steps.meta.outputs.dump_name }}
+        run: |
+          set -euo pipefail
+          mkdir -p dr_out
+          # Ensure verify-full if query params omit sslmode
+          DB_URI="$NEON_BACKUP_DATABASE_URL"
+          if [[ "$DB_URI" != *"sslmode="* ]]; then
+            if [[ "$DB_URI" == *"?"* ]]; then
+              DB_URI="${DB_URI}&sslmode=verify-full"
+            else
+              DB_URI="${DB_URI}?sslmode=verify-full"
+            fi
+          fi
+
+          pg_dump "$DB_URI" \
+            --format=custom \
+            --compress=9 \
+            --no-owner \
+            --no-privileges \
+            --file="dr_out/${DUMP_NAME}"
+
+          test -s "dr_out/${DUMP_NAME}"
+          sha256sum "dr_out/${DUMP_NAME}" > "dr_out/${DUMP_NAME}.sha256"
+
+          openssl enc -aes-256-cbc -pbkdf2 -iter 100000 -salt \
+            -in "dr_out/${DUMP_NAME}" \
+            -out "dr_out/${DUMP_NAME}.enc" \
+            -pass env:BACKUP_ENCRYPTION_PASSPHRASE
+
+          # Remove plaintext dump before artifact upload
+          shred -u "dr_out/${DUMP_NAME}" || rm -f "dr_out/${DUMP_NAME}"
+          ls -lh dr_out
+
+      - name: Upload encrypted backup artifact (30-day retention)
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.meta.outputs.artifact_name }}
+          path: |
+            dr_out/${{ steps.meta.outputs.dump_name }}.enc
+            dr_out/${{ steps.meta.outputs.dump_name }}.sha256
+          retention-days: 30
+          if-no-files-found: error
+
+  verify-restore:
+    name: Test Restore into Isolated PostgreSQL 17
+    needs: backup-and-encrypt
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: dr_verifier
+          POSTGRES_PASSWORD: dr_ephemeral_test_password
+          POSTGRES_DB: dr_restore_verify
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Install PostgreSQL 17 client tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq curl gnupg lsb-release openssl
+          curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc | sudo gpg --dearmor -o /usr/share/keyrings/postgresql-keyring.gpg
+          echo "deb [signed-by=/usr/share/keyrings/postgresql-keyring.gpg] http://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-17
+
+      - name: Download encrypted backup artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.backup-and-encrypt.outputs.artifact_name }}
+          path: dr_restore
+
+      - name: Decrypt, verify SHA-256 checksum, restore & verify table counts
+        env:
+          BACKUP_ENCRYPTION_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
+          DUMP_NAME: ${{ needs.backup-and-encrypt.outputs.dump_name }}
+          PGPASSWORD: dr_ephemeral_test_password
+        run: |
+          set -euo pipefail
+          cd dr_restore
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 100000 \
+            -in "${DUMP_NAME}.enc" \
+            -out "${DUMP_NAME}" \
+            -pass env:BACKUP_ENCRYPTION_PASSPHRASE
+
+          sha256sum -c "${DUMP_NAME}.sha256"
+
+          pg_restore \
+            --host=127.0.0.1 \
+            --port=5432 \
+            --username=dr_verifier \
+            --dbname=dr_restore_verify \
+            --no-owner \
+            --no-privileges \
+            --exit-on-error \
+            "${DUMP_NAME}"
+
+          psql -h 127.0.0.1 -U dr_verifier -d dr_restore_verify -v ON_ERROR_STOP=1 -c "
+            SELECT
+              (SELECT COUNT(*) FROM \"Users\") AS users_count,
+              (SELECT COUNT(*) FROM \"Destinations\") AS destinations_count,
+              (SELECT COUNT(*) FROM \"Properties\") AS properties_count,
+              (SELECT COUNT(*) FROM \"Bookings\") AS bookings_count,
+              (SELECT COUNT(*) FROM \"Payments\") AS payments_count,
+              (SELECT COUNT(*) FROM \"UploadedMedia\") AS media_count,
+              (SELECT COUNT(*) FROM \"AuditLogs\") AS audit_logs_count;
+          "
+
+          PROPS=$(psql -h 127.0.0.1 -U dr_verifier -d dr_restore_verify -tAc 'SELECT COUNT(*) FROM "Properties";')
+          USERS=$(psql -h 127.0.0.1 -U dr_verifier -d dr_restore_verify -tAc 'SELECT COUNT(*) FROM "Users";')
+          if [ "$PROPS" -lt 1 ] || [ "$USERS" -lt 1 ]; then
+            echo "::error::Restore verification failed: core tables are empty (Users=$USERS, Properties=$PROPS)."
+            exit 1
+          fi
+          echo "Restore verification passed cleanly (Users=$USERS, Properties=$PROPS)."
