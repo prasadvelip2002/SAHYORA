@@ -680,7 +680,7 @@ export default function StayDetailScreen() {
               {property.activities.map((act) => {
                 const qty = selectedActivities[act.id] || 0;
                 const isSelected = qty > 0;
-                const actImages = getActivityImagesForTitle(act.title, (act as any).imageUrl);
+                const actImages = getActivityImagesForTitle(act.title, act.imageUrls);
                 return (
                   <View
                     key={act.id}

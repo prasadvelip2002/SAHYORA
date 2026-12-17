@@ -744,9 +744,21 @@ export const ACTIVITIES_DATA: ActivityItem[] = [
 ];
 
 /**
- * Matches a resort-hosted or standalone activity title to curated gallery images.
+ * Matches a resort-hosted or standalone activity title to curated gallery images, preferring owner-uploaded images when present.
  */
-export function getActivityImagesForTitle(title: string, explicitUrl?: string | null): string[] {
+export function getActivityImagesForTitle(
+  title: string,
+  explicitUrls?: string | string[] | null
+): string[] {
+  const provided = Array.isArray(explicitUrls)
+    ? explicitUrls.filter((u) => typeof u === "string" && u.trim().length > 0)
+    : typeof explicitUrls === "string" && explicitUrls.trim().length > 0
+      ? [explicitUrls.trim()]
+      : [];
+  if (provided.length > 0) {
+    return Array.from(new Set(provided));
+  }
+
   const lower = (title || "").toLowerCase();
   const exact = ACTIVITIES_DATA.find((a) => a.title.toLowerCase() === lower);
   const keywordMatch =
@@ -768,12 +780,10 @@ export function getActivityImagesForTitle(title: string, explicitUrl?: string | 
       return false;
     });
 
-  const base = keywordMatch?.images || [
-    "https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=800&q=80",
-    "https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=800&q=80",
-  ];
-  if (explicitUrl && !base.includes(explicitUrl)) {
-    return [explicitUrl, ...base];
-  }
-  return base;
+  return (
+    keywordMatch?.images || [
+      "https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=800&q=80",
+      "https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=800&q=80",
+    ]
+  );
 }

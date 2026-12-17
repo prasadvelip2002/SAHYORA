@@ -52,7 +52,8 @@ public record PropertyActivityDto(
     string? Description,
     string Duration,
     decimal PricePerPerson,
-    bool IsActive
+    bool IsActive,
+    List<string>? ImageUrls = null
 );
 
 public record UpsertPropertyActivityRequest(
@@ -60,7 +61,8 @@ public record UpsertPropertyActivityRequest(
     string? Description = null,
     string? Duration = "2 Hours",
     decimal PricePerPerson = 500m,
-    bool IsActive = true
+    bool IsActive = true,
+    List<string>? ImageUrls = null
 );
 
 public record PropertyDetailDto(

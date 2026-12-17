@@ -13,6 +13,7 @@ import {
   View,
 } from "react-native";
 import {
+  Camera,
   ChevronLeft,
   ChevronRight,
   Plus,
@@ -85,12 +86,22 @@ export function ResortEditorModal({
   const [photos, setPhotos] = useState<string[]>([]);
   const [manualPhotoUrl, setManualPhotoUrl] = useState("");
   const [activities, setActivities] = useState<
-    { title: string; duration: string; pricePerPerson: number; description?: string; isActive: boolean }[]
+    {
+      title: string;
+      duration: string;
+      pricePerPerson: number;
+      description?: string;
+      isActive: boolean;
+      imageUrls: string[];
+    }[]
   >([]);
   const [newActTitle, setNewActTitle] = useState("");
   const [newActDuration, setNewActDuration] = useState("2 Hours");
   const [newActPrice, setNewActPrice] = useState("650");
   const [newActDesc, setNewActDesc] = useState("");
+  const [newActPhotos, setNewActPhotos] = useState<string[]>([]);
+  const [newActPhotoUrl, setNewActPhotoUrl] = useState("");
+  const [uploadingActPhoto, setUploadingActPhoto] = useState(false);
 
   // Inline Add Destination Hub state (Super Admin)
   const [showNewDestBox, setShowNewDestBox] = useState(false);
@@ -127,6 +138,8 @@ export function ResortEditorModal({
     setNewActDuration("2 Hours");
     setNewActPrice("650");
     setNewActDesc("");
+    setNewActPhotos([]);
+    setNewActPhotoUrl("");
     setShowNewDestBox(false);
     setNewDestName("");
     setNewDestDistrict("Uttara Kannada");
@@ -170,6 +183,9 @@ export function ResortEditorModal({
               pricePerPerson: Number(a.pricePerPerson || 0),
               description: a.description ? String(a.description) : "",
               isActive: a.isActive !== false,
+              imageUrls: Array.isArray(a.imageUrls)
+                ? a.imageUrls.filter((u: any) => typeof u === "string" && u.trim().length > 0)
+                : [],
             }))
           );
         }
@@ -210,11 +226,14 @@ export function ResortEditorModal({
     }
   };
 
-  const handlePickWebFiles = () => {
+  const pickAndUploadImages = (
+    onUploaded: (urls: string[]) => void,
+    setBusy: (loading: boolean) => void
+  ) => {
     if (Platform.OS !== "web" || typeof document === "undefined") {
       showAlert(
         "Photo URL",
-        "Paste direct resort photo URLs below on native mobile, or upload multiple photos from the web portal."
+        "Paste direct photo URLs below on native mobile, or upload multiple photos from the web portal."
       );
       return;
     }
@@ -225,7 +244,7 @@ export function ResortEditorModal({
     input.onchange = async () => {
       if (!input.files || input.files.length === 0) return;
       const fileList = Array.from(input.files);
-      setUploading(true);
+      setBusy(true);
       const uploadedUrls: string[] = [];
       const errors: string[] = [];
 
@@ -239,46 +258,88 @@ export function ResortEditorModal({
       }
 
       if (uploadedUrls.length > 0) {
-        setPhotos((prev) => {
-          const next = [...prev];
-          for (const url of uploadedUrls) {
-            if (!next.includes(url)) next.push(url);
-          }
-          return next;
-        });
+        onUploaded(uploadedUrls);
       }
-      setUploading(false);
+      setBusy(false);
 
       if (errors.length > 0) {
-        showAlert(
-          uploadedUrls.length > 0 ? "Partial Upload" : "Upload Failed",
-          errors[0]
-        );
+        showAlert(uploadedUrls.length > 0 ? "Partial Upload" : "Upload Failed", errors[0]);
       }
     };
     input.click();
   };
 
-  const handleAddManualUrl = () => {
-    const entries = manualPhotoUrl
+  const appendUniqueUrls = (rawText: string, setter: React.Dispatch<React.SetStateAction<string[]>>, clearInput: () => void) => {
+    const entries = rawText
       .split(/[\n,]+/)
       .map((s) => s.trim())
       .filter(Boolean);
     if (entries.length === 0) return;
 
-    const validUrls = entries.filter((u) => /^https?:\/\//i.test(u));
+    const validUrls = entries.filter((u) => /^https?:\/\//i.test(u) || u.startsWith("/"));
     if (validUrls.length === 0) {
       showAlert("Invalid URL", "Please enter valid http:// or https:// image URLs (comma or newline separated for multiple).");
       return;
     }
-    setPhotos((prev) => {
+    setter((prev) => {
       const next = [...prev];
       for (const u of validUrls) {
         if (!next.includes(u)) next.push(u);
       }
       return next;
     });
-    setManualPhotoUrl("");
+    clearInput();
+  };
+
+  const handlePickWebFiles = () =>
+    pickAndUploadImages((urls) => {
+      setPhotos((prev) => {
+        const next = [...prev];
+        urls.forEach((u) => {
+          if (!next.includes(u)) next.push(u);
+        });
+        return next;
+      });
+    }, setUploading);
+
+  const handlePickActivityFiles = () =>
+    pickAndUploadImages((urls) => {
+      setNewActPhotos((prev) => {
+        const next = [...prev];
+        urls.forEach((u) => {
+          if (!next.includes(u)) next.push(u);
+        });
+        return next;
+      });
+    }, setUploadingActPhoto);
+
+  const handleAddManualUrl = () =>
+    appendUniqueUrls(manualPhotoUrl, setPhotos, () => setManualPhotoUrl(""));
+
+  const handleAddActivityManualUrl = () =>
+    appendUniqueUrls(newActPhotoUrl, setNewActPhotos, () => setNewActPhotoUrl(""));
+
+  const handleAppendDraftActivity = () => {
+    if (!newActTitle.trim()) {
+      showAlert("Activity Name Required", "Enter an activity name (e.g. River Kayaking).");
+      return;
+    }
+    const p = Math.max(0, Number(newActPrice) || 0);
+    setActivities((prev) => [
+      ...prev,
+      {
+        title: newActTitle.trim(),
+        duration: newActDuration.trim() || "2 Hours",
+        pricePerPerson: p,
+        description: newActDesc.trim() || undefined,
+        isActive: true,
+        imageUrls: [...newActPhotos],
+      },
+    ]);
+    setNewActTitle("");
+    setNewActDesc("");
+    setNewActPhotos([]);
+    setNewActPhotoUrl("");
   };
 
   const handleSave = async (publishNow: boolean) => {
@@ -295,6 +356,19 @@ export function ResortEditorModal({
       const parsedLat = Number(latitude) || 0;
       const parsedLng = Number(longitude) || 0;
       const rate = Math.max(500, Number(nightlyRate) || 3500);
+      const finalActivities = newActTitle.trim()
+        ? [
+            ...activities,
+            {
+              title: newActTitle.trim(),
+              duration: newActDuration.trim() || "2 Hours",
+              pricePerPerson: Math.max(0, Number(newActPrice) || 0),
+              description: newActDesc.trim() || undefined,
+              isActive: true,
+              imageUrls: [...newActPhotos],
+            },
+          ]
+        : activities;
 
       if (mode === "admin") {
         const payload = {
@@ -315,7 +389,7 @@ export function ResortEditorModal({
           contactPhone: contactPhone.trim() || undefined,
           unitName: unitName.trim() || "Deluxe Sanctuary Cottage",
           nightlyRate: rate,
-          activities,
+          activities: finalActivities,
         };
         if (propertyId) {
           await updateAdminProperty(propertyId, payload);
@@ -343,7 +417,7 @@ export function ResortEditorModal({
           publishImmediately: publishNow,
           unitName: unitName.trim() || "Deluxe Sanctuary Cottage",
           nightlyRate: rate,
-          activities,
+          activities: finalActivities,
         };
         if (propertyId) {
           await updateOwnerProperty(propertyId, payload);
@@ -702,14 +776,14 @@ export function ResortEditorModal({
                   </View>
                 )}
 
-                <View style={styles.twoCol}>
+                <View style={styles.urlRow}>
                   <TextInput
                     value={manualPhotoUrl}
                     onChangeText={setManualPhotoUrl}
-                    placeholder="Or paste photo URLs (comma-separated for multiple)"
+                    placeholder="Or paste photo URLs (comma-separated)"
                     autoCapitalize="none"
                     placeholderTextColor={Theme.colors.slateMuted}
-                    style={[styles.input, { flex: 1 }]}
+                    style={[styles.input, styles.flexInput]}
                   />
                   <Pressable onPress={handleAddManualUrl} style={styles.addUrlBtn}>
                     <Text style={styles.addUrlText}>Add URLs</Text>
@@ -721,31 +795,45 @@ export function ResortEditorModal({
               <View style={styles.importBox}>
                 <Text style={styles.importTitle}>Resort Activities Offered ({activities.length})</Text>
                 <Text style={styles.sheetSub}>
-                  Guests booking this resort can add these activities directly during checkout.
+                  Add your resort activities with rates and photos so guests see them while booking.
                 </Text>
 
                 {activities.map((act, idx) => (
-                  <View
-                    key={`${act.title}-${idx}`}
-                    style={{
-                      flexDirection: "row",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      gap: 8,
-                      backgroundColor: Theme.colors.white,
-                      borderRadius: Theme.radius.sm,
-                      borderWidth: 1,
-                      borderColor: Theme.colors.sageBorder,
-                      padding: 10,
-                    }}
-                  >
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.label}>{act.title}</Text>
-                      <Text style={styles.sheetSub}>
+                  <View key={`${act.title}-${idx}`} style={styles.actSavedCard}>
+                    {act.imageUrls.length > 0 ? (
+                      <View style={styles.actSavedThumbWrap}>
+                        <Image
+                          source={{ uri: act.imageUrls[0] }}
+                          style={styles.actSavedThumbImg}
+                          resizeMode="cover"
+                        />
+                        {act.imageUrls.length > 1 && (
+                          <View style={styles.actSavedCountBadge}>
+                            <Text style={styles.actSavedCountText}>+{act.imageUrls.length - 1}</Text>
+                          </View>
+                        )}
+                      </View>
+                    ) : (
+                      <View style={styles.actSavedThumbFallback}>
+                        <Camera size={16} color={Theme.colors.forestDeep} />
+                      </View>
+                    )}
+
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text style={styles.label} numberOfLines={1}>
+                        {act.title}
+                      </Text>
+                      <Text style={styles.sheetSub} numberOfLines={2}>
                         ₹{act.pricePerPerson}/person · {act.duration}
                         {act.description ? ` · ${act.description}` : ""}
                       </Text>
+                      <Text style={styles.actPhotoMeta}>
+                        {act.imageUrls.length > 0
+                          ? `${act.imageUrls.length} activity photo(s) attached`
+                          : "Default preview photo"}
+                      </Text>
                     </View>
+
                     <Pressable
                       onPress={() => setActivities((prev) => prev.filter((_, i) => i !== idx))}
                       style={[styles.miniBtn, { backgroundColor: Theme.colors.dangerBg }]}
@@ -755,62 +843,109 @@ export function ResortEditorModal({
                   </View>
                 ))}
 
-                <View style={styles.twoCol}>
+                <View style={styles.actComposerBox}>
+                  <Text style={styles.label}>New Activity Name *</Text>
                   <TextInput
                     value={newActTitle}
                     onChangeText={setNewActTitle}
-                    placeholder="Activity (e.g. River Kayaking)"
+                    placeholder="Activity (e.g. River Kayaking, Night Safari)"
                     placeholderTextColor={Theme.colors.slateMuted}
-                    style={[styles.input, { flex: 1.5 }]}
+                    style={styles.input}
                   />
-                  <TextInput
-                    value={newActPrice}
-                    onChangeText={setNewActPrice}
-                    keyboardType="numeric"
-                    placeholder="₹ / person"
-                    placeholderTextColor={Theme.colors.slateMuted}
-                    style={[styles.input, { flex: 0.7 }]}
-                  />
-                </View>
-                <View style={styles.twoCol}>
-                  <TextInput
-                    value={newActDuration}
-                    onChangeText={setNewActDuration}
-                    placeholder="Duration (e.g. 2 Hours)"
-                    placeholderTextColor={Theme.colors.slateMuted}
-                    style={[styles.input, { flex: 1 }]}
-                  />
+
+                  <View style={styles.twoCol}>
+                    <View style={styles.halfCol}>
+                      <Text style={styles.label}>Rate (₹ / guest)</Text>
+                      <TextInput
+                        value={newActPrice}
+                        onChangeText={setNewActPrice}
+                        keyboardType="numeric"
+                        placeholder="650"
+                        placeholderTextColor={Theme.colors.slateMuted}
+                        style={styles.input}
+                      />
+                    </View>
+                    <View style={styles.halfCol}>
+                      <Text style={styles.label}>Duration</Text>
+                      <TextInput
+                        value={newActDuration}
+                        onChangeText={setNewActDuration}
+                        placeholder="2 Hours"
+                        placeholderTextColor={Theme.colors.slateMuted}
+                        style={styles.input}
+                      />
+                    </View>
+                  </View>
+
+                  <Text style={styles.label}>Short Note (optional)</Text>
                   <TextInput
                     value={newActDesc}
                     onChangeText={setNewActDesc}
-                    placeholder="Short note (optional)"
+                    placeholder="Highlights, safety gear included, timing..."
                     placeholderTextColor={Theme.colors.slateMuted}
-                    style={[styles.input, { flex: 1.3 }]}
+                    style={styles.input}
                   />
-                  <Pressable
-                    onPress={() => {
-                      if (!newActTitle.trim()) {
-                        showAlert("Activity Name Required", "Enter an activity name.");
-                        return;
-                      }
-                      const p = Math.max(0, Number(newActPrice) || 0);
-                      setActivities((prev) => [
-                        ...prev,
-                        {
-                          title: newActTitle.trim(),
-                          duration: newActDuration.trim() || "2 Hours",
-                          pricePerPerson: p,
-                          description: newActDesc.trim() || undefined,
-                          isActive: true,
-                        },
-                      ]);
-                      setNewActTitle("");
-                      setNewActDesc("");
-                    }}
-                    style={styles.inlineAddBtn}
-                  >
-                    <Plus size={12} color={Theme.colors.forestDeep} />
-                    <Text style={styles.inlineAddText}>Add Activity</Text>
+
+                  <View style={styles.actPhotoSection}>
+                    <View style={styles.photoTop}>
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <Text style={styles.label}>Activity Photos ({newActPhotos.length})</Text>
+                        <Text style={styles.sheetSub}>
+                          Upload one or more pictures for this activity.
+                        </Text>
+                      </View>
+                      <Pressable
+                        onPress={handlePickActivityFiles}
+                        disabled={uploadingActPhoto}
+                        style={styles.importBtn}
+                      >
+                        {uploadingActPhoto ? (
+                          <ActivityIndicator size="small" color={Theme.colors.white} />
+                        ) : (
+                          <Upload size={13} color={Theme.colors.white} />
+                        )}
+                        <Text style={styles.importBtnText}>
+                          {uploadingActPhoto ? "Uploading..." : "Upload Photos"}
+                        </Text>
+                      </Pressable>
+                    </View>
+
+                    {newActPhotos.length > 0 && (
+                      <View style={styles.actThumbGrid}>
+                        {newActPhotos.map((url, idx) => (
+                          <View key={`${url}-${idx}`} style={styles.actThumbTile}>
+                            <Image source={{ uri: url }} style={styles.actThumbImg} resizeMode="cover" />
+                            <Pressable
+                              onPress={() =>
+                                setNewActPhotos((prev) => prev.filter((_, i) => i !== idx))
+                              }
+                              style={styles.actThumbRemove}
+                            >
+                              <X size={11} color={Theme.colors.white} />
+                            </Pressable>
+                          </View>
+                        ))}
+                      </View>
+                    )}
+
+                    <View style={styles.urlRow}>
+                      <TextInput
+                        value={newActPhotoUrl}
+                        onChangeText={setNewActPhotoUrl}
+                        placeholder="Or paste activity photo URLs"
+                        autoCapitalize="none"
+                        placeholderTextColor={Theme.colors.slateMuted}
+                        style={[styles.input, styles.flexInput]}
+                      />
+                      <Pressable onPress={handleAddActivityManualUrl} style={styles.addUrlBtn}>
+                        <Text style={styles.addUrlText}>Add URL</Text>
+                      </Pressable>
+                    </View>
+                  </View>
+
+                  <Pressable onPress={handleAppendDraftActivity} style={styles.addActFullBtn}>
+                    <Plus size={14} color={Theme.colors.forestDeep} />
+                    <Text style={styles.addActFullBtnText}>Add Activity to Resort</Text>
                   </Pressable>
                 </View>
               </View>
@@ -924,8 +1059,12 @@ const styles = StyleSheet.create({
     paddingVertical: 9,
     fontSize: 13,
     color: Theme.colors.charcoal,
+    minWidth: 0,
   },
   twoCol: { flexDirection: "row", gap: 10, alignItems: "center" },
+  halfCol: { flex: 1, minWidth: 0, gap: 4 },
+  urlRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, alignItems: "center" },
+  flexInput: { flex: 1, minWidth: 150 },
   chipRow: { gap: 8, paddingVertical: 2 },
   chip: {
     paddingHorizontal: 12,
@@ -1008,4 +1147,93 @@ const styles = StyleSheet.create({
     borderRadius: Theme.radius.full,
   },
   publishBtnText: { fontSize: 12.5, fontWeight: "800", color: Theme.colors.white },
+  actSavedCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    backgroundColor: Theme.colors.white,
+    borderRadius: Theme.radius.sm,
+    borderWidth: 1,
+    borderColor: Theme.colors.sageBorder,
+    padding: 9,
+  },
+  actSavedThumbWrap: {
+    width: 50,
+    height: 50,
+    borderRadius: 8,
+    overflow: "hidden",
+    backgroundColor: Theme.colors.mutedSage,
+    position: "relative",
+    flexShrink: 0,
+  },
+  actSavedThumbImg: { width: "100%", height: "100%" },
+  actSavedCountBadge: {
+    position: "absolute",
+    right: 3,
+    bottom: 3,
+    backgroundColor: "rgba(10,27,20,0.82)",
+    paddingHorizontal: 4,
+    paddingVertical: 1,
+    borderRadius: 999,
+  },
+  actSavedCountText: { fontSize: 9, fontWeight: "800", color: Theme.colors.white },
+  actSavedThumbFallback: {
+    width: 50,
+    height: 50,
+    borderRadius: 8,
+    backgroundColor: Theme.colors.mutedSage,
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
+  },
+  actPhotoMeta: { fontSize: 10.5, fontWeight: "700", color: Theme.colors.forestEvergreen, marginTop: 2 },
+  actComposerBox: {
+    backgroundColor: Theme.colors.white,
+    borderRadius: Theme.radius.sm,
+    borderWidth: 1,
+    borderColor: Theme.colors.sageBorder,
+    padding: 10,
+    gap: 8,
+  },
+  actPhotoSection: {
+    backgroundColor: Theme.colors.warmIvory,
+    borderRadius: Theme.radius.sm,
+    borderWidth: 1,
+    borderColor: Theme.colors.sageBorder,
+    padding: 9,
+    gap: 8,
+  },
+  actThumbGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  actThumbTile: {
+    width: 64,
+    height: 64,
+    borderRadius: 8,
+    overflow: "hidden",
+    position: "relative",
+    borderWidth: 1,
+    borderColor: Theme.colors.sageBorder,
+  },
+  actThumbImg: { width: "100%", height: "100%" },
+  actThumbRemove: {
+    position: "absolute",
+    top: 3,
+    right: 3,
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: "rgba(180,35,24,0.88)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  addActFullBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    backgroundColor: Theme.colors.mintFresh,
+    borderRadius: Theme.radius.sm,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+  },
+  addActFullBtnText: { fontSize: 12.5, fontWeight: "800", color: Theme.colors.forestDeep },
 });

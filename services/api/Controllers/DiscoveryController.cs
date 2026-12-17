@@ -295,14 +295,7 @@ public class DiscoveryController : ControllerBase
             var activityDtos = property.Activities
                 .Where(a => a.IsActive)
                 .OrderBy(a => a.DisplayOrder)
-                .Select(a => new PropertyActivityDto(
-                    a.Id,
-                    a.Title,
-                    a.Description,
-                    a.Duration,
-                    a.PricePerPerson,
-                    a.IsActive
-                ))
+                .Select(a => a.ToDto())
                 .ToList();
 
             return new PropertyDetailDto(

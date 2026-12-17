@@ -192,7 +192,7 @@ public class OwnerController : ControllerBase
         var firstUnit = p.Units.FirstOrDefault(u => u.IsActive) ?? p.Units.FirstOrDefault();
         var activities = p.Activities
             .OrderBy(a => a.DisplayOrder)
-            .Select(a => new PropertyActivityDto(a.Id, a.Title, a.Description, a.Duration, a.PricePerPerson, a.IsActive))
+            .Select(a => a.ToDto())
             .ToList();
 
         return Ok(new
@@ -398,18 +398,7 @@ public class OwnerController : ControllerBase
             int order = 1;
             foreach (var act in req.Activities.Where(a => !string.IsNullOrWhiteSpace(a.Title)))
             {
-                property.Activities.Add(new PropertyActivity
-                {
-                    Id = Guid.NewGuid(),
-                    PropertyId = property.Id,
-                    Title = act.Title.Trim(),
-                    Description = string.IsNullOrWhiteSpace(act.Description) ? null : act.Description.Trim(),
-                    Duration = string.IsNullOrWhiteSpace(act.Duration) ? "2 Hours" : act.Duration.Trim(),
-                    PricePerPerson = act.PricePerPerson >= 0 ? act.PricePerPerson : 0m,
-                    IsActive = act.IsActive,
-                    DisplayOrder = order++,
-                    CreatedAtUtc = DateTime.UtcNow
-                });
+                property.Activities.Add(PropertyActivity.FromRequest(property.Id, act, order++));
             }
         }
 
@@ -499,18 +488,7 @@ public class OwnerController : ControllerBase
             int order = 1;
             foreach (var act in req.Activities.Where(a => !string.IsNullOrWhiteSpace(a.Title)))
             {
-                await _db.PropertyActivities.AddAsync(new PropertyActivity
-                {
-                    Id = Guid.NewGuid(),
-                    PropertyId = property.Id,
-                    Title = act.Title.Trim(),
-                    Description = string.IsNullOrWhiteSpace(act.Description) ? null : act.Description.Trim(),
-                    Duration = string.IsNullOrWhiteSpace(act.Duration) ? "2 Hours" : act.Duration.Trim(),
-                    PricePerPerson = act.PricePerPerson >= 0 ? act.PricePerPerson : 0m,
-                    IsActive = act.IsActive,
-                    DisplayOrder = order++,
-                    CreatedAtUtc = DateTime.UtcNow
-                });
+                await _db.PropertyActivities.AddAsync(PropertyActivity.FromRequest(property.Id, act, order++));
             }
         }
 

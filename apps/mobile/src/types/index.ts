@@ -100,6 +100,7 @@ export interface PropertyActivity {
   duration: string;
   pricePerPerson: number;
   isActive: boolean;
+  imageUrls?: string[];
 }
 
 export interface BookedActivityItem {

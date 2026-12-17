@@ -1,5 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json;
+using Aavora.Api.DTOs;
 
 namespace Aavora.Api.Domain;
 
@@ -59,9 +62,59 @@ public class PropertyActivity
     public string? Description { get; set; }
     public string Duration { get; set; } = "2 Hours";
     public decimal PricePerPerson { get; set; }
+    public string ImageUrlsJson { get; set; } = "[]";
     public bool IsActive { get; set; } = true;
     public int DisplayOrder { get; set; } = 0;
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
+
+    public List<string> ParseImageUrls()
+    {
+        if (string.IsNullOrWhiteSpace(ImageUrlsJson)) return new List<string>();
+        try
+        {
+            return (JsonSerializer.Deserialize<List<string>>(ImageUrlsJson) ?? new List<string>())
+                .Where(u => !string.IsNullOrWhiteSpace(u))
+                .Select(u => u.Trim())
+                .Distinct()
+                .ToList();
+        }
+        catch
+        {
+            return new List<string>();
+        }
+    }
+
+    public PropertyActivityDto ToDto() => new(
+        Id,
+        Title,
+        Description,
+        Duration,
+        PricePerPerson,
+        IsActive,
+        ParseImageUrls()
+    );
+
+    public static PropertyActivity FromRequest(Guid propertyId, UpsertPropertyActivityRequest act, int displayOrder)
+    {
+        var cleanUrls = (act.ImageUrls ?? new List<string>())
+            .Where(u => !string.IsNullOrWhiteSpace(u))
+            .Select(u => u.Trim())
+            .Distinct()
+            .ToList();
+        return new PropertyActivity
+        {
+            Id = Guid.NewGuid(),
+            PropertyId = propertyId,
+            Title = act.Title.Trim(),
+            Description = string.IsNullOrWhiteSpace(act.Description) ? null : act.Description.Trim(),
+            Duration = string.IsNullOrWhiteSpace(act.Duration) ? "2 Hours" : act.Duration.Trim(),
+            PricePerPerson = act.PricePerPerson >= 0 ? act.PricePerPerson : 0m,
+            ImageUrlsJson = JsonSerializer.Serialize(cleanUrls),
+            IsActive = act.IsActive,
+            DisplayOrder = displayOrder,
+            CreatedAtUtc = DateTime.UtcNow
+        };
+    }
 }
 
 public class PropertyImage

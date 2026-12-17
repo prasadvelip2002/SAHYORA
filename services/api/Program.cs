@@ -380,6 +380,7 @@ public partial class Program
                 ""DisplayOrder"" integer NOT NULL DEFAULT 0,
                 ""CreatedAtUtc"" timestamp with time zone NOT NULL DEFAULT now()
             );",
+            @"ALTER TABLE ""PropertyActivities"" ADD COLUMN IF NOT EXISTS ""ImageUrlsJson"" text NOT NULL DEFAULT '[]';",
             @"CREATE INDEX IF NOT EXISTS ""IX_PropertyActivities_PropertyId"" ON ""PropertyActivities"" (""PropertyId"");",
             @"CREATE TABLE IF NOT EXISTS ""BookingActivities"" (
                 ""Id"" uuid PRIMARY KEY,
