@@ -1,4 +1,5 @@
 import { PropertySummary, PropertyDetail, Destination, Category } from "../types";
+import { ACTIVITIES_DATA } from "./activitiesData";
 
 export const FALLBACK_DESTINATIONS: Destination[] = [
   {
@@ -426,6 +427,20 @@ export function getFallbackPropertyDetail(slug: string): PropertyDetail | null {
   const summary = FALLBACK_SANCTUARIES.find((p) => p.slug === slug) || FALLBACK_SANCTUARIES[0];
   if (!summary) return null;
 
+  const targetHub = (summary.destinationSlug || "").toLowerCase();
+  const hubActs = ACTIVITIES_DATA.filter((a) => a.destination === targetHub);
+  const fallbackActivities = (hubActs.length > 0 ? hubActs : ACTIVITIES_DATA)
+    .slice(0, 3)
+    .map((a) => ({
+      id: a.id,
+      title: a.title,
+      description: a.description,
+      duration: a.duration,
+      pricePerPerson: a.pricePerPerson,
+      isActive: true,
+      imageUrls: a.images,
+    }));
+
   return {
     ...summary,
     organizationId: "org-1",
@@ -483,5 +498,6 @@ export function getFallbackPropertyDetail(slug: string): PropertyDetail | null {
         createdAtUtc: "2026-10-12T14:30:00Z",
       },
     ],
+    activities: fallbackActivities,
   };
 }
