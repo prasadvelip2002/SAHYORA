@@ -15,9 +15,11 @@ import { Stack, useRouter } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import { StatusBar } from "expo-status-bar";
 import {
+  ArrowLeft,
   ArrowRight,
   ArrowUpDown,
   Baby,
+  Building2,
   Calendar,
   Check,
   CheckCircle2,
@@ -97,14 +99,44 @@ export default function ActivitiesScreen() {
   const [bookingRef, setBookingRef] = useState<string | null>(null);
   const [allResorts, setAllResorts] = useState<PropertySummary[]>([]);
   const [selectedResortId, setSelectedResortId] = useState<string>("");
+  const [resortPickerOpen, setResortPickerOpen] = useState(false);
+  const [resortSearchQuery, setResortSearchQuery] = useState("");
+  const [resortRegionFilter, setResortRegionFilter] = useState<RegionFilter>("all");
+  const [resortVisibleLimit, setResortVisibleLimit] = useState(24);
   const [pendingBooking, setPendingBooking] = useState<Booking | null>(null);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
 
   useEffect(() => {
-    searchProperties({ pageSize: 100 })
-      .then((res) => setAllResorts(res.items || []))
-      .catch(() => {});
+    let active = true;
+    const loadAllResorts = async () => {
+      try {
+        const first = await searchProperties({ page: 1, pageSize: 100 });
+        const combined = [...(first.items || [])];
+        const totalPages = Math.min(first.totalPages || 1, 10);
+        if (totalPages > 1) {
+          const rest = await Promise.all(
+            Array.from({ length: totalPages - 1 }, (_, i) =>
+              searchProperties({ page: i + 2, pageSize: 100 })
+            )
+          );
+          rest.forEach((r) => {
+            if (r?.items?.length) combined.push(...r.items);
+          });
+        }
+        const seen = new Set<string>();
+        const unique = combined.filter((p) => {
+          if (!p?.id || seen.has(p.id)) return false;
+          seen.add(p.id);
+          return true;
+        });
+        if (active) setAllResorts(unique);
+      } catch {}
+    };
+    loadAllResorts();
+    return () => {
+      active = false;
+    };
   }, []);
 
   const hubResorts = useMemo(() => {
@@ -115,12 +147,57 @@ export default function ActivitiesScreen() {
         p.destinationSlug?.toLowerCase() === targetDest ||
         p.destinationName?.toLowerCase().includes(targetDest)
     );
-    return matched.length > 0 ? matched : allResorts.slice(0, 8);
+    return matched.length > 0 ? matched : allResorts;
   }, [allResorts, bookingActivity]);
 
+  const resortCountsByRegion = useMemo(() => {
+    const q = resortSearchQuery.trim().toLowerCase();
+    const counts: Record<RegionFilter, number> = {
+      all: 0,
+      dandeli: 0,
+      joida: 0,
+      gokarna: 0,
+      karwar: 0,
+    };
+    allResorts.forEach((p) => {
+      if (q) {
+        const hay = `${p.name} ${p.destinationName || ""} ${p.addressLine || ""} ${p.categoryName || ""}`.toLowerCase();
+        if (!hay.includes(q)) return;
+      }
+      counts.all += 1;
+      const slug = (p.destinationSlug || p.destinationName || "").toLowerCase();
+      (["dandeli", "joida", "gokarna", "karwar"] as RegionFilter[]).forEach((hub) => {
+        if (slug === hub || slug.includes(hub)) counts[hub] += 1;
+      });
+    });
+    return counts;
+  }, [allResorts, resortSearchQuery]);
+
+  const filteredResorts = useMemo(() => {
+    const q = resortSearchQuery.trim().toLowerCase();
+    return allResorts.filter((p) => {
+      if (resortRegionFilter !== "all") {
+        const slug = (p.destinationSlug || p.destinationName || "").toLowerCase();
+        if (slug !== resortRegionFilter && !slug.includes(resortRegionFilter)) {
+          return false;
+        }
+      }
+      if (q) {
+        const hay = `${p.name} ${p.destinationName || ""} ${p.addressLine || ""} ${p.categoryName || ""}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [allResorts, resortRegionFilter, resortSearchQuery]);
+
+  const visibleResorts = useMemo(
+    () => filteredResorts.slice(0, resortVisibleLimit),
+    [filteredResorts, resortVisibleLimit]
+  );
+
   const selectedResort = useMemo(
-    () => hubResorts.find((r) => r.id === selectedResortId) || hubResorts[0] || null,
-    [hubResorts, selectedResortId]
+    () => allResorts.find((r) => r.id === selectedResortId) || hubResorts[0] || allResorts[0] || null,
+    [allResorts, hubResorts, selectedResortId]
   );
 
   useEffect(() => {
@@ -272,6 +349,14 @@ export default function ActivitiesScreen() {
     setBookingError("");
     setCheckoutOpen(false);
     setGuestCount(act.tribe === "single" ? 1 : act.tribe === "group" ? 4 : 2);
+    setResortPickerOpen(false);
+    setResortSearchQuery("");
+    setResortRegionFilter(
+      (["dandeli", "joida", "gokarna", "karwar"].includes(act.destination.toLowerCase())
+        ? (act.destination.toLowerCase() as RegionFilter)
+        : "all")
+    );
+    setResortVisibleLimit(24);
     const matching = allResorts.filter(
       (p) =>
         p.destinationSlug?.toLowerCase() === act.destination.toLowerCase() ||
@@ -1012,11 +1097,26 @@ export default function ActivitiesScreen() {
             {bookingActivity && (
               <ScrollView showsVerticalScrollIndicator={false}>
                 <View style={styles.modalHeaderRow}>
-                  <Text style={styles.bookingHeader}>
-                    {isKn ? "ಸಾಹಸ ಕಾಯ್ದಿರಿಸುವಿಕೆ" : "Reserve & Pay for Pursuit"}
-                  </Text>
+                  {resortPickerOpen && !bookingRef ? (
+                    <Pressable
+                      onPress={() => setResortPickerOpen(false)}
+                      style={styles.resortBackBtn}
+                    >
+                      <ArrowLeft size={16} color={Theme.colors.forestDeep} />
+                      <Text style={styles.resortBackBtnText}>
+                        {isKn ? "ಬುಕಿಂಗ್‌ಗೆ ಹಿಂತಿರುಗಿ" : "Select Partner Resort"}
+                      </Text>
+                    </Pressable>
+                  ) : (
+                    <Text style={styles.bookingHeader}>
+                      {isKn ? "ಸಾಹಸ ಕಾಯ್ದಿರಿಸುವಿಕೆ" : "Reserve & Pay for Pursuit"}
+                    </Text>
+                  )}
                   <Pressable
-                    onPress={() => setBookingActivity(null)}
+                    onPress={() => {
+                      setResortPickerOpen(false);
+                      setBookingActivity(null);
+                    }}
                     style={styles.modalCloseBtn}
                   >
                     <X size={18} color={Theme.colors.charcoal} />
@@ -1070,6 +1170,187 @@ export default function ActivitiesScreen() {
                       </Pressable>
                     </View>
                   </View>
+                ) : resortPickerOpen ? (
+                  <View style={styles.resortPickerWrap}>
+                    <Text style={styles.resortPickerHint}>
+                      {isKn
+                        ? "ಈ ಸಾಹಸವನ್ನು ಯಾವ ಪಾಲುದಾರ ರೆಸಾರ್ಟ್‌ನೊಂದಿಗೆ ಬುಕ್ ಮಾಡಬೇಕು ಎಂಬುದನ್ನು ಹುಡುಕಿ ಮತ್ತು ಆಯ್ಕೆಮಾಡಿ."
+                        : `Search by resort name or filter by hub (${allResorts.length} partner resorts).`}
+                    </Text>
+
+                    <View style={styles.resortSearchBox}>
+                      <Search size={15} color={Theme.colors.slateMuted} />
+                      <TextInput
+                        value={resortSearchQuery}
+                        onChangeText={(val) => {
+                          setResortSearchQuery(val);
+                          setResortVisibleLimit(24);
+                        }}
+                        placeholder={
+                          isKn
+                            ? "ರೆಸಾರ್ಟ್ ಹೆಸರು ಅಥವಾ ಸ್ಥಳ ಹುಡುಕಿ..."
+                            : "Search resort by name or location..."
+                        }
+                        placeholderTextColor={Theme.colors.slateMuted}
+                        style={styles.resortSearchInput}
+                      />
+                      {resortSearchQuery.length > 0 && (
+                        <Pressable
+                          onPress={() => {
+                            setResortSearchQuery("");
+                            setResortVisibleLimit(24);
+                          }}
+                          style={{ padding: 4 }}
+                        >
+                          <X size={14} color={Theme.colors.slateMuted} />
+                        </Pressable>
+                      )}
+                    </View>
+
+                    <ScrollView
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                      contentContainerStyle={styles.resortFilterRow}
+                    >
+                      {REGIONS.map((reg) => {
+                        const active = resortRegionFilter === reg.id;
+                        const count = resortCountsByRegion[reg.id] ?? 0;
+                        return (
+                          <Pressable
+                            key={reg.id}
+                            onPress={() => {
+                              setResortRegionFilter(reg.id);
+                              setResortVisibleLimit(24);
+                            }}
+                            style={[
+                              styles.quickDatePill,
+                              active && styles.quickDatePillActive,
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.quickDateText,
+                                active && styles.quickDateTextActive,
+                              ]}
+                            >
+                              {isKn ? reg.labelKn : reg.label} ({count})
+                            </Text>
+                          </Pressable>
+                        );
+                      })}
+                    </ScrollView>
+
+                    <Text style={styles.resortResultCount}>
+                      {filteredResorts.length}{" "}
+                      {filteredResorts.length === 1 ? "partner resort" : "partner resorts"} found
+                    </Text>
+
+                    {visibleResorts.length === 0 ? (
+                      <View style={styles.resortEmptyBox}>
+                        <Building2 size={24} color={Theme.colors.slateMuted} />
+                        <Text style={styles.resortEmptyTitle}>
+                          No partner resorts match "{resortSearchQuery}"
+                        </Text>
+                        <Pressable
+                          onPress={() => {
+                            setResortSearchQuery("");
+                            setResortRegionFilter("all");
+                          }}
+                          style={styles.resortChangeBtn}
+                        >
+                          <Text style={styles.resortChangeBtnText}>Show All Resorts</Text>
+                        </Pressable>
+                      </View>
+                    ) : (
+                      <View style={styles.resortCardList}>
+                        {visibleResorts.map((r) => {
+                          const isSelected = selectedResort?.id === r.id;
+                          const photoUri = r.primaryImageUrl || r.imageUrls?.[0] || "";
+                          const locationLabel = r.addressLine
+                            ? `${r.destinationName || ""} · ${r.addressLine}`
+                            : r.destinationName || "Karavali Sanctuary";
+                          return (
+                            <Pressable
+                              key={r.id}
+                              onPress={() => {
+                                setSelectedResortId(r.id);
+                                setResortPickerOpen(false);
+                              }}
+                              style={[
+                                styles.resortPickCard,
+                                isSelected && styles.resortPickCardActive,
+                              ]}
+                            >
+                              {photoUri ? (
+                                <Image
+                                  source={{ uri: photoUri }}
+                                  style={styles.resortPickImg}
+                                  resizeMode="cover"
+                                />
+                              ) : (
+                                <View style={styles.resortPickImgFallback}>
+                                  <Building2 size={20} color={Theme.colors.forestDeep} />
+                                </View>
+                              )}
+
+                              <View style={styles.resortPickBody}>
+                                <Text style={styles.resortPickName} numberOfLines={2}>
+                                  {r.name}
+                                </Text>
+                                <View style={styles.resortPickLocRow}>
+                                  <MapPin size={11} color={Theme.colors.slateMuted} />
+                                  <Text style={styles.resortPickLoc} numberOfLines={1}>
+                                    {locationLabel}
+                                  </Text>
+                                </View>
+                                <View style={styles.resortPickMetaRow}>
+                                  {!!r.categoryName && (
+                                    <View style={styles.resortCategoryTag}>
+                                      <Text style={styles.resortCategoryTagText} numberOfLines={1}>
+                                        {r.categoryName}
+                                      </Text>
+                                    </View>
+                                  )}
+                                  {r.averageRating > 0 && (
+                                    <View style={styles.resortRatingWrap}>
+                                      <Star
+                                        size={11}
+                                        color={Theme.colors.goldWarm}
+                                        fill={Theme.colors.goldWarm}
+                                      />
+                                      <Text style={styles.resortRatingText}>
+                                        {r.averageRating.toFixed(1)}
+                                      </Text>
+                                    </View>
+                                  )}
+                                </View>
+                              </View>
+
+                              <View
+                                style={[
+                                  styles.resortSelectCircle,
+                                  isSelected && styles.resortSelectCircleActive,
+                                ]}
+                              >
+                                {isSelected && <Check size={13} color={Theme.colors.white} />}
+                              </View>
+                            </Pressable>
+                          );
+                        })}
+
+                        {filteredResorts.length > visibleResorts.length && (
+                          <Pressable
+                            onPress={() => setResortVisibleLimit((prev) => prev + 24)}
+                            style={styles.resortLoadMoreBtn}
+                          >
+                            <Text style={styles.resortLoadMoreText}>
+                              Show More Resorts ({visibleResorts.length} of {filteredResorts.length})
+                            </Text>
+                          </Pressable>
+                        )}
+                      </View>
+                    )}
+                  </View>
                 ) : (
                   <>
                     <Text style={styles.bookingActivityTitle}>
@@ -1083,46 +1364,57 @@ export default function ActivitiesScreen() {
                       {isKn ? bookingActivity.priceUnitKn : bookingActivity.priceUnit}
                     </Text>
 
-                    {hubResorts.length > 0 && (
+                    {allResorts.length > 0 && (
                       <>
                         <Text style={styles.fieldLabel}>
                           {isKn
-                            ? `ಆತಿಥೇಯ ಕೇಂದ್ರ & ರೆಸಾರ್ಟ್ (${bookingActivity.destination.toUpperCase()})`
+                            ? `ಪಾಲುದಾರ ರೆಸಾರ್ಟ್ (${bookingActivity.destination.toUpperCase()})`
                             : `Base Destination & Partner Resort (${bookingActivity.destination.toUpperCase()})`}
                         </Text>
-                        <ScrollView
-                          horizontal
-                          showsHorizontalScrollIndicator={false}
-                          contentContainerStyle={{ gap: 8, marginBottom: 8 }}
+                        <Pressable
+                          onPress={() => setResortPickerOpen(true)}
+                          style={styles.selectedResortCard}
                         >
-                          {hubResorts.map((r) => {
-                            const active = selectedResort?.id === r.id;
-                            return (
-                              <Pressable
-                                key={r.id}
-                                onPress={() => setSelectedResortId(r.id)}
-                                style={[
-                                  styles.quickDatePill,
-                                  active && styles.quickDatePillActive,
-                                ]}
-                              >
-                                <MapPin
-                                  size={11}
-                                  color={active ? Theme.colors.white : Theme.colors.forestDeep}
-                                />
-                                <Text
-                                  style={[
-                                    styles.quickDateText,
-                                    active && styles.quickDateTextActive,
-                                  ]}
-                                  numberOfLines={1}
-                                >
-                                  {r.name}
-                                </Text>
-                              </Pressable>
-                            );
-                          })}
-                        </ScrollView>
+                          {(selectedResort?.primaryImageUrl || selectedResort?.imageUrls?.[0]) ? (
+                            <Image
+                              source={{
+                                uri: selectedResort.primaryImageUrl || selectedResort.imageUrls?.[0],
+                              }}
+                              style={styles.selectedResortThumb}
+                              resizeMode="cover"
+                            />
+                          ) : (
+                            <View style={styles.selectedResortThumbFallback}>
+                              <Building2 size={18} color={Theme.colors.forestDeep} />
+                            </View>
+                          )}
+
+                          <View style={styles.selectedResortInfo}>
+                            <Text style={styles.selectedResortName} numberOfLines={1}>
+                              {selectedResort?.name || "Select a Partner Resort"}
+                            </Text>
+                            <View style={styles.resortPickLocRow}>
+                              <MapPin size={11} color={Theme.colors.slateMuted} />
+                              <Text style={styles.selectedResortLoc} numberOfLines={1}>
+                                {selectedResort?.addressLine
+                                  ? `${selectedResort.destinationName} · ${selectedResort.addressLine}`
+                                  : selectedResort?.destinationName || bookingActivity.destinationName}
+                              </Text>
+                            </View>
+                            <Text style={styles.selectedResortOwnerNote} numberOfLines={1}>
+                              {isKn
+                                ? `${allResorts.length} ಪಾಲುದಾರ ರೆಸಾರ್ಟ್‌ಗಳು ಲಭ್ಯವಿದೆ`
+                                : `Linked to resort owner · ${hubResorts.length} in ${bookingActivity.destinationName}`}
+                            </Text>
+                          </View>
+
+                          <View style={styles.resortChangeBtn}>
+                            <Search size={12} color={Theme.colors.forestDeep} />
+                            <Text style={styles.resortChangeBtnText}>
+                              {isKn ? "ಬದಲಿಸಿ" : "Change"}
+                            </Text>
+                          </View>
+                        </Pressable>
                       </>
                     )}
 
@@ -2486,5 +2778,238 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     fontWeight: "600",
     marginTop: 10,
+  },
+  resortBackBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingVertical: 4,
+  },
+  resortBackBtnText: {
+    fontFamily: Theme.fonts.serif,
+    fontSize: 17,
+    fontWeight: "700",
+    color: Theme.colors.forestDeep,
+  },
+  selectedResortCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    backgroundColor: Theme.colors.warmIvory,
+    borderWidth: 1,
+    borderColor: Theme.colors.sageBorder,
+    borderRadius: 12,
+    padding: 10,
+    marginBottom: 8,
+  },
+  selectedResortThumb: {
+    width: 52,
+    height: 52,
+    borderRadius: 9,
+    backgroundColor: Theme.colors.sandLight,
+  },
+  selectedResortThumbFallback: {
+    width: 52,
+    height: 52,
+    borderRadius: 9,
+    backgroundColor: Theme.colors.mutedSage,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  selectedResortInfo: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  selectedResortName: {
+    fontSize: 13.5,
+    fontWeight: "800",
+    color: Theme.colors.charcoal,
+  },
+  selectedResortLoc: {
+    fontSize: 11.5,
+    color: Theme.colors.slateMuted,
+    flex: 1,
+  },
+  selectedResortOwnerNote: {
+    fontSize: 10.5,
+    fontWeight: "600",
+    color: Theme.colors.forestEvergreen,
+  },
+  resortChangeBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: Theme.colors.mutedSage,
+    borderWidth: 1,
+    borderColor: Theme.colors.sageBorder,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 999,
+    flexShrink: 0,
+  },
+  resortChangeBtnText: {
+    fontSize: 11.5,
+    fontWeight: "800",
+    color: Theme.colors.forestDeep,
+  },
+  resortPickerWrap: {
+    gap: 10,
+    paddingBottom: 8,
+  },
+  resortPickerHint: {
+    fontSize: 12,
+    color: Theme.colors.slateMuted,
+  },
+  resortSearchBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: Theme.colors.warmIvory,
+    borderWidth: 1,
+    borderColor: Theme.colors.sageBorder,
+    borderRadius: 11,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  resortSearchInput: {
+    flex: 1,
+    fontSize: 13.5,
+    color: Theme.colors.charcoal,
+    paddingVertical: 2,
+  },
+  resortFilterRow: {
+    gap: 7,
+    paddingVertical: 2,
+  },
+  resortResultCount: {
+    fontSize: 11.5,
+    fontWeight: "700",
+    color: Theme.colors.forestEvergreen,
+  },
+  resortEmptyBox: {
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    paddingVertical: 28,
+    backgroundColor: Theme.colors.warmIvory,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: Theme.colors.sageBorder,
+  },
+  resortEmptyTitle: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: Theme.colors.slateMuted,
+    textAlign: "center",
+  },
+  resortCardList: {
+    gap: 9,
+  },
+  resortPickCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    padding: 10,
+    borderRadius: 13,
+    borderWidth: 1,
+    borderColor: Theme.colors.sageBorder,
+    backgroundColor: Theme.colors.white,
+  },
+  resortPickCardActive: {
+    borderColor: Theme.colors.forestDeep,
+    borderWidth: 1.5,
+    backgroundColor: Theme.colors.warmIvory,
+  },
+  resortPickImg: {
+    width: 64,
+    height: 64,
+    borderRadius: 10,
+    backgroundColor: Theme.colors.sandLight,
+  },
+  resortPickImgFallback: {
+    width: 64,
+    height: 64,
+    borderRadius: 10,
+    backgroundColor: Theme.colors.mutedSage,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  resortPickBody: {
+    flex: 1,
+    minWidth: 0,
+    gap: 3,
+  },
+  resortPickName: {
+    fontSize: 13.5,
+    fontWeight: "800",
+    color: Theme.colors.charcoal,
+  },
+  resortPickLocRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  resortPickLoc: {
+    fontSize: 11.5,
+    color: Theme.colors.slateMuted,
+    flex: 1,
+  },
+  resortPickMetaRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginTop: 2,
+  },
+  resortCategoryTag: {
+    backgroundColor: Theme.colors.sandLight,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 6,
+    maxWidth: 140,
+  },
+  resortCategoryTagText: {
+    fontSize: 10,
+    fontWeight: "700",
+    color: Theme.colors.forestDeep,
+  },
+  resortRatingWrap: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+  },
+  resortRatingText: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: Theme.colors.charcoal,
+  },
+  resortSelectCircle: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 1.5,
+    borderColor: Theme.colors.sageBorder,
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
+  },
+  resortSelectCircleActive: {
+    backgroundColor: Theme.colors.forestDeep,
+    borderColor: Theme.colors.forestDeep,
+  },
+  resortLoadMoreBtn: {
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: Theme.colors.sageBorder,
+    backgroundColor: Theme.colors.warmIvory,
+    marginTop: 4,
+  },
+  resortLoadMoreText: {
+    fontSize: 12.5,
+    fontWeight: "700",
+    color: Theme.colors.forestDeep,
   },
 });
