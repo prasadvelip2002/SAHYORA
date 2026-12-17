@@ -928,8 +928,8 @@ export default function PropertyDetailPage({ params }: { params: Promise<{ slug:
                     <span className="font-semibold text-charcoal">{formatPrice(quote.subtotal)}</span>
                   </div>
                   <div className="flex justify-between text-slate-muted">
-                    <span>{t.stayDetail.taxBreakdown}</span>
-                    <span className="font-semibold text-charcoal">{formatPrice(quote.taxAmount)}</span>
+                    <span>{language === "kn" ? "ತೆರಿಗೆಗಳು ಮತ್ತು ಆತಿಥ್ಯ ಶುಲ್ಕಗಳು" : "Taxes & Hospitality Charges"}</span>
+                    <span className="font-semibold text-charcoal">{formatPrice((quote.taxAmount || 0) + (quote.feesAmount || 0))}</span>
                   </div>
                   <div className="pt-2 border-t border-sage-border flex justify-between text-base font-serif font-black text-forest-green">
                     <span>{t.stayDetail.totalPayable}</span>

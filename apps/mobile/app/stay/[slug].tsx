@@ -689,12 +689,10 @@ export default function StayDetailScreen() {
                 <Text style={styles.quoteVal}>{formatPrice(quote.subtotal)}</Text>
               </View>
               <View style={styles.quoteRow}>
-                <Text style={styles.quoteLabel}>GST & Eco-Tourism Taxes</Text>
-                <Text style={styles.quoteVal}>{formatPrice(quote.taxAmount)}</Text>
-              </View>
-              <View style={styles.quoteRow}>
-                <Text style={styles.quoteLabel}>Platform Service Fee</Text>
-                <Text style={styles.quoteVal}>{formatPrice(quote.feesAmount)}</Text>
+                <Text style={styles.quoteLabel}>Taxes &amp; Hospitality Charges</Text>
+                <Text style={styles.quoteVal}>
+                  {formatPrice((quote.taxAmount || 0) + (quote.feesAmount || 0))}
+                </Text>
               </View>
               <View style={styles.divider} />
               <View style={styles.quoteRow}>
