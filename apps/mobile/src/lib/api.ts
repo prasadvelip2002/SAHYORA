@@ -999,6 +999,26 @@ export async function resetPasswordApi(data: {
   );
 }
 
+export async function changePasswordApi(data: {
+  currentPassword?: string;
+  newPassword: string;
+}): Promise<{ token: string; user: User }> {
+  const res = await request<{ token: string; user: User }>(
+    "/auth/change-password",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        currentPassword: data.currentPassword || null,
+        newPassword: data.newPassword,
+      }),
+    },
+    15000
+  );
+  await saveAuthenticatedSession(res.token, res.user);
+  const mergedUser = await withStoredAvatar(res.user);
+  return { ...res, user: mergedUser };
+}
+
 export async function getCurrentUser(): Promise<User> {
   const token = await getStoredToken();
   if (token) {
@@ -2046,12 +2066,16 @@ export async function updateAdminUserRole(
 
 export async function resetAdminUserPassword(
   id: string,
-  newPassword: string
-): Promise<{ message: string }> {
-  return request<{ message: string }>(`/admin/users/${encodeURIComponent(id)}/reset-password`, {
-    method: "PUT",
-    body: JSON.stringify({ newPassword }),
-  });
+  newPassword: string,
+  requirePasswordChange = true
+): Promise<{ message: string; mustChangePassword?: boolean }> {
+  return request<{ message: string; mustChangePassword?: boolean }>(
+    `/admin/users/${encodeURIComponent(id)}/reset-password`,
+    {
+      method: "PUT",
+      body: JSON.stringify({ newPassword, requirePasswordChange }),
+    }
+  );
 }
 
 export async function deleteAdminUser(
@@ -2093,6 +2117,7 @@ export interface CreateAdminOwnerResponse {
   organizationId: string;
   organizationName: string;
   assignedPropertyName?: string | null;
+  mustChangePassword?: boolean;
 }
 
 export async function createAdminOwnerAccount(data: {

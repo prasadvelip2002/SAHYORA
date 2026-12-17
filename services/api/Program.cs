@@ -334,6 +334,7 @@ public partial class Program
     {
         var statements = new[]
         {
+            @"ALTER TABLE ""Users"" ADD COLUMN IF NOT EXISTS ""MustChangePassword"" boolean NOT NULL DEFAULT false;",
             @"ALTER TABLE ""Properties"" ADD COLUMN IF NOT EXISTS ""OfficialWebsiteUrl"" text NULL;",
             @"ALTER TABLE ""Properties"" ADD COLUMN IF NOT EXISTS ""ContactPhone"" text NULL;",
             @"ALTER TABLE ""Properties"" ADD COLUMN IF NOT EXISTS ""GooglePlaceId"" text NULL;",

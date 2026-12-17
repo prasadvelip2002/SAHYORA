@@ -9,7 +9,7 @@ public record SendSignupOtpRequest(string Email, string FullName, string? PhoneN
 public record LoginRequest(string Email, string Password);
 public record GoogleAuthRequest(string? IdToken, string? AccessToken, string? PreferredLanguage);
 public record AuthResponse(string Token, UserProfileDto User);
-public record UserProfileDto(Guid Id, string Email, string FullName, string? PhoneNumber, string Role, string PreferredLanguage, List<OrgMembershipDto> Memberships);
+public record UserProfileDto(Guid Id, string Email, string FullName, string? PhoneNumber, string Role, string PreferredLanguage, List<OrgMembershipDto> Memberships, bool MustChangePassword = false);
 public record OrgMembershipDto(Guid OrganizationId, string OrganizationName, string Role);
 public record UpdateProfileRequest(string FullName, string? PhoneNumber, string PreferredLanguage);
 

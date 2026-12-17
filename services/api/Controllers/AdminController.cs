@@ -582,11 +582,32 @@ public class AdminController : ControllerBase
         var user = await _db.Users.FindAsync(id);
         if (user == null) return NotFound(new { message = "User not found." });
 
-        user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(req.NewPassword);
+        user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(req.NewPassword.Trim());
+        user.MustChangePassword = req.RequirePasswordChange;
         user.UpdatedAtUtc = DateTime.UtcNow;
+
+        var adminIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+        Guid.TryParse(adminIdStr, out var adminId);
+        await _db.AuditLogs.AddAsync(new AuditLog
+        {
+            Id = Guid.NewGuid(),
+            UserId = adminId,
+            Action = "AdminResetPassword",
+            EntityName = "User",
+            EntityId = id.ToString(),
+            Details = $"Issued temporary password for '{user.Email}' (mustChangeOnNextLogin={user.MustChangePassword}).",
+            TimestampUtc = DateTime.UtcNow
+        });
+
         await _db.SaveChangesAsync();
 
-        return Ok(new { message = $"Password updated for {user.Email}." });
+        return Ok(new
+        {
+            message = user.MustChangePassword
+                ? $"Temporary password updated for {user.Email}. User will be required to change it on next login."
+                : $"Password updated for {user.Email}.",
+            mustChangePassword = user.MustChangePassword
+        });
     }
 
     [HttpDelete("users/{id:guid}")]
@@ -693,6 +714,7 @@ public class AdminController : ControllerBase
             PhoneNumber = req.PhoneNumber?.Trim(),
             Role = "OrgMember",
             PreferredLanguage = "en",
+            MustChangePassword = true,
             IsActive = true,
             CreatedAtUtc = DateTime.UtcNow
         };
@@ -739,7 +761,8 @@ public class AdminController : ControllerBase
             email = ownerUser.Email,
             organizationId = org.Id,
             organizationName = org.Name,
-            assignedPropertyName
+            assignedPropertyName,
+            mustChangePassword = ownerUser.MustChangePassword
         });
     }
 
@@ -1147,4 +1170,4 @@ public record AdminCreateOwnerRequest(
     Guid? AssignPropertyId = null
 );
 
-public record AdminResetUserPasswordRequest(string NewPassword);
+public record AdminResetUserPasswordRequest(string NewPassword, bool RequirePasswordChange = true);

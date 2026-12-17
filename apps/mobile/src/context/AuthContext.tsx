@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { User } from "../types";
 import {
+  changePasswordApi,
   clearSessionScopedStorage,
   completeGoogleAuth,
   getCurrentUser,
@@ -40,6 +41,7 @@ interface AuthContextType {
     languagesSpoken?: string;
     city?: string;
   }) => Promise<User>;
+  changeUserPassword: (data: { currentPassword?: string; newPassword: string }) => Promise<User>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -167,6 +169,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return updated;
   };
 
+  const changeUserPassword = async (data: { currentPassword?: string; newPassword: string }) => {
+    const res = await changePasswordApi(data);
+    setUser(res.user);
+    setToken(res.token);
+    return res.user;
+  };
+
   return (
     <AuthContext.Provider
       value={{
@@ -180,6 +189,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         logout,
         refreshUser,
         updateUserProfile,
+        changeUserPassword,
       }}
     >
       {children}

@@ -23,8 +23,6 @@ import {
   CheckCircle2,
   Download,
   ExternalLink,
-  Eye,
-  EyeOff,
   Home,
   Lock,
   LogOut,
@@ -148,29 +146,15 @@ export default function SuperAdminScreen() {
   const [resetUserTarget, setResetUserTarget] = useState<AdminUserItem | null>(null);
   const [resetUserNewPass, setResetUserNewPass] = useState("");
   const [resettingUserPass, setResettingUserPass] = useState(false);
-  const [issuedCredsMap, setIssuedCredsMap] = useState<Record<string, string>>({});
-  const [revealedOrgIds, setRevealedOrgIds] = useState<Record<string, boolean>>({});
 
-  const ADMIN_OWNER_CREDS_KEY = "sahyora_admin_issued_owner_creds_v1";
+  const generateTempPassword = () => {
+    const num = Math.floor(1000 + Math.random() * 9000);
+    return `KGo@${num}Temp!`;
+  };
 
   useEffect(() => {
-    AsyncStorage.getItem(ADMIN_OWNER_CREDS_KEY)
-      .then((raw) => {
-        if (raw) {
-          setIssuedCredsMap(JSON.parse(raw) as Record<string, string>);
-        }
-      })
-      .catch(() => {});
-  }, []);
-
-  const persistIssuedPassword = useCallback((emailKey: string, pwd: string) => {
-    const cleanKey = emailKey.trim().toLowerCase();
-    if (!cleanKey || !pwd) return;
-    setIssuedCredsMap((prev) => {
-      const next = { ...prev, [cleanKey]: pwd };
-      void AsyncStorage.setItem(ADMIN_OWNER_CREDS_KEY, JSON.stringify(next));
-      return next;
-    });
+    // Ensure no legacy owner passwords remain cached in AsyncStorage.
+    void AsyncStorage.removeItem("sahyora_admin_issued_owner_creds_v1").catch(() => {});
   }, []);
 
   const loadAll = useCallback(async () => {
@@ -962,17 +946,15 @@ export default function SuperAdminScreen() {
                         value={ownerPassword}
                         onChangeText={setOwnerPassword}
                         autoCapitalize="none"
-                        placeholder="Login Password (min 8 chars)"
+                        placeholder="Temporary Password (min 8 chars)"
                         placeholderTextColor={Theme.colors.slateMuted}
                         style={[styles.searchBar, { flex: 1, minWidth: 180 }]}
                       />
                       <Pressable
-                        onPress={() =>
-                          setOwnerPassword(`Owner@${Math.floor(1000 + Math.random() * 9000)}`)
-                        }
+                        onPress={() => setOwnerPassword(generateTempPassword())}
                         style={styles.outlineBtn}
                       >
-                        <Text style={styles.outlineBtnText}>Generate Password</Text>
+                        <Text style={styles.outlineBtnText}>Generate Temp Password</Text>
                       </Pressable>
                     </View>
 
@@ -1030,7 +1012,6 @@ export default function SuperAdminScreen() {
                             orgName: created.organizationName,
                             assignedPropertyName: created.assignedPropertyName,
                           });
-                          persistIssuedPassword(created.email, ownerPassword.trim());
                           setOwnerName("");
                           setOwnerOrgName("");
                           setOwnerEmail("");
@@ -1065,30 +1046,42 @@ export default function SuperAdminScreen() {
                         }}
                       >
                         <Text style={[styles.itemTitle, { color: Theme.colors.forestDeep }]}>
-                          Owner Credentials Created ({createdOwnerCreds.orgName})
+                          Temporary Owner Credentials Created ({createdOwnerCreds.orgName})
                         </Text>
                         <Text style={styles.itemSub}>
-                          Login Email: {createdOwnerCreds.email} · Password: {createdOwnerCreds.password}
+                          Login Email: {createdOwnerCreds.email} · Temporary Password:{" "}
+                          {createdOwnerCreds.password}
+                        </Text>
+                        <Text style={[styles.itemSub, { fontWeight: "700", color: Theme.colors.forestDeep }]}>
+                          One-time view only: copy &amp; share securely now. This password is NOT saved locally, and the owner must change it on first login.
                         </Text>
                         {createdOwnerCreds.assignedPropertyName ? (
                           <Text style={styles.itemSub}>
                             Assigned Resort: {createdOwnerCreds.assignedPropertyName}
                           </Text>
                         ) : null}
-                        <Pressable
-                          onPress={() => {
-                            const text = `KaravaliGo Resort Owner Login\nEmail: ${createdOwnerCreds.email}\nPassword: ${createdOwnerCreds.password}\nOrganization: ${createdOwnerCreds.orgName}`;
-                            if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-                              void navigator.clipboard.writeText(text);
-                              showAlert("Copied", "Owner login credentials copied to clipboard.");
-                            } else {
-                              showAlert("Owner Credentials", text);
-                            }
-                          }}
-                          style={[styles.outlineBtn, { alignSelf: "flex-start", marginTop: 4 }]}
-                        >
-                          <Text style={styles.outlineBtnText}>Copy Login Credentials</Text>
-                        </Pressable>
+                        <View style={styles.actionRow}>
+                          <Pressable
+                            onPress={() => {
+                              const text = `KaravaliGo Resort Owner Login\nEmail: ${createdOwnerCreds.email}\nTemporary Password: ${createdOwnerCreds.password}\nOrganization: ${createdOwnerCreds.orgName}\nNote: You will be prompted to set a new private password on first login.`;
+                              if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+                                void navigator.clipboard.writeText(text);
+                                showAlert("Copied", "Temporary credentials copied to clipboard.");
+                              } else {
+                                showAlert("Temporary Credentials", text);
+                              }
+                            }}
+                            style={[styles.outlineBtn, { marginTop: 4 }]}
+                          >
+                            <Text style={styles.outlineBtnText}>Copy Credentials</Text>
+                          </Pressable>
+                          <Pressable
+                            onPress={() => setCreatedOwnerCreds(null)}
+                            style={[styles.outlineBtn, { marginTop: 4 }]}
+                          >
+                            <Text style={styles.outlineBtnText}>Done (Clear View)</Text>
+                          </Pressable>
+                        </View>
                       </View>
                     )}
                   </View>
@@ -1096,8 +1089,6 @@ export default function SuperAdminScreen() {
                   {orgs.map((o) => {
                     const ownerEmail = (o.primaryOwnerEmail || o.contactEmail || "").trim();
                     const emailKey = ownerEmail.toLowerCase();
-                    const savedPwd = issuedCredsMap[emailKey];
-                    const isRevealed = Boolean(revealedOrgIds[o.id]);
                     const matchedUser =
                       users.find((u) => u.id === o.primaryOwnerUserId) ||
                       users.find((u) => u.email.toLowerCase() === emailKey);
@@ -1110,15 +1101,9 @@ export default function SuperAdminScreen() {
                             <Text style={styles.itemSub}>
                               {ownerEmail} · {o.propertiesCount} properties · {o.membersCount} members
                             </Text>
-                            {savedPwd ? (
-                              <Text style={[styles.priceLine, { marginTop: 6 }]}>
-                                Owner Password: {isRevealed ? savedPwd : "••••••••"}
-                              </Text>
-                            ) : (
-                              <Text style={[styles.itemSub, { marginTop: 4, fontStyle: "italic" }]}>
-                                Password is encrypted on server — click Set / Reset Password to issue &amp; view a new one.
-                              </Text>
-                            )}
+                            <Text style={[styles.itemSub, { marginTop: 4, fontStyle: "italic" }]}>
+                              Password is one-way BCrypt hashed on server (never stored locally). Issue a new temporary password if forgotten.
+                            </Text>
                           </View>
                           <View style={[styles.statusBadge, o.isVerified ? styles.badgeGreen : styles.badgeAmber]}>
                             <Text style={styles.statusText}>{o.isVerified ? "Verified" : "Unverified"}</Text>
@@ -1136,50 +1121,16 @@ export default function SuperAdminScreen() {
                             </Text>
                           </Pressable>
 
-                          {savedPwd && (
-                            <>
-                              <Pressable
-                                onPress={() =>
-                                  setRevealedOrgIds((prev) => ({ ...prev, [o.id]: !prev[o.id] }))
-                                }
-                                style={styles.outlineBtn}
-                              >
-                                {isRevealed ? (
-                                  <EyeOff size={13} color={Theme.colors.forestDeep} />
-                                ) : (
-                                  <Eye size={13} color={Theme.colors.forestDeep} />
-                                )}
-                                <Text style={styles.outlineBtnText}>
-                                  {isRevealed ? "Hide Password" : "Show Password"}
-                                </Text>
-                              </Pressable>
-                              <Pressable
-                                onPress={() => {
-                                  const text = `KaravaliGo Resort Owner Login\nEmail: ${ownerEmail}\nPassword: ${savedPwd}\nOrganization: ${o.name}`;
-                                  if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-                                    void navigator.clipboard.writeText(text);
-                                    showAlert("Copied", "Owner login credentials copied.");
-                                  } else {
-                                    showAlert("Owner Credentials", text);
-                                  }
-                                }}
-                                style={styles.outlineBtn}
-                              >
-                                <Text style={styles.outlineBtnText}>Copy Credentials</Text>
-                              </Pressable>
-                            </>
-                          )}
-
                           {matchedUser && (
                             <Pressable
                               onPress={() => {
                                 setResetUserTarget(matchedUser);
-                                setResetUserNewPass(`Owner@${Math.floor(1000 + Math.random() * 9000)}`);
+                                setResetUserNewPass(generateTempPassword());
                               }}
                               style={styles.outlineBtn}
                             >
                               <Lock size={12} color={Theme.colors.forestDeep} />
-                              <Text style={styles.outlineBtnText}>Set / Reset Password</Text>
+                              <Text style={styles.outlineBtnText}>Set / Reset Temp Password</Text>
                             </Pressable>
                           )}
                         </View>
@@ -1217,12 +1168,12 @@ export default function SuperAdminScreen() {
                       <Pressable
                         onPress={() => {
                           setResetUserTarget(u);
-                          setResetUserNewPass("");
+                          setResetUserNewPass(generateTempPassword());
                         }}
                         style={styles.outlineBtn}
                       >
                         <Lock size={12} color={Theme.colors.forestDeep} />
-                        <Text style={styles.outlineBtnText}>Reset Password</Text>
+                        <Text style={styles.outlineBtnText}>Reset Temp Password</Text>
                       </Pressable>
                       {u.role !== "PlatformAdmin" && (
                         <Pressable
@@ -1390,22 +1341,30 @@ export default function SuperAdminScreen() {
         >
           <View style={[styles.itemCard, { width: "100%", maxWidth: 400, gap: 10 }]}>
             <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-              <Text style={styles.itemTitle}>Reset Password</Text>
+              <Text style={styles.itemTitle}>Issue Temporary Password</Text>
               <Pressable onPress={() => setResetUserTarget(null)}>
                 <X size={18} color={Theme.colors.forestDeep} />
               </Pressable>
             </View>
             <Text style={styles.itemSub}>
-              Set a new password (min 8 chars) for {resetUserTarget?.fullName} ({resetUserTarget?.email})
+              Issue a one-time temporary password (min 8 chars) for {resetUserTarget?.fullName} ({resetUserTarget?.email}). It will NOT be saved locally, and the user must change it on next login.
             </Text>
-            <TextInput
-              value={resetUserNewPass}
-              onChangeText={setResetUserNewPass}
-              autoCapitalize="none"
-              placeholder="New Password (e.g. Owner@2026)"
-              placeholderTextColor={Theme.colors.slateMuted}
-              style={styles.searchBar}
-            />
+            <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
+              <TextInput
+                value={resetUserNewPass}
+                onChangeText={setResetUserNewPass}
+                autoCapitalize="none"
+                placeholder="Temporary Password (e.g. KGo@4821Temp!)"
+                placeholderTextColor={Theme.colors.slateMuted}
+                style={[styles.searchBar, { flex: 1 }]}
+              />
+              <Pressable
+                onPress={() => setResetUserNewPass(generateTempPassword())}
+                style={styles.outlineBtn}
+              >
+                <Text style={styles.outlineBtnText}>Generate</Text>
+              </Pressable>
+            </View>
             <Pressable
               disabled={resettingUserPass}
               onPress={async () => {
@@ -1417,11 +1376,13 @@ export default function SuperAdminScreen() {
                 try {
                   const newPass = resetUserNewPass.trim();
                   const targetEmail = resetUserTarget.email;
-                  const res = await resetAdminUserPassword(resetUserTarget.id, newPass);
-                  persistIssuedPassword(targetEmail, newPass);
+                  const res = await resetAdminUserPassword(resetUserTarget.id, newPass, true);
                   setResetUserTarget(null);
                   setResetUserNewPass("");
-                  showAlert("Password Reset", `${res.message}\nSaved password: ${newPass}`);
+                  showAlert(
+                    "Temporary Password Issued (One-Time View)",
+                    `${res.message}\n\nEmail: ${targetEmail}\nTemporary Password: ${newPass}\n\nCopy and share securely now — this password is NOT stored locally.`
+                  );
                 } catch (err: any) {
                   showAlert("Failed", err?.message || "Could not reset password.");
                 } finally {
@@ -1431,7 +1392,7 @@ export default function SuperAdminScreen() {
               style={[styles.approveBtn, { alignSelf: "flex-start" }]}
             >
               <Text style={styles.approveBtnText}>
-                {resettingUserPass ? "Saving..." : "Save New Password"}
+                {resettingUserPass ? "Issuing..." : "Save Temporary Password"}
               </Text>
             </Pressable>
           </View>

@@ -120,6 +120,22 @@ public class AuthController : ControllerBase
         return $"{e164[..3]}****{e164[^4..]}";
     }
 
+    private static UserProfileDto BuildUserProfile(User user, IEnumerable<OrganizationMembership> membershipEntities)
+    {
+        var memberships = membershipEntities
+            .Select(m => new OrgMembershipDto(m.OrganizationId, m.Organization.Name, m.Role))
+            .ToList();
+        return new UserProfileDto(
+            user.Id,
+            user.Email,
+            user.FullName,
+            user.PhoneNumber,
+            user.Role,
+            user.PreferredLanguage,
+            memberships,
+            user.MustChangePassword);
+    }
+
     private readonly AavoraDbContext _db;
     private readonly IJwtService _jwt;
     private readonly IConfiguration _config;
@@ -290,14 +306,13 @@ public class AuthController : ControllerBase
         await _db.Users.AddAsync(user);
         await _db.SaveChangesAsync();
 
-        var memberships = await _db.OrganizationMemberships
+        var membershipEntities = await _db.OrganizationMemberships
             .Include(m => m.Organization)
             .Where(m => m.UserId == user.Id)
-            .Select(m => new OrgMembershipDto(m.OrganizationId, m.Organization.Name, m.Role))
             .ToListAsync();
 
-        var token = _jwt.GenerateToken(user, memberships.Select(m => m.OrganizationId));
-        var profile = new UserProfileDto(user.Id, user.Email, user.FullName, user.PhoneNumber, user.Role, user.PreferredLanguage, memberships);
+        var token = _jwt.GenerateToken(user, membershipEntities.Select(m => m.OrganizationId));
+        var profile = BuildUserProfile(user, membershipEntities);
 
         return Ok(new AuthResponse(token, profile));
     }
@@ -350,9 +365,8 @@ public class AuthController : ControllerBase
             await _db.SaveChangesAsync();
         }
 
-        var memberships = user.Memberships.Select(m => new OrgMembershipDto(m.OrganizationId, m.Organization.Name, m.Role)).ToList();
-        var token = _jwt.GenerateToken(user, memberships.Select(m => m.OrganizationId));
-        var profile = new UserProfileDto(user.Id, user.Email, user.FullName, user.PhoneNumber, user.Role, user.PreferredLanguage, memberships);
+        var token = _jwt.GenerateToken(user, user.Memberships.Select(m => m.OrganizationId));
+        var profile = BuildUserProfile(user, user.Memberships);
 
         return Ok(new AuthResponse(token, profile));
     }
@@ -374,8 +388,7 @@ public class AuthController : ControllerBase
 
         if (user == null) return NotFound();
 
-        var memberships = user.Memberships.Select(m => new OrgMembershipDto(m.OrganizationId, m.Organization.Name, m.Role)).ToList();
-        return Ok(new UserProfileDto(user.Id, user.Email, user.FullName, user.PhoneNumber, user.Role, user.PreferredLanguage, memberships));
+        return Ok(BuildUserProfile(user, user.Memberships));
     }
 
     [Authorize]
@@ -402,8 +415,69 @@ public class AuthController : ControllerBase
 
         await _db.SaveChangesAsync();
 
-        var memberships = user.Memberships.Select(m => new OrgMembershipDto(m.OrganizationId, m.Organization.Name, m.Role)).ToList();
-        return Ok(new UserProfileDto(user.Id, user.Email, user.FullName, user.PhoneNumber, user.Role, user.PreferredLanguage, memberships));
+        return Ok(BuildUserProfile(user, user.Memberships));
+    }
+
+    public record ChangePasswordRequest(string? CurrentPassword, string NewPassword);
+
+    [Authorize]
+    [EnableRateLimiting("auth")]
+    [HttpPost("change-password")]
+    public async Task<ActionResult<AuthResponse>> ChangePassword([FromBody] ChangePasswordRequest req)
+    {
+        var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+        if (!Guid.TryParse(userIdStr, out var userId)) return Unauthorized();
+
+        var user = await _db.Users
+            .Include(u => u.Memberships)
+                .ThenInclude(m => m.Organization)
+            .FirstOrDefaultAsync(u => u.Id == userId && u.IsActive);
+
+        if (user == null) return Unauthorized();
+
+        if (string.IsNullOrWhiteSpace(req.NewPassword) || !IsStrongPassword(req.NewPassword))
+        {
+            return BadRequest(new
+            {
+                message = "New password must be at least 8 characters and include uppercase, lowercase, number, and special character."
+            });
+        }
+
+        if (!user.MustChangePassword)
+        {
+            if (string.IsNullOrWhiteSpace(req.CurrentPassword) ||
+                !BCrypt.Net.BCrypt.Verify(req.CurrentPassword, user.PasswordHash))
+            {
+                return BadRequest(new { message = "Current password is incorrect." });
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(user.PasswordHash) &&
+            BCrypt.Net.BCrypt.Verify(req.NewPassword, user.PasswordHash))
+        {
+            return BadRequest(new { message = "New password must be different from your temporary password." });
+        }
+
+        user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(req.NewPassword);
+        user.MustChangePassword = false;
+        user.UpdatedAtUtc = DateTime.UtcNow;
+
+        await _db.AuditLogs.AddAsync(new AuditLog
+        {
+            Id = Guid.NewGuid(),
+            UserId = user.Id,
+            Action = "PasswordChanged",
+            EntityName = "User",
+            EntityId = user.Id.ToString(),
+            Details = $"User '{user.Email}' set a new personal password.",
+            TimestampUtc = DateTime.UtcNow
+        });
+
+        await _db.SaveChangesAsync();
+
+        var token = _jwt.GenerateToken(user, user.Memberships.Select(m => m.OrganizationId));
+        var profile = BuildUserProfile(user, user.Memberships);
+        return Ok(new AuthResponse(token, profile));
     }
 
     /// <summary>
@@ -877,11 +951,8 @@ public class AuthController : ControllerBase
             throw new UnauthorizedAccessException("This account is disabled.");
         }
 
-        var memberships = user.Memberships
-            .Select(m => new OrgMembershipDto(m.OrganizationId, m.Organization.Name, m.Role))
-            .ToList();
-        var token = _jwt.GenerateToken(user, memberships.Select(m => m.OrganizationId));
-        var profile = new UserProfileDto(user.Id, user.Email, user.FullName, user.PhoneNumber, user.Role, user.PreferredLanguage, memberships);
+        var token = _jwt.GenerateToken(user, user.Memberships.Select(m => m.OrganizationId));
+        var profile = BuildUserProfile(user, user.Memberships);
         return new AuthResponse(token, profile);
     }
 
@@ -1006,6 +1077,7 @@ public class AuthController : ControllerBase
         }
 
         user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(req.NewPassword);
+        user.MustChangePassword = false;
         user.UpdatedAtUtc = DateTime.UtcNow;
         PasswordResetTokens.TryRemove(emailLower, out _);
         await _db.SaveChangesAsync();

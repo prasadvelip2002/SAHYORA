@@ -9,6 +9,7 @@ export interface User {
   city?: string;
   role: "Customer" | "OrgMember" | "PlatformAdmin";
   preferredLanguage: "en" | "kn";
+  mustChangePassword?: boolean;
   memberships: OrgMembership[];
 }
 
