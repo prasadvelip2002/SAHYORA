@@ -43,8 +43,7 @@ public record PropertySummaryDto(
     string? GooglePlaceId = null,
     string? GoogleMapsUri = null,
     bool GoogleAttributionRequired = false,
-    List<string>? ImageUrls = null,
-    List<UpsertPropertyActivityRequest>? Activities = null
+    List<string>? ImageUrls = null
 );
 
 public record PropertyActivityDto(
@@ -316,7 +315,8 @@ public record UpsertPropertyRequest(
     bool GoogleAttributionRequired = false,
     bool PublishImmediately = true,
     string? UnitName = null,
-    decimal? NightlyRate = null
+    decimal? NightlyRate = null,
+    List<UpsertPropertyActivityRequest>? Activities = null
 );
 
 public record ImportPropertyPreviewRequest(
